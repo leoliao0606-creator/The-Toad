@@ -236,6 +236,7 @@ def test_explicit_accelerator_failure_is_visible_and_never_retried_on_cpu(projec
                             "video_id": player.catalog["videos"][0]["id"], "backend_id": "yolo26n_bytetrack"})
         assert len(configs) == 1 and configs[0]["device"] == "0"
         assert player.snapshot()["session"]["requested_device"] == "0"
+        assert player.snapshot()["session"]["device"] == "Unknown"
     finally:
         player.close()
 

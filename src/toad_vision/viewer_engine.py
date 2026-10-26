@@ -396,7 +396,7 @@ class ComparisonEngine:
             "backend_id": run["backend_id"] if mode == "recorded" else backend["id"],
             "backend_name": run["backend_name"] if mode == "recorded" else backend["name"],
             "label": run["label"] if mode == "recorded" else backend["label"],
-            "device": run["device"] if mode == "recorded" else backend["device"],
+            "device": run["device"] if mode == "recorded" else "Unknown",
             "requested_device": run["requested_device"] if mode == "recorded" else requested_device,
             "tracking_reset_reason": None, "selection_mode": "recorded" if mode == "recorded" else "auto",
         })

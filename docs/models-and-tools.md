@@ -54,7 +54,9 @@ python -m pip install torch torchvision --index-url https://download.pytorch.org
 
 On macOS, use the standard macOS Torch installation. Compatible Apple devices can use MPS.
 
-YOLO configs request `auto`: available CUDA, then MPS, then CPU. The viewer and logs show the resolved device. Set `cpu`, `mps` or a CUDA index in a copied config to choose explicitly. An unavailable explicit request fails rather than silently switching devices. Actual Mac/MPS execution remains unverified in the current evidence.
+In the viewer, choose **Process video now**, a model, and **Device**, then click **Load comparison**. Loading restarts tracking; the choice applies to that session without editing configuration files. **Auto** prefers available CUDA, then Apple MPS, then CPU. The inspector shows both the requested and actual execution device. Unavailable accelerators are disabled with an explanation.
+
+The three face adapters currently use CPU only. YOLO supports CPU and available accelerators. **Saved results** retain their recorded device because replay does not run inference. For command-line experiments, use `--device cpu`, `--device mps`, or `--device 0`. An unavailable explicit request fails rather than silently switching devices. Actual Mac/MPS execution remains unverified in the current evidence.
 
 The original Linux/CUDA dependency list is a [measurement snapshot](../requirements/platform/linux-cuda128-py313.txt), not a general installer for other machines.
 

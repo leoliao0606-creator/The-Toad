@@ -42,7 +42,7 @@ This installs the face demo. For people, balls or additional face models, see [m
 
 - **Left:** original frame. **Right:** the same frame with detection boxes.
 - **Yellow box:** something the model found. **Green box:** your selected target.
-- **Process video now:** run a model on your recording. Pause and click a target on the right to select it.
+- **Process video now:** choose a model and device, then click **Load comparison**. Pause and click a target on the right to select it.
 - **Saved results:** replay an earlier experiment. Only the analyzed part is available.
 
 You can pause, step one frame at a time, drag the timeline and change playback speed.
