@@ -1,0 +1,12 @@
+{
+  "backend": "yolo",
+  "model": "models/yolo26s.pt",
+  "tracker": "configs/ball_botsort.yaml",
+  "device": "auto",
+  "width": 960,
+  "imgsz": 960,
+  "confidence": 0.1,
+  "classes": [32],
+  "evaluation_label": "sports ball",
+  "opencv_threads": 1
+}

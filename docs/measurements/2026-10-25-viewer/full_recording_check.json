@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "source": "close_up_attack.mp4",
+  "backend": "yunet",
+  "mode": "inference",
+  "last_frame": 554,
+  "source_frames": 555,
+  "ended_cleanly": true,
+  "physical_latency_measured": false
+}

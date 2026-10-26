@@ -1,0 +1,18 @@
+{
+  "backend": "yunet_sface",
+  "model": "models/face_detection_yunet_2023mar.onnx",
+  "reid_model": "models/face_recognition_sface_2021dec.onnx",
+  "device": "cpu",
+  "width": 960,
+  "confidence": 0.5,
+  "association_iou": 0.3,
+  "max_missing": 15,
+  "reid_min_face_size": 24,
+  "reid_min_confidence": 0.7,
+  "identity_similarity": 0.55,
+  "identity_margin": 0.08,
+  "identity_max_entries": 128,
+  "identity_max_age_ms": 300000,
+  "opencv_threads": 1,
+  "evaluation_label": "face"
+}

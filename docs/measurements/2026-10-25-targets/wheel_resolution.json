@@ -1,0 +1,20 @@
+[
+  {
+    "platform": "win_amd64",
+    "python": "3.13",
+    "status": "passed",
+    "scope": "Binary wheel dependency resolution only; no foreign-OS execution"
+  },
+  {
+    "platform": "macosx_13_0_arm64",
+    "python": "3.13",
+    "status": "passed",
+    "scope": "Binary wheel dependency resolution only; no foreign-OS execution"
+  },
+  {
+    "platform": "macosx_14_0_x86_64",
+    "python": "3.13",
+    "status": "passed",
+    "scope": "Binary wheel dependency resolution only; no foreign-OS execution"
+  }
+]

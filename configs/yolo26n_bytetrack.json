@@ -1,0 +1,13 @@
+{
+  "backend": "yolo",
+  "model": "models/yolo26n.pt",
+  "tracker": "configs/bytetrack.yaml",
+  "device": "auto",
+  "width": 640,
+  "imgsz": 640,
+  "confidence": 0.1,
+  "classes": [
+    0
+  ],
+  "opencv_threads": 1
+}

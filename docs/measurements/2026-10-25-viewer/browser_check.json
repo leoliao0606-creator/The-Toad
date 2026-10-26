@@ -1,0 +1,24 @@
+{
+  "status": "passed",
+  "backend_ids": [
+    "yunet",
+    "mediapipe",
+    "yolo26n_bytetrack",
+    "yolo26s_botsort"
+  ],
+  "checks": [
+    "saved paired image",
+    "step forward/back",
+    "play/pause",
+    "seek",
+    "speed",
+    "fresh video inference",
+    "source-coordinate canvas target selection",
+    "clear target",
+    "fresh seek beyond saved coverage and tracking reset",
+    "all requested backends",
+    "unknown physical latency and yaw",
+    "no uncaught browser errors"
+  ],
+  "default_restored": "face_point_selection_demo"
+}

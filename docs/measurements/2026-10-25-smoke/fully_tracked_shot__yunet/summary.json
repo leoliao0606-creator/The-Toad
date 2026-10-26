@@ -1,0 +1,144 @@
+{
+  "status": "complete",
+  "source": {
+    "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/test_footage_1/fully_tracked_shot.mp4",
+    "sha256": "79be8cc13e1b5311e570e624b97f3aceec49b4dff8d9cb41d6cc766f32e553cd",
+    "bytes": 75489051,
+    "width": 3840,
+    "height": 2160,
+    "nominal_fps": 29.97002997002997,
+    "declared_frame_count": 300
+  },
+  "config": {
+    "backend": "yunet",
+    "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/face_detection_yunet_2023mar.onnx",
+    "device": "cpu",
+    "width": 640,
+    "confidence": 0.5,
+    "association_iou": 0.3,
+    "max_missing": 15,
+    "opencv_threads": 1
+  },
+  "decode_end_reason": "frame_limit",
+  "source_declared_frames_not_processed": 180,
+  "backend_metadata": {
+    "backend": "yunet",
+    "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/face_detection_yunet_2023mar.onnx",
+    "device": "cpu",
+    "label": "face",
+    "association": "greedy_iou",
+    "confidence": 0.5,
+    "association_iou": 0.3,
+    "max_missing": 15,
+    "identity_verified": false
+  },
+  "artifacts": {
+    "model": {
+      "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/face_detection_yunet_2023mar.onnx",
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+    }
+  },
+  "inference_size": [
+    640,
+    360
+  ],
+  "backend_initialization_ms": 1.9939379999414086,
+  "timing": {
+    "warmup_frames": 10,
+    "measured_frames": 110,
+    "stages": {
+      "decode_ms": {
+        "mean_ms": 4.959926863640166,
+        "p50_ms": 4.831204496440478,
+        "p95_ms": 6.543404703552368
+      },
+      "preprocess_ms": {
+        "mean_ms": 4.965787954543802,
+        "p50_ms": 4.914424505841453,
+        "p95_ms": 5.317690002266318
+      },
+      "backend_ms": {
+        "mean_ms": 8.116940527080176,
+        "p50_ms": 8.092958996712696,
+        "p95_ms": 8.547325198742328
+      },
+      "detector_ms": {
+        "mean_ms": 8.064479818594092,
+        "p50_ms": 8.039988497330341,
+        "p95_ms": 8.48963964599534
+      },
+      "tracker_ms": {
+        "mean_ms": 0.03713044517842883,
+        "p50_ms": 0.035368000681046396,
+        "p95_ms": 0.053061953803990036
+      },
+      "selection_ms": {
+        "mean_ms": 0.006537154629106887,
+        "p50_ms": 0.006423004379030317,
+        "p95_ms": 0.007954148168209938
+      },
+      "geometry_ms": {
+        "mean_ms": 7.205354367298159e-05,
+        "p50_ms": 5.5995769798755646e-05,
+        "p95_ms": 0.0002070933987852186
+      },
+      "output_ms": {
+        "mean_ms": 1.1804227192028933,
+        "p50_ms": 1.161219501227606,
+        "p95_ms": 1.3175543979741633
+      },
+      "processing_ms": {
+        "mean_ms": 19.261611299456987,
+        "p50_ms": 19.1107029968407,
+        "p95_ms": 21.28648925718153
+      }
+    },
+    "processing_fps": 51.91673658310151,
+    "backend_fps": 123.19912862041379,
+    "scope": "processing_ms starts before decode and ends after JSONL/optional overlay output; it excludes timing-CSV serialization, resource sampling, buffered-file/encoder finalization, initialization, source hashing, and final reports. backend_ms encloses synchronized backend inference and tracking. detector_ms/tracker_ms are null when those stages cannot be measured independently. Offline replay is not sensor-to-output latency.",
+    "replay_loop_fps": 51.52132334522195,
+    "replay_loop_scope": "Steady replay loop including timing CSV and resource sampling; excludes setup and output finalization.",
+    "video_encoder_finalize_ms": 0.10846101213246584
+  },
+  "operational": {
+    "frames": 120,
+    "selected_target_found_frames": 9,
+    "any_detection_frames": 119,
+    "mean_detection_count": 1.7,
+    "unique_track_ids_observed": 44,
+    "selected_target_availability": 0.075,
+    "longest_missing_run_frames": 87,
+    "loss_events": 1,
+    "same_selection_reacquisition_events": 0
+  },
+  "quality": {
+    "evaluated_frames": 0,
+    "visible_frames": 0,
+    "matched_frames": 0,
+    "iou_threshold": 0.5,
+    "recall": null,
+    "center_error_mean_px": null,
+    "center_error_p95_px": null,
+    "yaw_error_mean_abs_rad": null,
+    "id_switches": null,
+    "false_positive_invisible_frames": null
+  },
+  "peak_sampled_process_rss_bytes": 1050718208,
+  "gpu_snapshots": {
+    "columns": "index,name,memory.used_MiB,memory.total_MiB,utilization.gpu_percent,temperature.gpu_C,power.draw_W",
+    "after_initialization": "0, NVIDIA RTX PRO 2000 Blackwell Generation Laptop GPU, 24, 8151, 0, 41, 4.84",
+    "after_frames_before_backend_close": "0, NVIDIA RTX PRO 2000 Blackwell Generation Laptop GPU, 24, 8151, 0, 42, 4.84",
+    "scope": "Whole-GPU snapshots include other processes; not model-specific or peak usage."
+  },
+  "sensor_to_output_latency_ms": null,
+  "timestamp_fallback_frames": 0,
+  "elapsed_including_setup_and_hashing_s": 2.7118254090019036,
+  "limitations": [
+    "Offline replay cannot measure exposure, camera buffering, transport, or physical scene-to-output latency.",
+    "Availability and ID continuity observations do not establish correctness without independent annotations.",
+    "Fixed-focal calibration requires unchanged capture geometry, lens focal length, focus, and stabilization settings.",
+    "Frame-index/FPS timestamp fallback is approximate for variable-frame-rate footage.",
+    "Warmup frames remain in logs and quality metrics but are excluded from steady timing.",
+    "RSS is sampled after each frame; short-lived memory peaks and GPU utilization are not measured."
+  ]
+}

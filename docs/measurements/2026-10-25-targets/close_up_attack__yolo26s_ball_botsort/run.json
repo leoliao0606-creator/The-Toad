@@ -1,0 +1,68 @@
+{
+  "status": "complete",
+  "started_utc": "2026-10-26T01:46:36.385407+00:00",
+  "config": {
+    "backend": "yolo",
+    "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+    "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+    "device": "auto",
+    "width": 960,
+    "imgsz": 960,
+    "confidence": 0.1,
+    "classes": [
+      32
+    ],
+    "evaluation_label": "sports ball",
+    "opencv_threads": 1
+  },
+  "source_video": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/test_footage_1/close_up_attack.mp4",
+  "code_sha256": {
+    "toad_vision/__init__.py": "3cb00c9476eaa5197ad8acc233f7c897721de534c4dca4f0559979541fbee34e",
+    "toad_vision/backends.py": "0e2fad20303a30ee955237db89122349e35bec1e3fd86db787e5f107fc712c71",
+    "toad_vision/benchmark.py": "36cc2fa156dd71ed7ef1cf839e523e4368a736c3dbe23cc1627abb00eea05a3f",
+    "toad_vision/calibration.py": "998faae4ef8956da413a83883b8c76b9351a24c653a6af99e57aecfd99007a57",
+    "toad_vision/devices.py": "ddd95cca2c6fbb3ae66ba59e442ac05cada1617d44238590c838566dba05d628",
+    "toad_vision/geometry.py": "9e08e89b8e3aed253363ba6d02cf0bc21e149dfe641b742d8b25285b7ed5aa41",
+    "toad_vision/identity.py": "c7ed7f8bc65f05e5389a4523a101a315819e452777f0514f86be5c917e7e6e99",
+    "toad_vision/inventory.py": "997dcb4e1a6082d813925015e3fd32ab7980c1c8a80adda9e957726cca8343ac",
+    "toad_vision/metrics.py": "68138db777b40f8bc126b7c7c259fc9241c6ad319f40882cab351bf2f9be1843",
+    "toad_vision/selection.py": "0f1195615c87c27a65da07800bbd460045a61977e2431462f46be553c3a3f244",
+    "toad_vision/types.py": "a7cc739936ce5162e9289324bbba3385b3fdff5cf2e11a77293215845d46722e",
+    "toad_vision/video.py": "2f2cf0d59032bfb819d03c384604bb08c2172df9adb5012d4b2e782d927576d3",
+    "toad_vision/viewer.py": "f7a86bb713f7affbae0eced5e3008a13ba399bf645dd5c80e956ac4ec2e312ff",
+    "toad_vision/viewer_engine.py": "e86e5cb02e7a4f677c6b3e32102ad263ae32563513b5a0216f62b01b97d70965",
+    "pyproject.toml": "1bbcc640d7bab017fb5ed710b1bde882941403916fc5fac3ae6faa864462075c"
+  },
+  "options": {
+    "max_frames": 300,
+    "warmup": 10,
+    "overlay": true,
+    "target_id": null,
+    "target_point_source_px": null,
+    "calibration": null,
+    "focal_mm": null,
+    "capture_mode": null,
+    "annotations": null,
+    "device": null
+  },
+  "source": {
+    "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/test_footage_1/close_up_attack.mp4",
+    "sha256": "ef2677bb13ba67ba7712395669884e40dc242e09ce2c84fcbbbceb04c4bb0231",
+    "bytes": 138955508,
+    "width": 3840,
+    "height": 2160,
+    "nominal_fps": 29.97002997002997,
+    "declared_frame_count": 555
+  },
+  "artifacts": {
+    "model": {
+      "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+      "sha256": "646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b"
+    },
+    "tracker": {
+      "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+      "sha256": "416d8a2434f1dd619de4c673b0a10653826276c357359aa8c2d389deca92298c"
+    }
+  },
+  "finished_utc": "2026-10-26T01:46:46.183008+00:00"
+}

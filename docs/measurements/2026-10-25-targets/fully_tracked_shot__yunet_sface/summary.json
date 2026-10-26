@@ -1,0 +1,169 @@
+{
+  "status": "complete",
+  "source": {
+    "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/test_footage_1/fully_tracked_shot.mp4",
+    "sha256": "79be8cc13e1b5311e570e624b97f3aceec49b4dff8d9cb41d6cc766f32e553cd",
+    "bytes": 75489051,
+    "width": 3840,
+    "height": 2160,
+    "nominal_fps": 29.97002997002997,
+    "declared_frame_count": 300
+  },
+  "config": {
+    "backend": "yunet_sface",
+    "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/face_detection_yunet_2023mar.onnx",
+    "reid_model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/face_recognition_sface_2021dec.onnx",
+    "device": "cpu",
+    "width": 960,
+    "confidence": 0.5,
+    "association_iou": 0.3,
+    "max_missing": 15,
+    "reid_min_face_size": 24,
+    "reid_min_confidence": 0.7,
+    "identity_similarity": 0.55,
+    "identity_margin": 0.08,
+    "identity_max_entries": 128,
+    "identity_max_age_ms": 300000,
+    "opencv_threads": 1,
+    "evaluation_label": "face"
+  },
+  "decode_end_reason": "end_of_decodable_stream",
+  "source_declared_frames_not_processed": 0,
+  "backend_metadata": {
+    "backend": "yunet_sface",
+    "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/face_detection_yunet_2023mar.onnx",
+    "device": "cpu",
+    "label": "face",
+    "association": "greedy_iou_with_sface_gallery",
+    "requested_device": "cpu",
+    "confidence": 0.5,
+    "association_iou": 0.3,
+    "max_missing": 15,
+    "identity_verified": false,
+    "reid_model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/face_recognition_sface_2021dec.onnx",
+    "identity_scope": "continuous_backend_session",
+    "identity_gallery": "memory_only_first_valid_prototype",
+    "identity_similarity": 0.55,
+    "identity_margin": 0.08,
+    "identity_max_entries": 128,
+    "identity_max_age_ms": 300000,
+    "identity_age_clock": "source_video_milliseconds",
+    "reid_min_face_size": 24,
+    "reid_min_confidence": 0.7,
+    "identity_limitations": "Experimental appearance hypotheses; reentry, profiles, small faces, similar faces and ambiguity can fail.",
+    "tracker_timing_scope": "IoU association, face alignment/embedding and gallery association"
+  },
+  "artifacts": {
+    "model": {
+      "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/face_detection_yunet_2023mar.onnx",
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+    },
+    "reid_model": {
+      "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/face_recognition_sface_2021dec.onnx",
+      "sha256": "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79"
+    }
+  },
+  "inference_size": [
+    960,
+    540
+  ],
+  "backend_initialization_ms": 18.08848200016655,
+  "timing": {
+    "warmup_frames": 10,
+    "measured_frames": 290,
+    "stages": {
+      "decode_ms": {
+        "mean_ms": 4.178664703945758,
+        "p50_ms": 4.0163040030165575,
+        "p95_ms": 5.58354480162962
+      },
+      "preprocess_ms": {
+        "mean_ms": 5.843151423975761,
+        "p50_ms": 5.78591999510536,
+        "p95_ms": 6.182349493610673
+      },
+      "backend_ms": {
+        "mean_ms": 36.39012148351898,
+        "p50_ms": 35.85394700348843,
+        "p95_ms": 56.01835874695098
+      },
+      "detector_ms": {
+        "mean_ms": 16.488766868785426,
+        "p50_ms": 16.417486003774684,
+        "p95_ms": 17.227342948899604
+      },
+      "tracker_ms": {
+        "mean_ms": 19.88591662811814,
+        "p50_ms": 19.458299000689294,
+        "p95_ms": 39.34659680016921
+      },
+      "selection_ms": {
+        "mean_ms": 0.0062128000065748545,
+        "p50_ms": 0.006396490789484233,
+        "p95_ms": 0.007479501073248684
+      },
+      "geometry_ms": {
+        "mean_ms": 9.73687715956877e-05,
+        "p50_ms": 6.29952410236001e-05,
+        "p95_ms": 0.0002079905243590474
+      },
+      "output_ms": {
+        "mean_ms": 2.2362953864323005,
+        "p50_ms": 2.2181125023053028,
+        "p95_ms": 2.516910854319576
+      },
+      "processing_ms": {
+        "mean_ms": 48.68425205931999,
+        "p50_ms": 47.89930850529345,
+        "p95_ms": 68.35728950245539
+      }
+    },
+    "processing_fps": 20.540523017207626,
+    "backend_fps": 27.479985205680013,
+    "scope": "processing_ms starts before decode and ends after JSONL/optional overlay output; it excludes timing-CSV serialization, resource sampling, buffered-file/encoder finalization, initialization, source hashing, and final reports. backend_ms encloses synchronized backend inference and tracking. detector_ms/tracker_ms are null when those stages cannot be measured independently. Offline replay is not sensor-to-output latency.",
+    "replay_loop_fps": 20.48080914358994,
+    "replay_loop_scope": "Steady replay loop including timing CSV and resource sampling; excludes setup and output finalization.",
+    "video_encoder_finalize_ms": 0.12774599599651992
+  },
+  "operational": {
+    "frames": 300,
+    "selected_target_found_frames": 92,
+    "any_detection_frames": 270,
+    "mean_detection_count": 1.5266666666666666,
+    "unique_track_ids_observed": 91,
+    "selected_target_availability": 0.30666666666666664,
+    "longest_missing_run_frames": 101,
+    "loss_events": 10,
+    "same_selection_reacquisition_events": 9
+  },
+  "quality": {
+    "evaluated_frames": 0,
+    "visible_frames": 0,
+    "matched_frames": 0,
+    "iou_threshold": 0.5,
+    "recall": null,
+    "center_error_mean_px": null,
+    "center_error_p95_px": null,
+    "yaw_error_mean_abs_rad": null,
+    "id_switches": null,
+    "false_positive_invisible_frames": null
+  },
+  "peak_sampled_process_rss_bytes": 1192771584,
+  "gpu_snapshots": {
+    "columns": "index,name,memory.used_MiB,memory.total_MiB,utilization.gpu_percent,temperature.gpu_C,power.draw_W",
+    "after_initialization": "0, NVIDIA RTX PRO 2000 Blackwell Generation Laptop GPU, 380, 8151, 0, 42, 4.80",
+    "after_frames_before_backend_close": "0, NVIDIA RTX PRO 2000 Blackwell Generation Laptop GPU, 380, 8151, 0, 43, 4.86",
+    "scope": "Whole-GPU snapshots include other processes; not model-specific or peak usage."
+  },
+  "sensor_to_output_latency_ms": null,
+  "timestamp_fallback_frames": 0,
+  "elapsed_including_setup_and_hashing_s": 15.104629846988246,
+  "limitations": [
+    "Offline replay cannot measure exposure, camera buffering, transport, or physical scene-to-output latency.",
+    "Availability and ID continuity observations do not establish correctness without independent annotations.",
+    "Fixed-focal calibration requires unchanged capture geometry, lens focal length, focus, and stabilization settings.",
+    "Frame-index/FPS timestamp fallback is approximate for variable-frame-rate footage.",
+    "Warmup frames remain in logs and quality metrics but are excluded from steady timing.",
+    "RSS is sampled after each frame; short-lived memory peaks and GPU utilization are not measured."
+  ]
+}

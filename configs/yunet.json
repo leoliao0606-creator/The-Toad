@@ -1,0 +1,10 @@
+{
+  "backend": "yunet",
+  "model": "models/face_detection_yunet_2023mar.onnx",
+  "device": "cpu",
+  "width": 640,
+  "confidence": 0.5,
+  "association_iou": 0.3,
+  "max_missing": 15,
+  "opencv_threads": 1
+}

@@ -1,0 +1,10 @@
+run,frames,any_detection_frames,selected_frames,track_ids,selected_reacquisition_events,backend_mean_ms,backend_p95_ms,recall,physical_latency_ms
+close_up_attack__yunet_matched_960,555,438,117,129,0,16.687302099281297,17.251808595028706,,
+close_up_attack__yunet_sface,555,438,74,129,8,34.71702165135883,55.43915640155319,,
+fully_tracked_shot__yunet_sface,300,270,92,91,9,36.39012148351898,56.01835874695098,,
+fully_tracked_shot__yolo26n_ball_bytetrack,300,179,2,8,0,6.101805551714215,8.067872854007874,,
+fully_tracked_shot__yolo26s_ball_botsort,300,242,4,14,0,16.518183661612746,19.21279704256449,,
+close_up_attack__yolo26n_ball_bytetrack,300,164,7,11,0,6.403517065888897,8.341973605274688,,
+close_up_attack__yolo26s_ball_botsort,300,222,15,16,2,17.63477312719072,21.09806255539297,,
+good_clip__yolo26n_ball_bytetrack,300,149,1,10,0,6.3768090963251245,8.151750302204166,,
+good_clip__yolo26s_ball_botsort,300,212,4,12,1,17.077267037580143,19.75128039048286,,

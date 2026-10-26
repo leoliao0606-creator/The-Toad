@@ -1,0 +1,62 @@
+{
+  "status": "complete",
+  "started_utc": "2026-10-26T00:19:42.357710+00:00",
+  "config": {
+    "backend": "yolo",
+    "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26n.pt",
+    "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/bytetrack.yaml",
+    "device": "0",
+    "width": 640,
+    "imgsz": 640,
+    "confidence": 0.1,
+    "classes": [
+      0
+    ],
+    "opencv_threads": 1
+  },
+  "source_video": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/test_footage_1/fully_tracked_shot.mp4",
+  "code_sha256": {
+    "toad_vision/__init__.py": "3cb00c9476eaa5197ad8acc233f7c897721de534c4dca4f0559979541fbee34e",
+    "toad_vision/backends.py": "6a0332a85966602d79861b66e917172628923d51d6b180c65720a7fe14b13795",
+    "toad_vision/benchmark.py": "3bcc5e7be23db537265d080f8d05db3b47c9875a27673332898ddfb269a4aa7b",
+    "toad_vision/calibration.py": "998faae4ef8956da413a83883b8c76b9351a24c653a6af99e57aecfd99007a57",
+    "toad_vision/geometry.py": "9e08e89b8e3aed253363ba6d02cf0bc21e149dfe641b742d8b25285b7ed5aa41",
+    "toad_vision/inventory.py": "997dcb4e1a6082d813925015e3fd32ab7980c1c8a80adda9e957726cca8343ac",
+    "toad_vision/metrics.py": "68138db777b40f8bc126b7c7c259fc9241c6ad319f40882cab351bf2f9be1843",
+    "toad_vision/selection.py": "859a4f22ce9f1474a15461c1d9a174eac9bcb6cb37c4d060f418d5802f14fccf",
+    "toad_vision/types.py": "6131e29d24f48a2e56a5546cbc1e61fb1259d3799272808c80a6d9c2b841ddcc",
+    "toad_vision/video.py": "2f2cf0d59032bfb819d03c384604bb08c2172df9adb5012d4b2e782d927576d3",
+    "pyproject.toml": "2b426d0b80f5529d9c098e7efb17fc59e4db8d7fa451303e87c79eb6dd67cbc3"
+  },
+  "options": {
+    "max_frames": 120,
+    "warmup": 10,
+    "overlay": true,
+    "target_id": null,
+    "target_point_source_px": null,
+    "calibration": null,
+    "focal_mm": null,
+    "capture_mode": null,
+    "annotations": null
+  },
+  "source": {
+    "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/test_footage_1/fully_tracked_shot.mp4",
+    "sha256": "79be8cc13e1b5311e570e624b97f3aceec49b4dff8d9cb41d6cc766f32e553cd",
+    "bytes": 75489051,
+    "width": 3840,
+    "height": 2160,
+    "nominal_fps": 29.97002997002997,
+    "declared_frame_count": 300
+  },
+  "artifacts": {
+    "model": {
+      "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26n.pt",
+      "sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef"
+    },
+    "tracker": {
+      "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/bytetrack.yaml",
+      "sha256": "57b645b1f864fceaadd96ee887953c3e69da8568447d1a051426b4c3c6bf8a1a"
+    }
+  },
+  "finished_utc": "2026-10-26T00:19:46.082409+00:00"
+}

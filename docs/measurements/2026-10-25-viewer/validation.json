@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "pytest": "72 passed",
+  "dependency_check": "No broken requirements found",
+  "browser": "Google Chrome 156.0.8078.47",
+  "command": ".venv/bin/python scripts/check_viewer_ui.py --url http://127.0.0.1:8766",
+  "code_sha256": {
+    "src/toad_vision/viewer.py": "a719e8ba26de056c623723c184d0f5267953fceebffb508c3dbc6cba6e8c9a03",
+    "src/toad_vision/viewer_engine.py": "46a3689b6bae2cd54006ec8217551c38bdd56f2bd66cede409976e0347fcc86c",
+    "src/toad_vision/viewer_assets/index.html": "1ecf4fef956c7a953d5fe98e1014ef555379dfaad93ac4f7f63e2b581a09d4b1",
+    "src/toad_vision/viewer_assets/viewer.css": "385851666b17996f80759a2ebf6450e788f4478b4f9e708f35e4d13786118a44",
+    "src/toad_vision/viewer_assets/viewer.js": "25c8d80ed8d016e4fa539266140d7caeb40e4331ba14b35eabe81839c0f07b99",
+    "scripts/check_viewer_ui.py": "0afcc43d06452e1e6106e5f17b0ac273d0e6680965fad1308ae4f6c5735c1d1a",
+    "tests/test_viewer.py": "2ad810cc1ecbb09c186405c1573a315d36ef05ef9ff4ce0a1d92abf56b4d60e1",
+    "pyproject.toml": "281fb72d1c4f314f4223254712420e703139441bd242c1a88273a06d88169be2"
+  },
+  "scope": "Functional browser and source-video checks, not benchmark accuracy or sensor-to-output latency."
+}

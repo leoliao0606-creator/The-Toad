@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "platform": "current Linux only",
+  "source": "generated local AVI with spaces in filename",
+  "inventory_present": false,
+  "saved_results_present": false,
+  "optional_backend_imports": "blocked",
+  "actual_backend": "YuNet CPU",
+  "scope": "Standalone user-video registration and real CPU inference without developer footage; no face accuracy claim"
+}

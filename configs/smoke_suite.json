@@ -1,0 +1,13 @@
+{
+  "videos": [
+    "../test_footage_1/fully_tracked_shot.mp4",
+    "../test_footage_1/good_charge_weird_lighting.mp4",
+    "../test_footage_1/close_up_attack.mp4"
+  ],
+  "configs": [
+    "configs/yunet.json",
+    "configs/mediapipe.json",
+    "configs/yolo26n_bytetrack.json",
+    "configs/yolo26s_botsort.json"
+  ]
+}

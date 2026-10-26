@@ -1,0 +1,488 @@
+{
+  "appearance_ids": 40,
+  "tracks_per_appearance": {
+    "1": [
+      1,
+      14,
+      15,
+      18,
+      36,
+      86
+    ],
+    "2": [
+      2
+    ],
+    "3": [
+      2,
+      3,
+      4
+    ],
+    "4": [
+      5,
+      7,
+      8,
+      9,
+      10
+    ],
+    "5": [
+      12
+    ],
+    "6": [
+      12
+    ],
+    "7": [
+      15,
+      36
+    ],
+    "8": [
+      15,
+      16,
+      17,
+      18
+    ],
+    "9": [
+      17,
+      18
+    ],
+    "10": [
+      18,
+      22,
+      86
+    ],
+    "11": [
+      18,
+      22,
+      36
+    ],
+    "12": [
+      22,
+      36,
+      86
+    ],
+    "13": [
+      28
+    ],
+    "14": [
+      27,
+      29,
+      30
+    ],
+    "15": [
+      28
+    ],
+    "16": [
+      27
+    ],
+    "17": [
+      27
+    ],
+    "18": [
+      27
+    ],
+    "19": [
+      27
+    ],
+    "20": [
+      36
+    ],
+    "21": [
+      36
+    ],
+    "22": [
+      41
+    ],
+    "23": [
+      36
+    ],
+    "24": [
+      36,
+      44,
+      46
+    ],
+    "25": [
+      39
+    ],
+    "26": [
+      48
+    ],
+    "27": [
+      56,
+      58
+    ],
+    "28": [
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      86
+    ],
+    "29": [
+      70,
+      71,
+      72,
+      73,
+      74
+    ],
+    "30": [
+      75,
+      77,
+      79,
+      81,
+      83
+    ],
+    "31": [
+      76,
+      78,
+      80,
+      82
+    ],
+    "32": [
+      85
+    ],
+    "33": [
+      85
+    ],
+    "34": [
+      86
+    ],
+    "35": [
+      85
+    ],
+    "36": [
+      85
+    ],
+    "37": [
+      86
+    ],
+    "38": [
+      86
+    ],
+    "39": [
+      86
+    ],
+    "40": [
+      86
+    ]
+  },
+  "track_change_events_with_same_appearance_id": [
+    {
+      "identity": 3,
+      "from_frame": 7,
+      "to_frame": 8,
+      "old_track": 2,
+      "new_track": 3
+    },
+    {
+      "identity": 3,
+      "from_frame": 8,
+      "to_frame": 9,
+      "old_track": 3,
+      "new_track": 4
+    },
+    {
+      "identity": 4,
+      "from_frame": 10,
+      "to_frame": 11,
+      "old_track": 5,
+      "new_track": 7
+    },
+    {
+      "identity": 4,
+      "from_frame": 11,
+      "to_frame": 12,
+      "old_track": 7,
+      "new_track": 8
+    },
+    {
+      "identity": 4,
+      "from_frame": 12,
+      "to_frame": 13,
+      "old_track": 8,
+      "new_track": 9
+    },
+    {
+      "identity": 4,
+      "from_frame": 13,
+      "to_frame": 14,
+      "old_track": 9,
+      "new_track": 10
+    },
+    {
+      "identity": 1,
+      "from_frame": 32,
+      "to_frame": 33,
+      "old_track": 1,
+      "new_track": 14
+    },
+    {
+      "identity": 1,
+      "from_frame": 33,
+      "to_frame": 39,
+      "old_track": 14,
+      "new_track": 15
+    },
+    {
+      "identity": 8,
+      "from_frame": 43,
+      "to_frame": 44,
+      "old_track": 15,
+      "new_track": 16
+    },
+    {
+      "identity": 8,
+      "from_frame": 44,
+      "to_frame": 47,
+      "old_track": 16,
+      "new_track": 17
+    },
+    {
+      "identity": 9,
+      "from_frame": 46,
+      "to_frame": 48,
+      "old_track": 17,
+      "new_track": 18
+    },
+    {
+      "identity": 8,
+      "from_frame": 47,
+      "to_frame": 50,
+      "old_track": 17,
+      "new_track": 18
+    },
+    {
+      "identity": 1,
+      "from_frame": 39,
+      "to_frame": 55,
+      "old_track": 15,
+      "new_track": 18
+    },
+    {
+      "identity": 11,
+      "from_frame": 75,
+      "to_frame": 76,
+      "old_track": 18,
+      "new_track": 22
+    },
+    {
+      "identity": 10,
+      "from_frame": 73,
+      "to_frame": 82,
+      "old_track": 18,
+      "new_track": 22
+    },
+    {
+      "identity": 14,
+      "from_frame": 93,
+      "to_frame": 94,
+      "old_track": 30,
+      "new_track": 29
+    },
+    {
+      "identity": 1,
+      "from_frame": 67,
+      "to_frame": 97,
+      "old_track": 18,
+      "new_track": 36
+    },
+    {
+      "identity": 14,
+      "from_frame": 94,
+      "to_frame": 103,
+      "old_track": 29,
+      "new_track": 27
+    },
+    {
+      "identity": 7,
+      "from_frame": 42,
+      "to_frame": 112,
+      "old_track": 15,
+      "new_track": 36
+    },
+    {
+      "identity": 12,
+      "from_frame": 88,
+      "to_frame": 115,
+      "old_track": 22,
+      "new_track": 36
+    },
+    {
+      "identity": 11,
+      "from_frame": 76,
+      "to_frame": 125,
+      "old_track": 22,
+      "new_track": 36
+    },
+    {
+      "identity": 24,
+      "from_frame": 127,
+      "to_frame": 130,
+      "old_track": 36,
+      "new_track": 44
+    },
+    {
+      "identity": 24,
+      "from_frame": 130,
+      "to_frame": 133,
+      "old_track": 44,
+      "new_track": 46
+    },
+    {
+      "identity": 27,
+      "from_frame": 144,
+      "to_frame": 146,
+      "old_track": 56,
+      "new_track": 58
+    },
+    {
+      "identity": 28,
+      "from_frame": 179,
+      "to_frame": 180,
+      "old_track": 63,
+      "new_track": 64
+    },
+    {
+      "identity": 28,
+      "from_frame": 180,
+      "to_frame": 181,
+      "old_track": 64,
+      "new_track": 65
+    },
+    {
+      "identity": 28,
+      "from_frame": 181,
+      "to_frame": 182,
+      "old_track": 65,
+      "new_track": 66
+    },
+    {
+      "identity": 28,
+      "from_frame": 182,
+      "to_frame": 183,
+      "old_track": 66,
+      "new_track": 67
+    },
+    {
+      "identity": 28,
+      "from_frame": 183,
+      "to_frame": 184,
+      "old_track": 67,
+      "new_track": 68
+    },
+    {
+      "identity": 28,
+      "from_frame": 184,
+      "to_frame": 185,
+      "old_track": 68,
+      "new_track": 69
+    },
+    {
+      "identity": 29,
+      "from_frame": 186,
+      "to_frame": 187,
+      "old_track": 70,
+      "new_track": 71
+    },
+    {
+      "identity": 29,
+      "from_frame": 187,
+      "to_frame": 188,
+      "old_track": 71,
+      "new_track": 72
+    },
+    {
+      "identity": 29,
+      "from_frame": 188,
+      "to_frame": 189,
+      "old_track": 72,
+      "new_track": 73
+    },
+    {
+      "identity": 29,
+      "from_frame": 189,
+      "to_frame": 190,
+      "old_track": 73,
+      "new_track": 74
+    },
+    {
+      "identity": 30,
+      "from_frame": 191,
+      "to_frame": 192,
+      "old_track": 75,
+      "new_track": 77
+    },
+    {
+      "identity": 31,
+      "from_frame": 191,
+      "to_frame": 192,
+      "old_track": 76,
+      "new_track": 78
+    },
+    {
+      "identity": 30,
+      "from_frame": 192,
+      "to_frame": 193,
+      "old_track": 77,
+      "new_track": 79
+    },
+    {
+      "identity": 31,
+      "from_frame": 192,
+      "to_frame": 193,
+      "old_track": 78,
+      "new_track": 80
+    },
+    {
+      "identity": 30,
+      "from_frame": 193,
+      "to_frame": 194,
+      "old_track": 79,
+      "new_track": 81
+    },
+    {
+      "identity": 31,
+      "from_frame": 193,
+      "to_frame": 194,
+      "old_track": 80,
+      "new_track": 82
+    },
+    {
+      "identity": 30,
+      "from_frame": 194,
+      "to_frame": 195,
+      "old_track": 81,
+      "new_track": 83
+    },
+    {
+      "identity": 28,
+      "from_frame": 185,
+      "to_frame": 196,
+      "old_track": 69,
+      "new_track": 86
+    },
+    {
+      "identity": 1,
+      "from_frame": 104,
+      "to_frame": 206,
+      "old_track": 36,
+      "new_track": 86
+    },
+    {
+      "identity": 12,
+      "from_frame": 117,
+      "to_frame": 280,
+      "old_track": 36,
+      "new_track": 86
+    },
+    {
+      "identity": 10,
+      "from_frame": 82,
+      "to_frame": 284,
+      "old_track": 22,
+      "new_track": 86
+    }
+  ],
+  "ground_truth_identity_accuracy": null
+}
