@@ -9,6 +9,7 @@
   --accent: #b9dc67;
   --amber: #f0bd62;
   --red: #ed9789;
+  --prediction: #78baff;
   --mono: "DejaVu Sans Mono","Liberation Mono",Consolas,monospace;
   --serif: Charter,"Bitstream Charter",Georgia,serif;
   font-family: var(--mono);
@@ -410,6 +411,7 @@ canvas {
 
 .legend {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   min-height: 36px;
@@ -429,6 +431,7 @@ canvas {
   width: 8px;
   height: 8px;
   border: 1px solid;
+  flex-shrink: 0;
 }
 
 .legend-box.detected {
@@ -437,6 +440,11 @@ canvas {
 
 .legend-box.selected {
   border-color: #64dc85;
+}
+
+.legend-box.predicted {
+  border-color: var(--prediction);
+  border-style: dashed;
 }
 
 .selection-hint {
@@ -703,6 +711,143 @@ dd {
   line-height: 1.7;
   color: var(--muted);
   margin: 12px 0 0;
+}
+
+.motion-readout {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line-soft);
+  min-width: 0;
+}
+
+.motion-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.motion-heading h2 {
+  font: 400 8px/1.5 var(--mono);
+  letter-spacing: .09em;
+  color: var(--muted);
+}
+
+.motion-status {
+  font-size: 8px;
+  line-height: 1.5;
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.motion-readout[data-status="observed"] .motion-status {
+  color: #74e296;
+  border-color: #395740;
+}
+
+.motion-readout[data-status="predicted"] .motion-status {
+  color: var(--prediction);
+  border-color: var(--prediction);
+  border-style: dashed;
+}
+
+.motion-readout[data-status="warming_up"] .motion-status,
+.motion-readout[data-status="expired"] .motion-status {
+  color: var(--amber);
+}
+
+.motion-estimate {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 80px;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.motion-speed {
+  margin: 0;
+  min-width: 0;
+}
+
+.motion-speed dt {
+  font-size: 8px;
+  line-height: 1.6;
+}
+
+.motion-speed dd {
+  font-size: 28px;
+  letter-spacing: -.05em;
+  overflow-wrap: anywhere;
+}
+
+.motion-direction-readout {
+  text-align: center;
+  color: var(--accent);
+}
+
+.motion-direction-readout svg {
+  width: 52px;
+  height: 52px;
+  display: block;
+  margin: auto;
+}
+
+.motion-direction-readout span {
+  display: block;
+  margin-top: 3px;
+  font-size: 8px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.motion-axes {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.motion-origin {
+  fill: var(--muted);
+}
+
+#motion-direction-arrow {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.motion-readout[data-status="predicted"] .motion-direction-readout {
+  color: var(--prediction);
+}
+
+.motion-components {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+  margin: 0 0 11px;
+}
+
+.motion-components dt {
+  font-size: 8px;
+}
+
+.motion-components dd {
+  font-size: 12px;
+  letter-spacing: -.04em;
+  overflow-wrap: anywhere;
+}
+
+.motion-readout p {
+  margin: 8px 0 0;
+  font-size: 8px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.motion-readout #motion-note {
+  color: #b2c2a4;
 }
 
 .angle-readout {
@@ -1021,15 +1166,26 @@ dd {
     align-self: center;
   }
   .telemetry {
-    grid-row: 3;
+    grid-row: 4;
     grid-column: 1;
   }
   .angle-readout {
-    grid-row: 3;
+    grid-row: 4;
     grid-column: 2;
   }
+  .identity-readout {
+    grid-row: 3;
+    grid-column: 1/-1;
+  }
+  .motion-readout {
+    grid-row: 5;
+    grid-column: 1/-1;
+  }
+  .motion-estimate {
+    grid-template-columns: minmax(0,1fr) 110px;
+  }
   .detection-heading {
-    grid-row: 4;
+    grid-row: 6;
     grid-column: 1/-1;
   }
   .candidate-list {
@@ -1178,6 +1334,7 @@ dd {
   .transport {
     padding: 12px 9px 5px;
     gap: 9px;
+    flex-wrap: wrap;
   }
   .transport-buttons {
     gap: 4px;
@@ -1195,7 +1352,9 @@ dd {
     padding: 6px 8px;
   }
   .speed-field label {
-    display: none;
+    font-size: 7px;
+    max-width: 42px;
+    line-height: 1.5;
   }
   .speed-field select {
     width: 63px;

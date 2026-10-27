@@ -1,0 +1,93 @@
+{
+  "checks": [
+    "Old logs remain read-only; absent motion is unavailable, not zero",
+    "Real recorded observed/predicted/expired UI; prediction keeps Lost and no yaw; responsive320/800/1600",
+    "Actual fresh CUDA processing produces image velocity; playback speed leaves it unchanged",
+    "Manual reset discards prior velocity and needs new observations",
+    "Final HTML order puts velocity above appearance/backend details; arrow visible; no horizontal overflow"
+  ],
+  "page_errors": [],
+  "recorded_velocity": {
+    "status": "observed",
+    "reason": "observation",
+    "center_px": [
+      3515.7857666015625,
+      1298.1194458007812
+    ],
+    "velocity_px_s": [
+      1137.0956485246095,
+      -300.8107023177218
+    ],
+    "speed_px_s": 1176.2115424201904,
+    "spread_px": [
+      8.046467374387449,
+      8.046467374387449
+    ],
+    "age_ms": 0,
+    "track_id": 49,
+    "identity_id": null,
+    "label": "sports ball",
+    "model": "constant_velocity_kalman",
+    "coordinate_system": "source_image_pixels",
+    "prediction_horizon_ms": 500.0,
+    "physical_speed_m_s": null,
+    "control_eligible": false
+  },
+  "recorded_prediction": {
+    "status": "predicted",
+    "reason": "short_gap_prediction",
+    "center_px": [
+      2474.8855744522007,
+      1320.4059735605133
+    ],
+    "velocity_px_s": [
+      -76.60419604885635,
+      1822.8423555028721
+    ],
+    "speed_px_s": 1824.4512752791045,
+    "spread_px": [
+      9.240867358223287,
+      9.240867358223287
+    ],
+    "age_ms": 33.3666666666677,
+    "track_id": 49,
+    "identity_id": null,
+    "label": "sports ball",
+    "model": "constant_velocity_kalman",
+    "coordinate_system": "source_image_pixels",
+    "prediction_horizon_ms": 500.0,
+    "physical_speed_m_s": null,
+    "control_eligible": false
+  },
+  "fresh_cuda_velocity": {
+    "status": "observed",
+    "reason": "observation",
+    "center_px": [
+      3542.1961669921875,
+      1306.2192993164062
+    ],
+    "velocity_px_s": [
+      943.8953056206287,
+      -15.775354051430526
+    ],
+    "speed_px_s": 944.0271234281927,
+    "spread_px": [
+      7.406112658255469,
+      7.406112658255469
+    ],
+    "age_ms": 0,
+    "track_id": 1,
+    "identity_id": null,
+    "label": "sports ball",
+    "model": "constant_velocity_kalman",
+    "coordinate_system": "source_image_pixels",
+    "prediction_horizon_ms": 500.0,
+    "physical_speed_m_s": null,
+    "control_eligible": false
+  },
+  "final_layout_widths": [
+    1600,
+    800,
+    320
+  ]
+}

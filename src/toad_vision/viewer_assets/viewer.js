@@ -257,7 +257,85 @@
     }
   }
 
+  function renderMotion(frame, session) {
+    const motion = frame?.motion;
+    const states = {
+      unavailable: "Unavailable", warming_up: "Warming up", observed: "Observed",
+      predicted: "Predicted / not detected", expired: "Expired",
+    };
+    const active = Boolean(frame) && !["empty", "loading", "error"].includes(session.status);
+    const status = active && Object.hasOwn(states, motion?.status) ? motion.status : "unavailable";
+    byId("motion-readout").dataset.status = status;
+    const statusLabel = byId("motion-status");
+    if (statusLabel.textContent !== states[status]) statusLabel.textContent = states[status];
+    for (const id of ["motion-speed", "motion-vx", "motion-vy", "motion-age"]) byId(id).textContent = "—";
+    const direction = byId("motion-direction");
+    const arrow = byId("motion-direction-arrow");
+    arrow.setAttribute("hidden", "");
+    arrow.removeAttribute("transform");
+    direction.setAttribute("aria-label", "Direction unavailable");
+    byId("motion-direction-label").textContent = "Unavailable";
+
+    const vector = motion?.velocity_px_s;
+    const hasVelocity = ["observed", "predicted"].includes(status)
+      && Array.isArray(vector) && vector.length === 2 && vector.every(finite)
+      && finite(motion.speed_px_s) && motion.speed_px_s >= 0;
+    if (hasVelocity) {
+      const [vx, vy] = vector;
+      const signed = (value) => `${value > 0 ? "+" : ""}${number(value, 1)}`;
+      byId("motion-speed").textContent = number(motion.speed_px_s, 1);
+      byId("motion-vx").textContent = signed(vx);
+      byId("motion-vy").textContent = signed(vy);
+      if (Math.hypot(vx, vy) > 0) {
+        arrow.removeAttribute("hidden");
+        arrow.setAttribute("transform", `rotate(${Math.atan2(vy, vx) * 180 / Math.PI} 32 32)`);
+        const horizontal = vx > 0 ? "Right" : vx < 0 ? "Left" : "";
+        const vertical = vy > 0 ? "down" : vy < 0 ? "up" : "";
+        const label = [horizontal, vertical].filter(Boolean).join(" / ");
+        byId("motion-direction-label").textContent = label.charAt(0).toUpperCase() + label.slice(1);
+        direction.setAttribute("aria-label", `Estimated image direction: ${label.toLowerCase()}. vx ${signed(vx)}, vy ${signed(vy)} pixels per source-video second.`);
+      } else {
+        byId("motion-direction-label").textContent = "Stationary estimate";
+        direction.setAttribute("aria-label", "Stationary image-velocity estimate; no direction.");
+      }
+    }
+    if (status !== "unavailable" && finite(motion?.age_ms) && motion.age_ms >= 0) {
+      byId("motion-age").textContent = `${number(motion.age_ms, 0)} ms`;
+    }
+    const notes = {
+      unavailable: "No selected-target motion estimate is available in this frame.",
+      warming_up: "Collecting at least three observations before displaying a velocity estimate.",
+      observed: "Selected target detected. Velocity is an estimate of its motion in the source image.",
+      predicted: "Selected target not detected. The model estimates its position during this gap; target output and yaw are withheld.",
+      expired: "The short prediction window has ended. No predicted position or current velocity is available.",
+    };
+    const reasons = {
+      no_selected_target: "Select one target to begin estimating its image velocity.",
+      insufficient_observations: notes.warming_up,
+      observation: notes.observed,
+      short_gap_prediction: notes.predicted,
+      prediction_requires_sports_ball: "Selected target not detected. Gap prediction is available only for sports balls.",
+      observation_gap_exceeded: "The detection gap exceeded 0.5 s. No prediction or current velocity is available.",
+      predicted_center_outside_frame: "Prediction stopped because the estimated center left the source image.",
+      target_changed: "The selected target changed. A new motion estimate needs at least three observations.",
+      timestamp_reversed: "The source-video timestamp moved backward. The motion estimate has been reset.",
+      frame_size_changed: "The source-image size changed. The motion estimate has been reset.",
+      measurement_jump: "The observed position changed abruptly. A new motion estimate needs at least three observations.",
+      missing_target_identity: "No stable selected trajectory is available for a motion estimate.",
+    };
+    let description = reasons[motion?.reason] || notes[status];
+    if (!active) {
+      description = session.status === "loading" ? "Loading a new frame; motion estimates are cleared."
+        : session.status === "error" ? "Motion is unavailable while the source cannot be processed."
+        : "Load a recording to inspect selected-target motion.";
+    } else if (!motion && session.mode === "recorded") {
+      description = "The original saved log has no motion data. Process the recording again to estimate image velocity.";
+    }
+    byId("motion-note").textContent = description;
+  }
+
   function renderFrame(frame, session) {
+    renderMotion(frame, session);
     if (!frame) {
       byId("target-state").textContent = session.status === "error" ? "Error" : session.status === "loading" ? "Loading" : "Waiting";
       byId("target-state-dot").className = `target-dot ${session.status === "error" ? "error" : ""}`;
@@ -271,7 +349,8 @@
       byId("detection-list").replaceChildren();
       return;
     }
-    const state = frame.state || "waiting";
+    const predictionGap = ["predicted", "expired"].includes(frame.motion?.status);
+    const state = predictionGap ? "lost" : frame.state || "waiting";
     byId("target-state").textContent = title(state);
     byId("target-state-dot").className = `target-dot ${state}`;
     const descriptions = {
@@ -295,10 +374,11 @@
     const timings = frame.timings || {};
     byId("backend-time").textContent = finite(timings.backend_ms) ? `${number(timings.backend_ms, 2)} ms` : "Unavailable";
     byId("timing-source").textContent = `${timings.source || (session.mode === "recorded" ? "Saved benchmark" : "Current viewer")}. Backend time covers inference and tracking; physical camera-to-result latency is unmeasured.${frame.warmup ? " This is a warmup frame, excluded from steady benchmark timing." : ""}`;
-    const angle = frame.yaw_error_rad;
+    const angle = frame.target_found === false || state === "lost" ? null : frame.yaw_error_rad;
     const calibrated = String(frame.calibration_status || "").startsWith("measured");
-    byId("yaw-value").textContent = finite(angle) ? `${angle >= 0 ? "+" : ""}${angle.toFixed(4)} rad` : calibrated ? "No selected target" : "Uncalibrated";
-    byId("yaw-note").textContent = finite(angle)
+    byId("yaw-value").textContent = predictionGap ? "Unavailable" : finite(angle) ? `${angle >= 0 ? "+" : ""}${angle.toFixed(4)} rad` : calibrated ? "No selected target" : "Uncalibrated";
+    byId("yaw-note").textContent = predictionGap ? "The selected target is not detected. Prediction is display-only and supplies no usable target angle."
+      : finite(angle)
       ? "Camera-relative angle from this run's measured calibration. Motor direction remains a separate hardware measurement."
       : calibrated ? "This run has measured calibration, but no usable target angle in this frame."
       : "Measured camera intrinsics are required to convert pixels into angles.";

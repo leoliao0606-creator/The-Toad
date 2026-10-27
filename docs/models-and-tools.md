@@ -78,6 +78,8 @@ Use a new output directory for each run. Omit `--max-frames` to process the whol
 
 Runs save source/model/config/code hashes, environment versions, frame logs, timing CSV, summaries and optional overlay video. Counts and selected-target availability are observations; accuracy needs independent labels. Backend time is not physical camera-to-result latency. See [evaluation details](evaluation.md).
 
+New runs also record selected-target image velocity and advisory short-gap ball prediction, with a separate `motion_ms` timing stage. See [motion and occlusion](motion-and-occlusion.md) for operation, units, limits and a reproducible controlled-gap check.
+
 `scripts/run_suite.py` repeats a video/model matrix. The supplied smoke suite references the original developer recordings; change those paths for your own dataset.
 
 ## Calibrate the camera

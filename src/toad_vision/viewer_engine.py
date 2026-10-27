@@ -22,6 +22,8 @@ import numpy as np
 from .backends import create_backend
 from .benchmark import _load_config, _source_detection, sha256_file
 from .devices import normalize_device
+from .motion import TargetMotion
+from .motion_overlay import draw_motion
 from .selection import TargetSelector
 from .types import Detection
 
@@ -241,6 +243,7 @@ def render_pair(image: np.ndarray, row: dict, display_width: int) -> bytes:
     if selected is not None:
         x, y = selected["center_px"]
         cv2.circle(annotated, (round(x * sx), round(y * sy)), 4, (80, 230, 170), -1)
+    draw_motion(annotated, row.get("motion"), scale_x=sx, scale_y=sy)
     encoded, jpeg = cv2.imencode(".jpg", np.concatenate((original, annotated), axis=1),
                                  [cv2.IMWRITE_JPEG_QUALITY, 86])
     if not encoded:
@@ -268,6 +271,7 @@ class ComparisonEngine:
         self._capture = self._backend = None
         self._raw = self._row = None
         self._selector = TargetSelector()
+        self._motion = TargetMotion()
         self._last_backend_timestamp = -1
         self._last_video_timestamp = -1.
         self._next_source_frame = 0
@@ -349,6 +353,7 @@ class ComparisonEngine:
         self._backend = create_backend(self._config)
         self._session["device"] = _device_name(getattr(self._backend, "metadata", {}).get("device", self._config.get("device", "cpu")))
         self._selector = TargetSelector()
+        self._motion.reset()
         self._session["selection_mode"] = "auto"
         self._last_backend_timestamp = -1
         self._last_video_timestamp = -1.
@@ -485,6 +490,8 @@ class ComparisonEngine:
                            if selection.detection is not None else None)
         row["yaw_error_rad"] = None
         row["target_found"] = selection.detection is not None
+        row["motion"] = self._motion.update(row["timestamp_ms"], row["selected"],
+                                             (self._session["width"], self._session["height"]))
 
     def _command(self, command):
         action = command["action"]
@@ -535,6 +542,7 @@ class ComparisonEngine:
             else:
                 self._selector = TargetSelector()
                 self._session["selection_mode"] = "auto"
+            self._motion.reset()
             self._apply_selection(self._row)
             self._publish(render=True)
             return

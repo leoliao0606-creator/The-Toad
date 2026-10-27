@@ -19,6 +19,8 @@ import psutil
 
 from .backends import create_backend
 from .metrics import evaluate_quality, load_annotations, operational_metrics
+from .motion import TargetMotion
+from .motion_overlay import draw_motion
 from .selection import TargetSelector
 from .video import VideoSource
 
@@ -110,7 +112,8 @@ def _gpu_snapshot() -> str | None:
         "--format=csv,noheader,nounits"])
 
 
-def _draw_overlay(frame, detections, selected, state, yaw, frame_id, timestamp_ms, backend_ms, processing_ms):
+def _draw_overlay(frame, detections, selected, state, yaw, frame_id, timestamp_ms, backend_ms, processing_ms,
+                  motion=None, *, scale_x=1., scale_y=1.):
     image = frame.copy()
     height, width = image.shape[:2]
     cv2.line(image, (width // 2, 0), (width // 2, height - 1), (128, 128, 128), 1)
@@ -127,6 +130,7 @@ def _draw_overlay(frame, detections, selected, state, yaw, frame_id, timestamp_m
     angle_text = "uncalibrated" if yaw is None else f"yaw={yaw:+.4f} rad"
     if selected is not None:
         cv2.circle(image, tuple(round(value) for value in selected["center_px"]), 4, (0, 255, 0), -1)
+    draw_motion(image, motion, scale_x=scale_x, scale_y=scale_y)
     cv2.putText(image, f"frame={frame_id} | decode-to-pre-output={processing_ms:.1f} ms",
                 (10, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1)
     cv2.putText(image, f"video={timestamp_ms / 1000:.3f} s | backend={backend_ms:.1f} ms",
@@ -139,7 +143,7 @@ def _draw_overlay(frame, detections, selected, state, yaw, frame_id, timestamp_m
 def _timing_summary(rows: list[dict], warmup: int) -> dict:
     measured = rows[warmup:]
     stages = ("decode_ms", "preprocess_ms", "backend_ms", "detector_ms", "tracker_ms",
-              "selection_ms", "geometry_ms", "output_ms", "processing_ms")
+              "selection_ms", "motion_ms", "geometry_ms", "output_ms", "processing_ms")
     result = {"warmup_frames": min(warmup, len(rows)), "measured_frames": len(measured), "stages": {}}
     for name in stages:
         values = [r[name] for r in measured if r[name] is not None]
@@ -197,9 +201,11 @@ def run_benchmark(video: str | Path, config: dict | str | Path, output: str | Pa
     if opencv_threads is not None and (isinstance(opencv_threads, bool) or not isinstance(opencv_threads, int) or opencv_threads <= 0):
         raise ValueError("Config opencv_threads must be a positive integer")
     output.mkdir(parents=True, exist_ok=True)
+    motion = TargetMotion()
     start_time = perf_counter()
     manifest = {"status": "running", "started_utc": datetime.now(timezone.utc).isoformat(),
                 "config": loaded_config, "source_video": str(Path(video).resolve()),
+                "motion_estimation": motion.metadata,
                 "code_sha256": _code_hashes(),
                 "options": {"max_frames": max_frames, "warmup": warmup, "overlay": overlay,
                             "target_id": target_id, "target_point_source_px": target_point,
@@ -278,7 +284,7 @@ def run_benchmark(video: str | Path, config: dict | str | Path, output: str | Pa
             measured_loop_end = None
             peak_rss = psutil.Process().memory_info().rss
             fields = ["frame_id", "timestamp_ms", "warmup", "decode_ms", "preprocess_ms", "backend_ms",
-                      "detector_ms", "tracker_ms", "selection_ms", "geometry_ms", "output_ms", "processing_ms"]
+                      "detector_ms", "tracker_ms", "selection_ms", "motion_ms", "geometry_ms", "output_ms", "processing_ms"]
             with (output / "frames.jsonl").open("w") as frame_log, (output / "timings.csv").open("w", newline="") as timing_log:
                 timing_writer = csv.DictWriter(timing_log, fieldnames=fields)
                 timing_writer.writeheader()
@@ -304,6 +310,9 @@ def run_benchmark(video: str | Path, config: dict | str | Path, output: str | Pa
                                 if selection.detection is not None else None)
                     selection_ms = (perf_counter() - stage_start) * 1000
                     stage_start = perf_counter()
+                    motion_row = motion.update(packet.timestamp_ms, selected, (source.width, source.height))
+                    motion_ms = (perf_counter() - stage_start) * 1000
+                    stage_start = perf_counter()
                     yaw = yaw_from_pixel(*selected["center_px"]) if selected is not None and yaw_from_pixel else None
                     geometry_ms = (perf_counter() - stage_start) * 1000
                     algorithm_ms = (perf_counter() - frame_start) * 1000
@@ -313,6 +322,7 @@ def run_benchmark(video: str | Path, config: dict | str | Path, output: str | Pa
                            "timestamp_source": packet.timestamp_source, "backend_timestamp_ms": backend_timestamp_ms,
                            "warmup": packet.frame_id < warmup, "target_found": selected is not None,
                            "state": selection.state, "selected": selected, "detections": detections,
+                           "motion": motion_row,
                            "focal_mm": focal_mm, "capture_mode": capture_mode,
                            "calibration_status": "measured_fixed_focal" if calibration else "unavailable",
                            "yaw_error_rad": yaw, "processing_latency_ms": algorithm_ms,
@@ -324,7 +334,8 @@ def run_benchmark(video: str | Path, config: dict | str | Path, output: str | Pa
                         infer_selected = (_source_detection(selection.detection, 1, 1)
                                           if selection.detection is not None else None)
                         writer.write(_draw_overlay(image, infer_detections, infer_selected, selection.state, yaw,
-                                                   packet.frame_id, packet.timestamp_ms, backend_ms, algorithm_ms))
+                                                   packet.frame_id, packet.timestamp_ms, backend_ms, algorithm_ms,
+                                                   motion_row, scale_x=scale_x, scale_y=scale_y))
                     frame_log.write(json.dumps(row, allow_nan=False) + "\n")
                     output_ms = (perf_counter() - stage_start) * 1000
                     processing_ms = (perf_counter() - frame_start) * 1000
@@ -332,7 +343,7 @@ def run_benchmark(video: str | Path, config: dict | str | Path, output: str | Pa
                                "warmup": row["warmup"], "decode_ms": packet.decode_ms,
                                "preprocess_ms": preprocess_ms, "backend_ms": backend_ms,
                                "detector_ms": result.detector_ms, "tracker_ms": result.tracker_ms,
-                               "selection_ms": selection_ms, "geometry_ms": geometry_ms,
+                               "selection_ms": selection_ms, "motion_ms": motion_ms, "geometry_ms": geometry_ms,
                                "output_ms": output_ms, "processing_ms": processing_ms}
                     timing_writer.writerow(timings)
                     records.append(row)
@@ -361,6 +372,7 @@ def run_benchmark(video: str | Path, config: dict | str | Path, output: str | Pa
                 "decode_end_reason": decode_end_reason,
                 "source_declared_frames_not_processed": max(0, source.declared_frame_count - len(records)),
                 "backend_metadata": metadata, "artifacts": artifacts,
+                "motion_estimation": motion.metadata,
                 "inference_size": [inference_width, inference_height],
                 "backend_initialization_ms": initialization_ms,
                 "timing": timing,
@@ -382,10 +394,13 @@ def run_benchmark(video: str | Path, config: dict | str | Path, output: str | Pa
                     "Frame-index/FPS timestamp fallback is approximate for variable-frame-rate footage.",
                     "Warmup frames remain in logs and quality metrics but are excluded from steady timing.",
                     "RSS is sampled after each frame; short-lived memory peaks and GPU utilization are not measured.",
+                    "Image velocity includes camera motion and zoom; physical speed is unavailable without scene/depth information.",
+                    "Short-gap motion predictions are advisory model estimates, never observed targets or calibrated error bounds.",
                 ],
             }
             _json_write(output / "summary.json", summary)
             manifest["status"] = "complete"
+            manifest["motion_estimation"] = motion.metadata
             manifest["finished_utc"] = datetime.now(timezone.utc).isoformat()
             _json_write(output / "run.json", manifest)
             return summary

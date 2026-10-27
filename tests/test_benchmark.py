@@ -63,6 +63,33 @@ def test_replay_restores_source_coordinates_and_reports_unknown_quality(video, t
     assert fake.closed
 
 
+def test_benchmark_logs_ball_motion_without_promoting_predictions_to_targets(video, tmp_path, monkeypatch):
+    class BallBackend(FakeBackend):
+        def __init__(self):
+            self.index = 0
+
+        def process(self, frame_bgr, timestamp_ms):
+            index = self.index
+            self.index += 1
+            x = 10 + 2 * index
+            return BackendResult([Detection((x - 2, 10, x + 2, 14), .9, "sports ball", 7)] if index < 3 else [])
+
+    monkeypatch.setattr("toad_vision.benchmark.create_backend", lambda config: BallBackend())
+    output = tmp_path / "ball_motion"
+    run_benchmark(video, {"backend": "yolo", "width": 50, "classes": [32]}, output, warmup=0, overlay=True)
+    rows = [json.loads(line) for line in (output / "frames.jsonl").read_text().splitlines()]
+    assert rows[2]["motion"]["velocity_px_s"][0] == pytest.approx(40, abs=8)
+    assert rows[3]["motion"]["status"] == "predicted"
+    assert rows[3]["target_found"] is False and rows[3]["selected"] is None
+    assert rows[3]["yaw_error_rad"] is None and rows[3]["state"] == "lost"
+    assert rows[3]["motion"]["physical_speed_m_s"] is None
+    assert rows[3]["motion"]["control_eligible"] is False
+    manifest = json.loads((output / "run.json").read_text())
+    assert "toad_vision/motion.py" in manifest["code_sha256"]
+    assert manifest["motion_estimation"]["prediction_horizon_ms"] == 500
+    assert (output / "overlay.mp4").is_file()
+
+
 def test_replay_rejects_existing_nonempty_result_directory(video, tmp_path, monkeypatch):
     monkeypatch.setattr("toad_vision.benchmark.create_backend", lambda config: FakeBackend())
     (tmp_path / "occupied").mkdir()

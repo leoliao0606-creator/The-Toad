@@ -1,0 +1,187 @@
+{
+  "status": "complete",
+  "source": {
+    "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/test_footage_1/good_clip.mp4",
+    "sha256": "8c22facb03332802f97da4467a489237d3ff91fb5c241aea2893518f5a87824f",
+    "bytes": 293831637,
+    "width": 3840,
+    "height": 2160,
+    "nominal_fps": 29.97002997002997,
+    "declared_frame_count": 1170
+  },
+  "config": {
+    "backend": "yolo",
+    "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+    "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+    "device": "0",
+    "width": 960,
+    "imgsz": 960,
+    "confidence": 0.1,
+    "classes": [
+      32
+    ],
+    "evaluation_label": "sports ball",
+    "opencv_threads": 1
+  },
+  "decode_end_reason": "frame_limit",
+  "source_declared_frames_not_processed": 900,
+  "backend_metadata": {
+    "backend": "yolo",
+    "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+    "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+    "device": "0",
+    "requested_device": "0",
+    "classes": [
+      32
+    ],
+    "imgsz": 960,
+    "confidence": 0.1,
+    "timing_scope": "coupled_detection_tracking",
+    "identity_verified": false
+  },
+  "artifacts": {
+    "model": {
+      "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+      "sha256": "646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b"
+    },
+    "tracker": {
+      "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+      "sha256": "416d8a2434f1dd619de4c673b0a10653826276c357359aa8c2d389deca92298c"
+    }
+  },
+  "motion_estimation": {
+    "model": "constant_velocity_kalman",
+    "coordinate_system": "source_image_pixels",
+    "prediction_horizon_ms": 500.0,
+    "min_observations": 3,
+    "measurement_std_px": 8.811628680329193,
+    "acceleration_std_px_s2": 2202.9071700822983,
+    "initial_velocity_std_px_s": 4405.814340164597,
+    "velocity_initialization": "finite difference of first two distinct observations",
+    "frame_size": [
+      3840,
+      2160
+    ],
+    "noise_assumptions_calibrated": false,
+    "noise_scaling": {
+      "measurement_std": "max(2 px, source diagonal * 0.002)",
+      "acceleration_std": "max(20 px/s^2, source diagonal * 0.5)",
+      "initial_velocity_std": "max(1000 px/s, source diagonal)"
+    },
+    "jump_reset": {
+      "frame_diagonal_fraction": 0.25,
+      "innovation_std_multiplier": 8,
+      "calibrated": false
+    }
+  },
+  "inference_size": [
+    960,
+    540
+  ],
+  "backend_initialization_ms": 2504.7940259973984,
+  "timing": {
+    "warmup_frames": 10,
+    "measured_frames": 260,
+    "stages": {
+      "decode_ms": {
+        "mean_ms": 9.80319564965052,
+        "p50_ms": 9.05514350233716,
+        "p95_ms": 14.062717899651028
+      },
+      "preprocess_ms": {
+        "mean_ms": 11.984010026879751,
+        "p50_ms": 12.707869995210785,
+        "p95_ms": 17.97263990047213
+      },
+      "backend_ms": {
+        "mean_ms": 30.65206933069231,
+        "p50_ms": 31.55498349951813,
+        "p95_ms": 46.410734005985425
+      },
+      "detector_ms": {
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "tracker_ms": {
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "selection_ms": {
+        "mean_ms": 0.010788899985177873,
+        "p50_ms": 0.011340001947246492,
+        "p95_ms": 0.016545349717489444
+      },
+      "motion_ms": {
+        "mean_ms": 0.1307519573646669,
+        "p50_ms": 0.10658250175765716,
+        "p95_ms": 0.31909594654280216
+      },
+      "geometry_ms": {
+        "mean_ms": 0.00023961525025347678,
+        "p50_ms": 0.00021750020096078515,
+        "p95_ms": 0.0005343968950910493
+      },
+      "output_ms": {
+        "mean_ms": 4.387996096221077,
+        "p50_ms": 4.486900001211325,
+        "p95_ms": 6.648629253322724
+      },
+      "processing_ms": {
+        "mean_ms": 57.057521438680574,
+        "p50_ms": 59.65419650237891,
+        "p95_ms": 82.56992025017097
+      }
+    },
+    "processing_fps": 17.526173145720936,
+    "backend_fps": 32.62422478598165,
+    "scope": "processing_ms starts before decode and ends after JSONL/optional overlay output; it excludes timing-CSV serialization, resource sampling, buffered-file/encoder finalization, initialization, source hashing, and final reports. backend_ms encloses synchronized backend inference and tracking. detector_ms/tracker_ms are null when those stages cannot be measured independently. Offline replay is not sensor-to-output latency.",
+    "replay_loop_fps": 17.442023750852837,
+    "replay_loop_scope": "Steady replay loop including timing CSV and resource sampling; excludes setup and output finalization.",
+    "video_encoder_finalize_ms": 0.14193499373504892
+  },
+  "operational": {
+    "frames": 270,
+    "selected_target_found_frames": 50,
+    "any_detection_frames": 200,
+    "mean_detection_count": 0.7777777777777778,
+    "unique_track_ids_observed": 10,
+    "selected_target_availability": 0.18518518518518517,
+    "longest_missing_run_frames": 195,
+    "loss_events": 1,
+    "same_selection_reacquisition_events": 0
+  },
+  "quality": {
+    "evaluated_frames": 0,
+    "visible_frames": 0,
+    "matched_frames": 0,
+    "iou_threshold": 0.5,
+    "recall": null,
+    "center_error_mean_px": null,
+    "center_error_p95_px": null,
+    "yaw_error_mean_abs_rad": null,
+    "id_switches": null,
+    "false_positive_invisible_frames": null
+  },
+  "peak_sampled_process_rss_bytes": 2654126080,
+  "gpu_snapshots": {
+    "columns": "index,name,memory.used_MiB,memory.total_MiB,utilization.gpu_percent,temperature.gpu_C,power.draw_W",
+    "after_initialization": "0, NVIDIA RTX PRO 2000 Blackwell Generation Laptop GPU, 450, 8151, 0, 40, 4.71",
+    "after_frames_before_backend_close": "0, NVIDIA RTX PRO 2000 Blackwell Generation Laptop GPU, 877, 8151, 18, 45, 21.49",
+    "scope": "Whole-GPU snapshots include other processes; not model-specific or peak usage."
+  },
+  "sensor_to_output_latency_ms": null,
+  "timestamp_fallback_frames": 0,
+  "elapsed_including_setup_and_hashing_s": 21.507385965996946,
+  "limitations": [
+    "Offline replay cannot measure exposure, camera buffering, transport, or physical scene-to-output latency.",
+    "Availability and ID continuity observations do not establish correctness without independent annotations.",
+    "Fixed-focal calibration requires unchanged capture geometry, lens focal length, focus, and stabilization settings.",
+    "Frame-index/FPS timestamp fallback is approximate for variable-frame-rate footage.",
+    "Warmup frames remain in logs and quality metrics but are excluded from steady timing.",
+    "RSS is sampled after each frame; short-lived memory peaks and GPU utilization are not measured.",
+    "Image velocity includes camera motion and zoom; physical speed is unavailable without scene/depth information.",
+    "Short-gap motion predictions are advisory model estimates, never observed targets or calibrated error bounds."
+  ]
+}

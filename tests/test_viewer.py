@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from toad_vision.types import BackendResult, Detection
-from toad_vision.viewer_engine import ComparisonEngine, discover_catalog
+from toad_vision.viewer_engine import ComparisonEngine, discover_catalog, render_pair
 from toad_vision.viewer import make_handler
 
 
@@ -61,6 +61,70 @@ def engine(project):
 
 def load_recorded(engine):
     return engine.control({"action": "load", "mode": "recorded", "run_id": "face_point_selection_demo"})
+
+
+class MovingBallBackend:
+    """Three observed positions followed by a controlled detection gap."""
+
+    def __init__(self):
+        self.index = 0
+
+    def process(self, image, timestamp_ms):
+        index = self.index
+        self.index += 1
+        x = 10 + 2 * index
+        return BackendResult([Detection((x - 2, 10, x + 2, 14), .9, "sports ball", 7)] if index < 3 else [])
+
+    def close(self):
+        pass
+
+
+def test_ball_velocity_and_prediction_preserve_observation_based_target(project, monkeypatch):
+    (project / "configs/yolo26n_ball_bytetrack.json").write_text(json.dumps({
+        "backend": "yolo", "width": 50, "device": "cpu", "classes": [32],
+    }))
+    monkeypatch.setattr("toad_vision.viewer_engine.create_backend", lambda config: MovingBallBackend())
+    with_player = ComparisonEngine(project, auto_load=False, display_width=100)
+    try:
+        packet = with_player.control({"action": "load", "mode": "inference", "backend_id": "yolo26n_ball_bytetrack",
+                                     "video_id": with_player.catalog["videos"][0]["id"]})
+        assert packet["frame"]["motion"]["speed_px_s"] is None
+        for _ in range(2):
+            packet = with_player.control({"action": "step", "delta": 1})
+        motion = packet["frame"]["motion"]
+        assert motion["status"] == "observed"
+        assert motion["coordinate_system"] == "source_image_pixels"
+        assert motion["velocity_px_s"][0] == pytest.approx(40, abs=8)
+        assert abs(motion["velocity_px_s"][1]) < 1
+        packet = with_player.control({"action": "step", "delta": 1})
+        frame = packet["frame"]
+        assert frame["motion"]["status"] == "predicted"
+        assert frame["motion"]["age_ms"] == pytest.approx(100)
+        assert frame["motion"]["center_px"][0] > 28
+        assert frame["motion"]["control_eligible"] is False
+        assert frame["selected"] is None and frame["target_found"] is False
+        assert frame["state"] == "lost" and frame["yaw_error_rad"] is None
+        assert frame["detections"] == []
+        unchanged = with_player.control({"action": "speed", "value": .25})
+        assert unchanged["frame"]["motion"] == frame["motion"]
+        reset = with_player.control({"action": "seek", "frame_id": 0})
+        assert reset["frame"]["motion"]["status"] == "warming_up"
+        assert reset["frame"]["motion"]["speed_px_s"] is None
+    finally:
+        with_player.close()
+
+
+def test_motion_overlay_draws_prediction_only_on_annotated_half():
+    image = np.full((100, 160, 3), 20, np.uint8)
+    row = {"detections": [], "selected": None, "motion": {
+        "status": "predicted", "center_px": [60, 45], "velocity_px_s": [30, 0],
+        "speed_px_s": 30, "spread_px": [8, 6], "age_ms": 100,
+    }}
+    pair = cv2.imdecode(np.frombuffer(render_pair(image, row, 160), np.uint8), cv2.IMREAD_COLOR)
+    assert np.max(np.abs(pair[:, :158].astype(int) - 20)) < 8
+    prediction_area = pair[25:70, 205:230]
+    assert prediction_area.max() > 150
+    assert np.array_equal(image, np.full((100, 160, 3), 20, np.uint8))
 
 
 def test_catalog_resolves_external_inventory_paths_and_skips_bad_runs(project):

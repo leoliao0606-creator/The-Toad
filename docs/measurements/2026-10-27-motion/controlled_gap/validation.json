@@ -1,0 +1,68 @@
+{
+  "method": "controlled_detector_observation_gap",
+  "source_sha256": "8c22facb03332802f97da4467a489237d3ff91fb5c241aea2893518f5a87824f",
+  "input_frames_sha256": "e63ffcb6cb9eb86b9c7fe5a6d455b59dfa82035971b03ccc8afa415bc3b690ca",
+  "code_sha256": {
+    "toad_vision/__init__.py": "3cb00c9476eaa5197ad8acc233f7c897721de534c4dca4f0559979541fbee34e",
+    "toad_vision/backends.py": "0e2fad20303a30ee955237db89122349e35bec1e3fd86db787e5f107fc712c71",
+    "toad_vision/benchmark.py": "517d2f79c70b14feb0abb1e53ff16778dec0986afde55c5269302340a9224ded",
+    "toad_vision/calibration.py": "998faae4ef8956da413a83883b8c76b9351a24c653a6af99e57aecfd99007a57",
+    "toad_vision/devices.py": "97de432f2f766cb1e5a58813682db066d38cbf16d19d2aba0588810e711f3f49",
+    "toad_vision/geometry.py": "9e08e89b8e3aed253363ba6d02cf0bc21e149dfe641b742d8b25285b7ed5aa41",
+    "toad_vision/identity.py": "c7ed7f8bc65f05e5389a4523a101a315819e452777f0514f86be5c917e7e6e99",
+    "toad_vision/inventory.py": "997dcb4e1a6082d813925015e3fd32ab7980c1c8a80adda9e957726cca8343ac",
+    "toad_vision/metrics.py": "68138db777b40f8bc126b7c7c259fc9241c6ad319f40882cab351bf2f9be1843",
+    "toad_vision/motion.py": "2f4629361c4fd1f3217d1adb590a4394c725cde523e4a0b0f4c83f36e53ddeb3",
+    "toad_vision/motion_overlay.py": "94bfc340091daa7e3807acb602b9308f62680f78b3d502d3ef6ad247605affd3",
+    "toad_vision/selection.py": "0f1195615c87c27a65da07800bbd460045a61977e2431462f46be553c3a3f244",
+    "toad_vision/types.py": "a7cc739936ce5162e9289324bbba3385b3fdff5cf2e11a77293215845d46722e",
+    "toad_vision/video.py": "2f2cf0d59032bfb819d03c384604bb08c2172df9adb5012d4b2e782d927576d3",
+    "toad_vision/viewer.py": "c46160c313412e4ef7e93a1f10a6b1220ca4cc28a011870dd5d86a8c29fc8a08",
+    "toad_vision/viewer_engine.py": "1eaf10c5762cf4938bf6288e24a55dd0174099c234ae911020e03e17ae7451d9",
+    "pyproject.toml": "1bbcc640d7bab017fb5ed710b1bde882941403916fc5fac3ae6faa864462075c",
+    "scripts/evaluate_motion_gap.py": "155b0337e1976aee60cdb568d7ee749cc34a62639b88ca03804166405a38a57b"
+  },
+  "track_id": 49,
+  "gap_start": 210,
+  "gap_frames": 20,
+  "motion_estimation": {
+    "model": "constant_velocity_kalman",
+    "coordinate_system": "source_image_pixels",
+    "prediction_horizon_ms": 500.0,
+    "min_observations": 3,
+    "measurement_std_px": 8.811628680329193,
+    "acceleration_std_px_s2": 2202.9071700822983,
+    "initial_velocity_std_px_s": 4405.814340164597,
+    "velocity_initialization": "finite difference of first two distinct observations",
+    "frame_size": [
+      3840,
+      2160
+    ],
+    "noise_assumptions_calibrated": false,
+    "noise_scaling": {
+      "measurement_std": "max(2 px, source diagonal * 0.002)",
+      "acceleration_std": "max(20 px/s^2, source diagonal * 0.5)",
+      "initial_velocity_std": "max(1000 px/s, source diagonal)"
+    },
+    "jump_reset": {
+      "frame_diagonal_fraction": 0.25,
+      "innovation_std_multiplier": 8,
+      "calibrated": false
+    }
+  },
+  "gap_status_counts": {
+    "predicted": 14,
+    "expired": 6
+  },
+  "predicted_reference_frames": 14,
+  "mean_error_vs_detector_reference_px": 121.01014616641854,
+  "max_error_vs_detector_reference_px": 209.58718346990392,
+  "physical_speed_m_s": null,
+  "occluded_ball_accuracy": null,
+  "limitations": [
+    "Observations are deliberately withheld; the ball may remain visible in preview images.",
+    "Reference centers come from a detector/tracker, not independent physical ground truth.",
+    "A track ID does not establish physical identity; camera movement and zoom contribute to image motion.",
+    "Prediction spread is model-derived; its noise assumptions are uncalibrated."
+  ]
+}

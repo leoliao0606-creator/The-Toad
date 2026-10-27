@@ -42,10 +42,13 @@ This installs the face demo. For people, balls or additional face models, see [m
 
 - **Left:** original frame. **Right:** the same frame with detection boxes.
 - **Yellow box:** something the model found. **Green box:** your selected target.
+- **Blue dashed marker:** a predicted ball position during a short detection gap, not a detection.
 - **Process video now:** choose a model and device, then click **Load comparison**. Pause and click a target on the right to select it.
 - **Saved results:** replay an earlier experiment. Only the analyzed part is available.
 
 You can pause, step one frame at a time, drag the timeline and change playback speed.
+
+The motion panel shows the selected target's estimated speed and direction in **pixels per video second**. Ball predictions last at most 0.5 s. Camera movement and zoom affect these readings; actual metres/second are unavailable. See [motion and occlusion](docs/motion-and-occlusion.md).
 
 ## Which model should I use?
 
