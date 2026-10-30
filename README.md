@@ -50,6 +50,73 @@ You can pause, step one frame at a time, drag the timeline and change playback s
 
 The motion panel shows the selected target's estimated speed and direction in **pixels per video second**. Ball predictions last at most 0.5 s. Camera movement and zoom affect these readings; actual metres/second are unavailable. See [motion and occlusion](docs/motion-and-occlusion.md).
 
+## How the pipelines run
+
+**Each session runs one selected detector/tracker pipeline.** The seven options are alternatives, not seven models running together. Steps connected by `->` execute in order. YuNet and YOLO do not currently detect faces, people and balls in parallel.
+
+Fresh processing in the viewer follows this flow for every frame:
+
+```mermaid
+flowchart TD
+    A["Video file"] --> B["Decode one frame + source-video timestamp"]
+    B --> C["Original view: scale for display"]
+    B --> D["Resize a copy for inference"]
+    D --> E["Run ONE pipeline from the table below"]
+    E --> F["Map boxes back to original-video pixels"]
+    F --> G["Choose the observed target"]
+    G --> H["Estimate image velocity / short ball-gap position"]
+    H --> I["Draw boxes and motion on a copy of the decoded frame"]
+    C --> J["Display the synchronized pair + frame information"]
+    I --> J
+```
+
+The two views branch from the **same decoded frame**. This is a display branch, not parallel model inference. One worker processes frames and commands sequentially; the HTTP server and browser handle interaction separately.
+
+<details>
+<summary>All seven detector/tracker pipelines, step by step</summary>
+
+The resize preserves aspect ratio. Widths below are the current configuration defaults. A **T ID** is a short track; a **P ID** is an experimental face-appearance association.
+
+| Selected option | Steps inside this pipeline |
+| --- | --- |
+| **YuNet + IoU** | Resize to 640 px wide -> **YuNet** detects face boxes and landmarks -> filter/clip valid face boxes -> **IoU associator** matches overlapping boxes across frames -> face boxes with T IDs. |
+| **MediaPipe + IoU** | Resize to 640 px wide -> convert BGR to RGB -> **MediaPipe FaceDetector**, in VIDEO mode, runs the short-range **BlazeFace** model with its internal 128 x 128 input -> filter/clip face boxes -> our **IoU associator** assigns T IDs. MediaPipe's video processing does not replace our explicit track-ID association. |
+| **YuNet + SFace** | Resize to 960 px wide -> **YuNet** finds face boxes and landmarks -> **IoU associator** assigns T IDs -> crop/align each eligible face using its landmarks -> **SFace** extracts an appearance vector -> compare with the in-memory appearance gallery -> create a new P ID or reuse an unambiguous match. A small, clipped or unsuitable face can retain its box/T ID without a P ID. |
+| **YOLO26n + ByteTrack** | Resize to 640 px wide -> **YOLO26n** detects objects, retaining COCO **person (class 0)** boxes -> **ByteTrack** predicts track motion and associates high-/low-confidence boxes -> person boxes with T IDs. There is no second face detector in this path. |
+| **YOLO26s + BoT-SORT** | Resize to 640 px wide -> **YOLO26s** detects objects, retaining **person (class 0)** boxes -> **BoT-SORT** uses sparse optical flow for camera-motion compensation and associates boxes with track motion -> person boxes with T IDs. Appearance ReID is disabled. |
+| **YOLO26n + ByteTrack / sports ball** | Resize to 960 px wide -> **YOLO26n** detects objects, retaining **sports ball (class 32)** boxes -> **ByteTrack** associates ball boxes -> ball boxes with T IDs. This reuses the person option's YOLO26n weights with different class, resolution and tracker settings. |
+| **YOLO26s + BoT-SORT / sports ball** | Resize to 960 px wide -> **YOLO26s** detects objects, retaining **sports ball (class 32)** boxes -> **BoT-SORT** compensates for camera motion and associates ball boxes -> ball boxes with T IDs. This reuses YOLO26s weights; appearance ReID is disabled. |
+
+YuNet and SFace run **in sequence**: SFace needs the faces and landmarks found by YuNet. IoU association, ByteTrack, BoT-SORT and the later Kalman motion estimator are tracking/math components, not extra pretrained detector downloads. BoT-SORT's camera-motion compensation adjusts track association; reported image velocity still includes camera movement and zoom.
+
+Implementation: [detectors and trackers](src/toad_vision/backends.py), [appearance gallery](src/toad_vision/identity.py), and [configuration files](configs/).
+
+</details>
+
+<details>
+<summary>What happens after tracking: selection, speed, prediction and outputs</summary>
+
+Every selected detector/tracker feeds the same downstream components:
+
+1. **Choose one target.** The selector acquires a unique tracked candidate or uses your click; several candidates without a unique choice produce `ambiguous`. It then follows that track. With a selected SFace P ID, an unambiguous appearance match may reacquire a new T ID. Missing or ambiguous selected identity produces `lost`.
+2. **Estimate image motion.** Pass the selected center in original-video pixels and the source timestamp to **TargetMotion's constant-velocity Kalman filter**. After three actual observations, publish horizontal/vertical velocity, speed and direction. This adds no neural-network model and does not depend on playback speed.
+3. **Handle a missing ball.** If the selected sports ball disappears after sufficient history, forecast its position for at most 500 ms while its predicted center stays inside the frame. Draw the blue advisory marker/spread. The selected target remains missing, yaw is withheld, and forecasts do not become new observations. Other target classes do not use this gap prediction. There is no full future-trajectory curve yet.
+4. **Prepare the result.** The viewer combines the original view, annotated view and matching frame information. New benchmark runs also save motion in their frame logs. Reloading, changing/clearing the target or seeking nonsequentially resets motion history.
+
+The related workflows have distinct jobs:
+
+| Workflow | Actual sequence |
+| --- | --- |
+| **Offline benchmark** | Decode frame/timestamp -> resize -> selected detector/tracker -> select in inference-image coordinates -> restore source-pixel coordinates -> motion estimation -> optional calibrated yaw -> write frame/timing logs and optional annotated video -> aggregate measurements and provenance. GUI processing does not automatically save this benchmark. |
+| **Saved-run replay** | Verify the recording against its saved hash, when present -> decode requested frame -> read that frame's saved detections, selection and motion -> draw the synchronized pair. No detector, tracker or motion estimator is rerun. Old logs without motion remain unavailable. |
+| **Camera calibration** | Generate a chessboard -> print and measure it -> photograph it at each fixed focal length/capture mode -> find board corners -> reject unusable/duplicate views -> fit OpenCV camera matrix and distortion -> save parameters, fitting errors and provenance. Real calibration images/results are still missing. |
+| **Optional yaw calculation** | In the benchmark, load calibration matching focal length and capture geometry -> take an actually selected source-pixel center -> undistort the point -> compute the camera-relative horizontal ray angle. The fresh viewer currently leaves yaw unavailable; no motor control is connected. |
+| **Controlled-gap evaluation** | Load a saved ball-detection log and verify its recording hash -> deliberately withhold one track's observations for a specified interval -> run the same motion estimator -> compare valid forecasts with withheld detector centers -> save errors, traces and paired previews. This tests artificial detector gaps, not independently labeled hidden-ball accuracy. |
+
+Implementation: [viewer](src/toad_vision/viewer_engine.py), [target selection](src/toad_vision/selection.py), [motion](src/toad_vision/motion.py), [benchmark](src/toad_vision/benchmark.py), [calibration](src/toad_vision/calibration.py), [angular geometry](src/toad_vision/geometry.py), and [controlled-gap evaluation](scripts/evaluate_motion_gap.py).
+
+</details>
+
 ## Which model should I use?
 
 **Start with YuNet for faces, YOLO26n for people or balls.** Compare alternatives on your own footage.
