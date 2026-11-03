@@ -1,0 +1,24 @@
+{
+  "diagrams": 12,
+  "svg_accessibility": "passed",
+  "view_boxes": {
+    "system-context": "0 0 1235.453125 404.5999755859375",
+    "frame-lifecycle": "0 0 838.578125 856.199951171875",
+    "coordinate-spaces": "0 0 484 602",
+    "face-backends": "0 0 834.2109375 908.0875244140625",
+    "yolo-backends": "0 0 535.7421875 772.2250366210938",
+    "selection-states": "-2 0 463.6685485839844 460.20001220703125",
+    "motion-gap": "0 0 896.6808471679688 1056.5140380859375",
+    "viewer-sequence": "-50 -10 1433 835",
+    "evidence-flow": "0 0 1075.5234375 627",
+    "point-undistortion": "0 0 800.40625 775.6749877929688",
+    "full-frame-undistortion": "0 0 526.34765625 741.5999755859375",
+    "calibration-readiness": "0 0 430.333984375 1419.484375"
+  },
+  "checked_local_links": 71,
+  "source_documents": [
+    "docs/visual-guide.md",
+    "docs/calibration-integration.md"
+  ],
+  "scope": "Diagram parsing/rendering, SVG metadata and local link existence; no model accuracy or motor checks"
+}

@@ -6,7 +6,9 @@ The GH5 II/Leica dataset below is the current calibration experiment, not a prer
 
 The user confirmed that all 19 files in the sibling `test_footage_1` directory came from the GH5 II + Leica 12-60mm. ExifTool independently reports DC-GH5M2 and the matching lens for all 19 files. See `data/camera_metadata.json` for original metadata and `data/inventory.json` for SHA-256 and stream properties. Paths in inventory and metadata CSV are relative to their containing directory.
 
-File-level physical focal lengths include 12, 16, 20, 23, 24, 25, 27, 34, 50, 52, 54, and 60 mm. These are metadata snapshots; they do not establish that zoom stayed fixed for a clip. Do not substitute the separate 35mm-equivalent field. Metadata reports Dual2 IS; the individual IBIS/OIS/processing configuration remains unverified. No measured calibration images or intrinsics were found.
+File-level physical focal lengths include 12, 16, 20, 23, 24, 25, 27, 34, 50, 52, 54, and 60 mm. These are metadata snapshots; they do not establish that zoom stayed fixed for a clip. Do not substitute the separate 35mm-equivalent field. Metadata reports Dual2 IS; the individual IBIS/OIS/processing configuration remains unverified.
+
+As of 2026-10-30, measured still-image fits exist from 8 views at 12 mm and 5 at 60 mm, all 5184×3888. The supplied board has 10×7 inner corners and a user-confirmed measured 24 mm square edge. These fits are preliminary photo evidence, not a matching 3840×2160 video calibration. The current loader requires at least 10 usable views and the external reports use a different schema. Read the [integration review and diagrams](calibration-integration.md) for actual errors and the conditions needed to use them.
 
 `data/metadata.csv` retains unknown fields as empty cells. A filename such as `bad_tracking` is a user label, not a measured algorithm result. Scenes and zoom timecourses require review; thumbnails alone cannot verify them.
 
@@ -34,6 +36,8 @@ Record camera model, lens, physical focal length and whether fixed, distance, or
 
 Generate a board with 9 by 6 **inner corners**, then print it with a flat white border and mount on a rigid flat surface:
 
+The following 9×6 / 25 mm commands are generic examples for a newly generated board. For the user's existing printed board, use **10×7 inner corners and the measured 24 mm square edge** instead; do not infer the actual printer scale from the template's 25 mm text.
+
 ```bash
 python -m toad_vision.calibration board --columns 9 --rows 6 --square-mm 25 --pixels-per-square 100 --output results/chessboard.png
 ```
@@ -48,7 +52,7 @@ python -m toad_vision.calibration fit --images data/calibration/25mm --columns 9
 
 Fitting requires at least 10 usable nonduplicate corner views of identical dimensions. This minimum and duplicate rejection do not establish sufficient pose diversity. Inspect rejection reports, per-view RMS, coverage, tilted views, and held-out behavior; repeat poor coverage. Low training reprojection RMS alone does not establish accurate intrinsics. A pinhole radial/tangential OpenCV model is implemented; no fisheye model or automatic outlier pruning is assumed.
 
-Each successful artifact includes source geometry, capture mode, physical focal length, K, distortion, fitted RMS and per-view errors, image counts, and input image hashes. Reprojection-error units refer to `fit_image_size`; derived resize/crop artifacts preserve that fitting provenance. No calibration artifact is supplied until actual images are measured.
+Each successful artifact includes source geometry, capture mode, physical focal length, K, distortion, fitted RMS and per-view errors, image counts, and input image hashes. Reprojection-error units refer to `fit_image_size`; derived resize/crop artifacts preserve that fitting provenance. Measured external still-image reports exist, but no accepted runtime video artifact is supplied yet.
 
 ## From pixels to yaw
 

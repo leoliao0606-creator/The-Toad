@@ -88,7 +88,7 @@ New runs also record selected-target image velocity and advisory short-gap ball 
 python -m toad_vision.calibration board --columns 9 --rows 6 --square-mm 25 --output results/chessboard.png
 ```
 
-Print and measure the board, photograph it at each required focal length and capture mode, then follow the [calibration guide](capture-and-calibration.md). No measured intrinsics are supplied. Until matching calibration exists, yaw remains unavailable.
+Print and measure the board, photograph it at each required focal length and capture mode, then follow the [calibration guide](capture-and-calibration.md). Measured 12/60 mm still-image fits now exist; the [integration review](calibration-integration.md) explains why their view counts and unverified video geometry prevent direct runtime loading. Until matching calibration exists, yaw remains unavailable.
 
 ## Run development checks
 

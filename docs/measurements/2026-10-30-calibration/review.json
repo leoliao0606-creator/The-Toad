@@ -1,0 +1,215 @@
+{
+  "date": "2026-10-30",
+  "scope": "Integration review and measured still-image fits; no video calibration enabled",
+  "square_mm": 24.0,
+  "square_source": "User confirmed physical measurement on the printed board",
+  "photo_size": [
+    5184,
+    3888
+  ],
+  "video_sizes": [
+    [
+      3840,
+      2160
+    ]
+  ],
+  "groups": [
+    {
+      "focal_mm": 12,
+      "source_report": "../calibration_results/12mm/calibration.json",
+      "source_sha256": "f233c3828bc800e3b805c81dcb38738885d3d5ea730635b96eb0e648900bcfca",
+      "K": [
+        [
+          3777.0742746951355,
+          0.0,
+          2575.0190800463088
+        ],
+        [
+          0.0,
+          3786.144022636902,
+          1975.9282511165777
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "distortion": [
+        -0.042662045209427985,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rms_px": 1.7582284364347427,
+      "usable_image_count": 8,
+      "loo_rms_px": 1.992984814207506,
+      "per_view_errors": [
+        0.7967639125630226,
+        0.9990236908248491,
+        0.9271133562643218,
+        1.0953484585530848,
+        1.897610406900567,
+        2.4804229238363926,
+        2.578693651435181,
+        2.1530548771151206
+      ],
+      "loo_intrinsics_min": [
+        [
+          3770.600949591041,
+          0.0,
+          2572.881430712609
+        ],
+        [
+          0.0,
+          3781.347801275992,
+          1971.0014659960168
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "loo_intrinsics_max": [
+        [
+          3787.8691387863264,
+          0.0,
+          2577.1588261351817
+        ],
+        [
+          0.0,
+          3796.0448068604023,
+          1979.9305419239342
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "runtime_ready": false,
+      "external_json_load_error": "Unsupported calibration schema_version",
+      "schema_mapping_load_error": "Calibration requires at least 10 usable images",
+      "remaining_requirements": [
+        "At least 10 usable views under current Calibration contract; 15-25 recommended",
+        "Exact video capture geometry, focus and stabilization calibration or verified transform",
+        "Independent validation on additional images",
+        "Explicit repository schema conversion with capture-mode provenance"
+      ]
+    },
+    {
+      "focal_mm": 60,
+      "source_report": "../calibration_results/60mm/calibration.json",
+      "source_sha256": "755fe2e4ba1f56a51a37d6a34a78d9cde87aafcb382326b0ee23e5386a9df690",
+      "K": [
+        [
+          18070.726083746995,
+          0.0,
+          2316.230289016884
+        ],
+        [
+          0.0,
+          18136.71240487037,
+          1870.99596942964
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "distortion": [
+        0.02799178449731088,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rms_px": 3.1472299691194254,
+      "usable_image_count": 5,
+      "loo_rms_px": 3.7436709980251113,
+      "per_view_errors": [
+        3.502175082525175,
+        2.9746366391910075,
+        3.2962832434154494,
+        3.708793714786661,
+        1.947037469869802
+      ],
+      "loo_intrinsics_min": [
+        [
+          17722.971069703188,
+          0.0,
+          2254.084549547678
+        ],
+        [
+          0.0,
+          17965.09512945068,
+          1471.9798793487155
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "loo_intrinsics_max": [
+        [
+          18205.89961876073,
+          0.0,
+          2374.426166576862
+        ],
+        [
+          0.0,
+          18159.001791662704,
+          2270.6183790210816
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "runtime_ready": false,
+      "external_json_load_error": "Unsupported calibration schema_version",
+      "schema_mapping_load_error": "Calibration requires at least 10 usable images",
+      "remaining_requirements": [
+        "At least 10 usable views under current Calibration contract; 15-25 recommended",
+        "Exact video capture geometry, focus and stabilization calibration or verified transform",
+        "Independent validation on additional images",
+        "Explicit repository schema conversion with capture-mode provenance"
+      ]
+    }
+  ],
+  "worked_frame": {
+    "source": "close_up_attack.mp4",
+    "source_sha256": "ef2677bb13ba67ba7712395669884e40dc242e09ce2c84fcbbbceb04c4bb0231",
+    "saved_run": "results/face_point_selection_demo",
+    "saved_run_manifest_sha256": "9ed3e6a034b66eea4c2b77626f81a09c7ef8672136d5b24555cdd8d0e0a328d5",
+    "frame_id": 0,
+    "frame_size": [
+      3840,
+      2160
+    ],
+    "selected": {
+      "bbox": [
+        1816.0918579101562,
+        356.1386260986328,
+        2000.8394165039062,
+        631.8019409179688
+      ],
+      "center_px": [
+        1908.4656372070312,
+        493.9702835083008
+      ],
+      "confidence": 0.9045014977455139,
+      "label": "face",
+      "track_id": 1
+    },
+    "state": "tracking",
+    "yaw_error_rad": null,
+    "figure": "images/one-frame-source-and-selection.jpg",
+    "note": "Re-rendered from an existing saved observation; no model rerun, no new angular estimate."
+  }
+}

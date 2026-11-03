@@ -4,6 +4,8 @@ A smart camera gimbal that helps keep a chosen subject in frame. The first hardw
 
 **Available now:** a local video demo that shows the original recording beside face, person or ball detections.
 
+**New to the project?** Start with the [visual system guide](docs/visual-guide.md): rendered architecture, frame flow, model alternatives, target states, motion, browser synchronization and experiment evidence. For the measured 12/60 mm photo calibration and its video integration limits, read [distortion and calibration integration](docs/calibration-integration.md).
+
 ```text
 Your video -> Find targets -> Track and select -> Compare the two views
 ```
@@ -59,6 +61,8 @@ Fresh processing in the viewer follows this flow for every frame:
 
 ```mermaid
 flowchart TD
+    accTitle: Fresh Viewer Per Frame Processing
+    accDescr: One decoded image supplies the original display and one selected detector/tracker pipeline. Source-pixel observations feed selection and motion before the synchronized pair is shown.
     A["Video file"] --> B["Decode one frame + source-video timestamp"]
     B --> C["Original view: scale for display"]
     B --> D["Resize a copy for inference"]
@@ -110,7 +114,7 @@ The related workflows have distinct jobs:
 | --- | --- |
 | **Offline benchmark** | Decode frame/timestamp -> resize -> selected detector/tracker -> select in inference-image coordinates -> restore source-pixel coordinates -> motion estimation -> optional calibrated yaw -> write frame/timing logs and optional annotated video -> aggregate measurements and provenance. GUI processing does not automatically save this benchmark. |
 | **Saved-run replay** | Verify the recording against its saved hash, when present -> decode requested frame -> read that frame's saved detections, selection and motion -> draw the synchronized pair. No detector, tracker or motion estimator is rerun. Old logs without motion remain unavailable. |
-| **Camera calibration** | Generate a chessboard -> print and measure it -> photograph it at each fixed focal length/capture mode -> find board corners -> reject unusable/duplicate views -> fit OpenCV camera matrix and distortion -> save parameters, fitting errors and provenance. Real calibration images/results are still missing. |
+| **Camera calibration** | Generate or inspect a chessboard -> measure its printed squares -> capture each fixed focal length/mode -> find corners -> fit K and distortion -> validate and preserve provenance. Measured 12/60 mm still-image fits now exist; matching video calibration remains unavailable. See [integration review](docs/calibration-integration.md). |
 | **Optional yaw calculation** | In the benchmark, load calibration matching focal length and capture geometry -> take an actually selected source-pixel center -> undistort the point -> compute the camera-relative horizontal ray angle. The fresh viewer currently leaves yaw unavailable; no motor control is connected. |
 | **Controlled-gap evaluation** | Load a saved ball-detection log and verify its recording hash -> deliberately withhold one track's observations for a specified interval -> run the same motion estimator -> compare valid forecasts with withheld detector centers -> save errors, traces and paired previews. This tests artificial detector gaps, not independently labeled hidden-ball accuracy. |
 
@@ -187,6 +191,6 @@ Videos, model weights and generated results are excluded from Git. The file-by-f
 
 ## Current limits
 
-Tracking can lose a target or assign a new number after it leaves the image. Recognizing a returning face is still experimental. Live camera input, camera calibration using real photos, and motor control are still pending.
+Tracking can lose a target or assign a new number after it leaves the image. Recognizing a returning face is still experimental. Real 12 mm and 60 mm still-image calibration has been measured; its 8/5 view counts and unverified 4:3-photo to 16:9-video geometry prevent direct runtime use. Matching video calibration, live camera input and motor control remain pending.
 
 The demo has been tested on Linux. Windows and macOS testing is still pending. See [results and next steps](docs/progress-2026-10-25-portability-and-targets.md).

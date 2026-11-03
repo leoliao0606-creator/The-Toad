@@ -2,6 +2,8 @@
 
 This guide traces actual files and one real frame through the implemented system. The first delivery is an offline vision evaluation platform. The comparison viewer adds interactive inspection and local inference on recorded video. Motor control, IMU stabilization, live camera capture, and embedded deployment remain future work.
 
+For the picture-first explanation, start with the [visual system guide](visual-guide.md). It supplies rendered architecture, frame/coordinate flows, model alternatives, selection states, ball-gap handling, browser sequence and evidence flow, with editable Mermaid sources. This walkthrough provides the file-by-file detail behind those diagrams.
+
 ## Start with a visible example
 
 Create and activate the portable environment from the root README, then launch the local viewer from the repository root:
@@ -51,7 +53,7 @@ The first face detection was recorded as:
 
 These are **original source-video pixels**, after restoring the one-sixth inference coordinates. `bbox` means `[left, top, right, bottom]`; the origin is the upper-left corner, x increases rightward, and y increases downward. The center is the average of opposite box edges.
 
-This face center is about 11.53 pixels left of the image's horizontal midpoint, 1920. That is an image-center offset. It is not yet a measured camera yaw angle: the true optical principal point and focal length in pixels have not been calibrated.
+This face center is about 11.53 pixels left of the image's horizontal midpoint, 1920. That is an image-center offset. It is not yet a measured camera yaw angle: a matching calibration for this recording's capture geometry has not been established. The new still-photo fits do not resolve that video-mode requirement.
 
 Two faces exist in this frame. The ordinary YuNet comparison run reports `ambiguous` because auto-selection does not arbitrarily pick one. The separate point-selection demonstration requested source point `(1908.466, 493.970)` and selected the box containing it. Its 117/120 selected-output availability measures the presence of that selected track, not independently labeled accuracy.
 
@@ -110,7 +112,7 @@ K = [ fx   0  cx ]
 
 For a source pixel `(u, v)`, OpenCV undistortion produces a normalized ray `(x, y, 1)`. The horizontal camera-relative angle is `atan2(x, 1)` radians. With zero distortion, `x = (u - cx) / fx`. Positive x points toward image right; actual motor polarity and camera-to-gimbal alignment still need measurement.
 
-No real calibration images have been supplied. The code and mathematical tests exist; actual K/distortion/yaw results do not. File-level focal metadata and an assumed sensor size are insufficient substitutes. Continuous zoom requires synchronized focal information and a validated model before accurate angular output can be claimed.
+On 2026-10-30, 13 actual 5184×3888 JPEG views supplied measured still-image fits: 8 views at 12 mm and 5 at 60 mm, using the user-measured 24 mm square edge. These are external reports, not accepted runtime video artifacts: their schema differs, their view counts are below the current 10-view loader threshold, and the mapping to 3840×2160 video/focus/stabilization is unverified. See [calibration integration](calibration-integration.md) for measured errors, actual loader checks, point-versus-frame undistortion and the required next measurements. File-level focal metadata and an assumed sensor size remain insufficient substitutes; continuous zoom requires synchronized focal information and a validated model.
 
 ## 6. Evaluation: preserve evidence and measure the right thing
 
@@ -172,5 +174,5 @@ The configuration was backed up; unrelated settings and Claude Code's existing s
 2. Process the same recording locally, click one face, and observe what happens during movement and loss.
 3. Compare a person backend while keeping the face/body distinction explicit.
 4. Add independent selected-target annotations before judging accuracy or choosing a final model.
-5. Photograph a measured board at the required focal lengths and exact capture modes before enabling real yaw output.
+5. Extend the existing still-image calibration with enough diverse, matching video-mode views and independent validation before enabling real yaw output.
 6. Confirm live capture equipment and timing before measuring camera-to-result latency or integrating motor control.

@@ -1,0 +1,134 @@
+[
+  {
+    "diagram": "calibration-readiness.svg",
+    "view_box": [
+      0,
+      0,
+      430.333984375,
+      1419.484375
+    ],
+    "text_elements": 17,
+    "labels_outside_viewbox": []
+  },
+  {
+    "diagram": "coordinate-spaces.svg",
+    "view_box": [
+      0,
+      0,
+      484,
+      602
+    ],
+    "text_elements": 13,
+    "labels_outside_viewbox": []
+  },
+  {
+    "diagram": "evidence-flow.svg",
+    "view_box": [
+      0,
+      0,
+      1075.5234375,
+      627
+    ],
+    "text_elements": 16,
+    "labels_outside_viewbox": []
+  },
+  {
+    "diagram": "face-backends.svg",
+    "view_box": [
+      0,
+      0,
+      834.2109375,
+      908.0875244140625
+    ],
+    "text_elements": 19,
+    "labels_outside_viewbox": []
+  },
+  {
+    "diagram": "frame-lifecycle.svg",
+    "view_box": [
+      0,
+      0,
+      838.578125,
+      856.199951171875
+    ],
+    "text_elements": 19,
+    "labels_outside_viewbox": []
+  },
+  {
+    "diagram": "full-frame-undistortion.svg",
+    "view_box": [
+      0,
+      0,
+      526.34765625,
+      741.5999755859375
+    ],
+    "text_elements": 13,
+    "labels_outside_viewbox": []
+  },
+  {
+    "diagram": "motion-gap.svg",
+    "view_box": [
+      0,
+      0,
+      896.6808471679688,
+      1056.5140380859375
+    ],
+    "text_elements": 17,
+    "labels_outside_viewbox": []
+  },
+  {
+    "diagram": "point-undistortion.svg",
+    "view_box": [
+      0,
+      0,
+      800.40625,
+      775.6749877929688
+    ],
+    "text_elements": 15,
+    "labels_outside_viewbox": []
+  },
+  {
+    "diagram": "selection-states.svg",
+    "view_box": [
+      -2,
+      0,
+      463.6685485839844,
+      460.20001220703125
+    ],
+    "text_elements": 11,
+    "labels_outside_viewbox": []
+  },
+  {
+    "diagram": "system-context.svg",
+    "view_box": [
+      0,
+      0,
+      1235.453125,
+      404.5999755859375
+    ],
+    "text_elements": 17,
+    "labels_outside_viewbox": []
+  },
+  {
+    "diagram": "viewer-sequence.svg",
+    "view_box": [
+      -50,
+      -10,
+      1433,
+      835
+    ],
+    "text_elements": 21,
+    "labels_outside_viewbox": []
+  },
+  {
+    "diagram": "yolo-backends.svg",
+    "view_box": [
+      0,
+      0,
+      535.7421875,
+      772.2250366210938
+    ],
+    "text_elements": 16,
+    "labels_outside_viewbox": []
+  }
+]

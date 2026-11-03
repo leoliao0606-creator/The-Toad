@@ -1,0 +1,33 @@
+{
+  "date": "2026-10-30",
+  "scope": "Documentation and integration review; runtime vision behavior was not changed",
+  "pytest": {
+    "command": ".venv/bin/python -m pytest -q",
+    "passed": 226,
+    "duration_seconds": 2.18
+  },
+  "browser": {
+    "engine": "headless system Chrome via Playwright",
+    "diagrams_checked": 12,
+    "labels_outside_svg_viewbox": 0,
+    "details": "browser_checks.json",
+    "visual_inspection": "Contact sheet plus individual final diagrams; sources include a real saved-frame comparison"
+  },
+  "existing_geometry_checks": [
+    "Existing distorted-point projection-to-yaw regression passed as part of pytest",
+    "Actual external reports rejected by schema; mapped counts rejected below 10, recorded in review.json"
+  ],
+  "changes": [
+    "12 SVG diagrams with canonical Mermaid source",
+    "English visual and calibration integration guides",
+    "Chinese workspace primer",
+    "Current calibration status corrected in entry documents",
+    "Real saved-frame figure and provenance"
+  ],
+  "limitations": [
+    "No matching video calibration accepted",
+    "No fresh-viewer yaw or whole-frame rectification added",
+    "No new model accuracy or latency measurement",
+    "No live capture, motor or IMU integration"
+  ]
+}
