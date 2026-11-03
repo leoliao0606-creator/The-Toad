@@ -87,19 +87,34 @@ ST-LINK USB configuration; motor power is external.
 
 ## Motor-specific limits
 
-The provided listing says **22 poles / 11 pole pairs**, **4.8 ohm winding phase
-resistance**, **12–36 V motor operation**, and up to **4 A**. These are seller
-specifications, not measured values. The Mini v1 is a lower-current driver
-intended mainly for higher-resistance gimbal motors; this motor can exceed its
-capability when stalled or operated at high effort. **Do not use 36 V with a
-Mini v1** (its documented maximum is 35 V). This firmware limits configured
-bus voltage to 8–30 V and commanded phase voltage to 3 V for bring-up.
+The motor is DFRobot FIT1036, "4015 BLDC Motor w/ AS5600 Encoder"
+([product page](https://www.dfrobot.com/product-3006.html),
+[wiki](https://wiki.dfrobot.com/fit1036/)). DFRobot lists:
 
-The 1 V starting phase-voltage limit and 0.7 V alignment voltage are conservative
-starting values, not tuned settings or measured current limits. The firmware
-does not measure current or driver temperature and cannot guarantee either.
-Verify actual current and temperature, including at stall. A bench supply's
-current limit also does not directly limit each phase current.
+| Spec | Listed value |
+|---|---|
+| Pole pairs / slots | 11 / "24N22P" |
+| Supply | 12–36 V (rated 12 V / 24 V) |
+| Rated current | 0.65 A @ 12 V, 1.4 A @ 24 V; maximum 4 A |
+| Rated speed / torque | 610 RPM, 0.15 N·m @ 12 V; 1100 RPM, 0.35 N·m @ 24 V |
+| Phase resistance | 7.2 Ω ("winding resistance" separately listed as 4.8 Ω; not stated which is line-to-line) |
+| Phase inductance | 2.6 mH |
+| KV | 61 |
+| Encoder | AS5600, 12-bit, **3.3 V**, I2C default, GH1.25 4-pin |
+
+Bench measurements agree: 11 pole pairs (calibration), and an effective KV of
+about 60 in SimpleFOC's convention (q-voltage 0.091 V per rad/s). These remain
+seller ratings, not current or thermal measurements on this rig.
+
+The Mini v1 is documented for gimbal motors above 10 Ω, so with this motor the
+voltage cap is the only current limit. The firmware allows 6 V continuously,
+matching DFRobot's own SimpleFOC example. That is roughly 0.8–1.7 A at a full
+stall, against 0.65 A rated at 12 V and the Mini's 5 A absolute maximum. Timed
+TEST bursts may reach 8 V. **Do not use 36 V with a Mini v1** (its documented
+maximum is 35 V). Configured bus voltage is limited to 8–30 V. The firmware
+does not measure current or driver temperature: check motor temperature during
+long stalled holds. A bench supply's current limit does not directly limit each
+phase current.
 
 ## Sources
 

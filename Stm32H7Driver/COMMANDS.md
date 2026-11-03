@@ -116,10 +116,16 @@ A healthy encoder/USB reply does not establish healthy motor power or current.
 
 ## Ranges and drive modes
 
-- Normal tests and continuous ENABLE: at most **3.0 V q-axis voltage**.
-- Extended TEST: up to **5.0 V**; above 3 V, at most **2000 ms**, then at least
-  **5000 ms** before another TEST. The device enforces both. The pause is not
-  temperature regulation and does not establish a continuous rating.
+- Continuous ENABLE, untimed TEST and NO_MOTION_GUARD holds: at most **6.0 V
+  q-axis voltage**. This matches DFRobot's FIT1036 example (6 V on 12 V). At a
+  stall, 6 V draws about 0.8–1.7 A, versus the 0.65 A rating at 12 V. Check
+  motor temperature during long stalled holds.
+- Extended TEST: up to **8.0 V**; above 6 V, at most **2000 ms**, then at least
+  **5000 ms** before another TEST. The device enforces both. Above 6.93 V this
+  needs a supply above 12 V. The pause is not temperature regulation.
+- Calibration alignment voltage: at most 3 V.
+- `stress_test.py` keeps its own stricter bench policy: it confirms stages
+  above 3 V and tops out at 5 V.
 - Reference ceiling: **80 rad/s**, about **764 RPM**. The runner accepts RPM
   targets through 700 RPM; actual tracking can fail well below this.
 - TEST guard bounds: up to 500 rad travel and 100 rad/s measured-speed abort.
@@ -129,8 +135,9 @@ A healthy encoder/USB reply does not establish healthy motor power or current.
 POWER HALF uses the proven half-supply driver ceiling; FULL permits full-supply
 PWM calculations. Both use SVPWM. The pinned implementation needs approximately
 `Vq <= driver_voltage_limit / sqrt(3)` to avoid phase clipping: 3.46 V in HALF
-mode at 12 V, or 6.93 V in FULL. Firmware also caps voltage at 5 V. Changing
-POWER invalidates calibration. The runner chooses FULL for a ceiling above 3 V,
+mode at 12 V, or 6.93 V in FULL. FULL is the SimpleFOC library default and is
+what `setup_axis` uses. Changing POWER invalidates calibration; `LOAD_CAL`
+restores it, since the electrical zero is unaffected. The runner chooses FULL for a ceiling above 3 V,
 then aligns at 1 V. This changes PWM common-mode/headroom, not the Mini's
 three-PWM input interface.
 
@@ -166,7 +173,7 @@ rad/s; `RPM = rad/s * 9.5493`.
 | `SAVE_CAL 1` | Save the calibrated electrical zero and encoder direction to flash with all axes disabled |
 | `LOAD_CAL 1` | Restore saved electrical calibration after CONFIG and CLEAR without moving the rotor |
 | `ZERO 1` | Present angle becomes zero while disabled; does not calibrate |
-| `ENABLE 1` | Continuous hold or zero velocity; voltage must be <=3 V |
+| `ENABLE 1` | Continuous hold or zero velocity; voltage must be <=6 V |
 | `TARGET 1 0.2` | Enabled target: radians in POS, rad/s in VEL |
 | `TARGET 1 0.2 1.5` | POS mode only: target 0.2 rad moving at 1.5 rad/s. The rate feeds the velocity loop and the board extrapolates the target for up to 100 ms, then holds |
 | `TARGETS 0.1 0.2 -` | Atomic targets; `-` skips an axis, so only the named axes must be enabled |
@@ -182,7 +189,7 @@ rad/s; `RPM = rad/s * 9.5493`.
 | `TEST 1 SNAP 0.5 4000` | +0.5, -0.5 rad, then return |
 | `TEST 1 SINE 0.15 6000 1` | 0.15 rad amplitude, 6 seconds, 1 Hz |
 | `TEST 1 HOLD 0 15000` | Hold starting position for 15 seconds with the configured motion guards |
-| `TEST 1 HOLD 0 15000 NO_MOTION_GUARD` | Timed hand hold at up to 3 V with travel and measured-speed trips disabled |
+| `TEST 1 HOLD 0 15000 NO_MOTION_GUARD` | Timed hand hold at up to 6 V with travel and measured-speed trips disabled |
 | `STREAM 1 50 5000` | 50 Hz telemetry for 5 seconds; duration max 35 seconds |
 | `STREAM OFF` | Stop telemetry |
 | `DIAG 1` / `SCAN 1` | Disabled encoder/bus diagnosis / I2C scan |

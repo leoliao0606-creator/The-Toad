@@ -36,7 +36,7 @@ need exclusive access to that port.
 
 | API | Use |
 |---|---|
-| `setup_axis(axis, ...)` | Apply the 12 V, 11-pole-pair profile, set gains and limits, calibrate, and zero. Defaults to 3 V (the continuous firmware ceiling), 8 rad/s (about 460°/s) and disabled after calibration. Gains default to velocity PI 0.4/8 and position P 60, with feed-forward on (`ff_gain=1`); `i2c_hz=100000` slows a marginal encoder bus. |
+| `setup_axis(axis, ...)` | Apply the 12 V, 11-pole-pair profile, set gains and limits, calibrate, and zero. Defaults to 6 V in FULL power mode (the continuous firmware ceiling, matching DFRobot's example), 8 rad/s (about 460°/s) and disabled after calibration. Gains default to velocity PI 0.4/8 and position P 60, with feed-forward on (`ff_gain=1`); `i2c_hz=100000` slows a marginal encoder bus. |
 | `setup_axis(axis, mode="VEL")` | Prepare an axis for targets in rad/s. Position mode uses radians. |
 | `enable(axis)` / `disable(axis)` | Enable or stop the selected axis. |
 | `estop()` | Stop all axes and latch the board's stop state. |

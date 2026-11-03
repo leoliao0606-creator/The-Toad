@@ -56,6 +56,9 @@ class DriverApiTests(unittest.TestCase):
         self.assertIn('PID 1 POS 60 0 0 0', sent)
         self.assertIn('FFGAIN 1 1', sent)
         self.assertNotIn('CAL 1', sent)
+        # 6 V needs full-supply PWM; the cap is lowered before CONFIG/POWER change.
+        self.assertLess(sent.index('LIMIT 1 1 0.5 1'), sent.index('CONFIG 1 12 11'))
+        self.assertLess(sent.index('POWER 1 FULL'), sent.index('LIMIT 1 6 8 1'))
 
 
 if __name__ == '__main__':

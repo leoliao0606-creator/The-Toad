@@ -56,26 +56,28 @@ class GimbalDriver:
                     self._link.send('ESTOP')
                 raise
 
-    def setup_axis(self, axis=1, *, supply=12, pole_pairs=11, volts=3, speed=8,
-                   alignment=1, allow_weak=False, mode='POS', enable=False,
+    def setup_axis(self, axis=1, *, supply=12, pole_pairs=11, volts=6, speed=8,
+                   alignment=1, power='FULL', allow_weak=False, mode='POS', enable=False,
                    velocity_pi=(.4, 8), position_p=60, ff_gain=1, i2c_hz=None,
                    recalibrate=False):
         """Configure and calibrate one axis while all axes are disabled.
 
         Default gains were bench-tuned on a bare 4015 rotor (firmware 12,
         400 kHz encoder bus). Retune with the camera payload mounted.
-        volts=3 is the firmware's continuous ceiling (HALF power needs a supply
-        of at least ~10.4 V for it); speed=8 rad/s (~460 deg/s) is a
-        position-move speed cap. The motor tracked 25 rad/s on 2.4 V.
+        volts=6 is the firmware's continuous ceiling and matches DFRobot's
+        FIT1036 example. It needs power='FULL' (full-supply PWM, the SimpleFOC
+        default) and a supply of at least ~10.4 V. speed=8 rad/s (~460 deg/s)
+        caps position moves; the motor tracked 25 rad/s on 2.4 V.
         """
-        if axis not in (1, 2, 3) or mode not in ('POS', 'VEL'):
-            raise ValueError('Choose axis 1..3 and mode POS or VEL')
+        if axis not in (1, 2, 3) or mode not in ('POS', 'VEL') or power not in ('FULL', 'HALF'):
+            raise ValueError('Choose axis 1..3, mode POS or VEL and power FULL or HALF')
         p, i = velocity_pi
         lines = ['CLEARSTOP', f'ALLOWWEAK {axis} {"ON" if allow_weak else "OFF"}']
         if i2c_hz:
             lines.append(f'I2CHZ {axis} {i2c_hz}')
-        lines += [f'CLEAR {axis}', f'CONFIG {axis} {supply} {pole_pairs}',
-                  f'LIMIT {axis} {volts} {speed} {alignment}',
+        # Drop to a cap every supply/power combination accepts before changing them.
+        lines += [f'CLEAR {axis}', f'LIMIT {axis} 1 0.5 1', f'CONFIG {axis} {supply} {pole_pairs}',
+                  f'POWER {axis} {power}', f'LIMIT {axis} {volts} {speed} {alignment}',
                   f'PID {axis} VEL {p} {i} 0 1000', f'PID {axis} POS {position_p} 0 0 0',
                   f'FILTER {axis} 0.02', f'SENSOR_DT {axis} 0.005', f'FFGAIN {axis} {ff_gain}',
                   f'MODE {axis} {mode}']

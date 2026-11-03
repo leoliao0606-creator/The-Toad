@@ -1,5 +1,32 @@
 # Validation
 
+## 6 V continuous ceiling, FULL power default (2026-11-03)
+
+The continuous ceiling was raised from 3 V to DFRobot's FIT1036 example value
+of 6 V. Timed TEST bursts now go up to 8 V, and alignment stays capped at 3 V.
+`setup_axis` now defaults to 6 V with FULL power.
+
+- Enforcement was checked on hardware:
+  - 6 V is refused in HALF mode (PWM headroom).
+  - 7 V is refused in FULL mode at 12 V.
+  - Alignment above 3 V is refused.
+  - At 6.5 V, ENABLE and an untimed TEST are both refused.
+  - 6 V ENABLE is accepted.
+  - INFO reports `continuous_voltage=6.00`.
+- Calibration in FULL mode: `zero_electric` was 5.104 and 5.087, against
+  5.160 in HALF mode. That is about 0.06 rad electrical (~0.3° at the shaft),
+  a negligible torque loss. The FULL-mode calibration is now the one saved to
+  flash, written via `setup_axis(recalibrate=True)`.
+- 6 V FULL bench (`v12_6V_full.json`), same gains:
+  - ±10° sine: 0.14° / 0.27° / 0.58° RMS at 1 / 2 / 3 Hz.
+  - 15° steps settle in 60 ms with ≤0.12° overshoot.
+  - Speed within 0.5% at ±1 and ±3 rad/s.
+  - Zero I2C errors.
+- 90° step at the 8 rad/s default speed cap: about 200 ms to 88°, finishing at
+  90.09° with no overshoot. The acceleration burst used 3.33 V, above the old
+  3 V cap.
+- Motor temperature during long stalled holds at 6 V was not measured.
+
 ## Firmware 12: feed-forward, faster encoder bus, retuned gains (2026-11-03)
 
 Axis 1, bare rotor, 12 V, HALF power, 2 V cap, weak-field override ON.

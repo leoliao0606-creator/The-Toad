@@ -17,7 +17,12 @@ constexpr uint32_t COMMAND_TIMEOUT_MS = 1000;
 constexpr uint32_t TARGET_EXTRAPOLATE_MS = 100;
 // Axis 1 was nearly silent at 24 kHz in the open- and closed-loop bench checks.
 constexpr uint32_t PWM_FREQUENCY_HZ[AXES] = {24000, 25000, 25000};
-constexpr float HARD_VOLTAGE_LIMIT = 5.0f;  // Extended TEST bursts; NOT measured current limiting.
+// q-axis voltage caps; NOT measured current limiting. DFRobot's FIT1036
+// example runs this motor at 6 V on 12 V. 7.2 ohm phase resistance gives
+// roughly 0.8-1.7 A at a 6 V stall (rated 0.65 A @ 12 V, max 4 A).
+constexpr float CONTINUOUS_VOLTAGE_LIMIT = 6.0f; // ENABLE and untimed holds
+constexpr float HARD_VOLTAGE_LIMIT = 8.0f;       // timed TEST bursts only
+constexpr float ALIGN_MAX_VOLTAGE = 3.0f;        // calibration sweep
 constexpr float HARD_VELOCITY_LIMIT = 80.0f; // rad/s mechanical; about 764 RPM
 
 constexpr int PWM_PINS[AXES][3] = {

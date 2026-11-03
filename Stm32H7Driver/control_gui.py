@@ -195,24 +195,26 @@ class ControlGUI:
         try:
             v = {k: float(value.get()) for k, value in self.variables.items() if k in
                  ('supply', 'poles', 'voltage', 'reference', 'align', 'vp', 'vi', 'vd', 'ramp', 'pp', 'pi', 'pd', 'filter')}
-            if not all(math.isfinite(x) for x in v.values()) or not 1 <= v['voltage'] <= 5:
-                raise ValueError('Use finite values and an operating cap of 1..5 V')
+            if not all(math.isfinite(x) for x in v.values()) or not 1 <= v['voltage'] <= 6:
+                raise ValueError('Use finite values and an operating cap of 1..6 V')
             if not (8 <= v['supply'] <= 30 and 1 <= v['poles'] <= 64 and v['poles'].is_integer()):
                 raise ValueError('Supply must be 8..30 V and pole pairs a whole number 1..64')
             if not (0 < v['reference'] <= 80 and 0 < v['align'] <= min(3, v['voltage']) and 0 <= v['filter'] <= 1):
                 raise ValueError('Check reference speed, alignment voltage, and filter ranges')
             if not all(0 <= v[k] <= 10000 for k in ('vp', 'vi', 'vd', 'pp', 'pi', 'pd')) or not 0 <= v['ramp'] <= 100000:
                 raise ValueError('PID values must be 0..10000 and voltage slew 0..100000')
-            headroom = v['supply'] * (1 if v['voltage'] > 3 else .5) / math.sqrt(3)
-            if v['voltage'] > headroom:
+            # HALF keeps the proven half-supply PWM range whenever it has headroom.
+            full = v['voltage'] > v['supply'] * .5 / math.sqrt(3)
+            if v['voltage'] > v['supply'] / math.sqrt(3):
                 raise ValueError('Requested voltage exceeds PWM headroom at this supply')
-            if v['voltage'] > 3 and not messagebox.askyesno('Extended voltage',
-                    f'Configure {v["voltage"]:g} V? Motion above 3 V is restricted to timed TEST bursts up to 2 seconds.'):
+            if v['voltage'] > 3 and not messagebox.askyesno('Higher voltage',
+                    f'Configure {v["voltage"]:g} V? At a stall this motor can draw about 2x its 0.65 A rating; '
+                    'check its temperature during long holds.'):
                 return
             a = self.axis.get()
             for command in ('ESTOP', 'CLEARSTOP', f'ALLOWWEAK {a} {"ON" if self.weak.get() else "OFF"}',
                             f'CLEAR {a}', f'LIMIT {a} 1 .5 1', f'CONFIG {a} {v["supply"]} {int(v["poles"])}',
-                            f'POWER {a} {"FULL" if v["voltage"] > 3 else "HALF"}',
+                            f'POWER {a} {"FULL" if full else "HALF"}',
                             f'LIMIT {a} {v["voltage"]} {v["reference"]} {v["align"]}',
                             f'PID {a} VEL {v["vp"]} {v["vi"]} {v["vd"]} {v["ramp"]}',
                             f'PID {a} POS {v["pp"]} {v["pi"]} {v["pd"]} 0',
@@ -224,8 +226,8 @@ class ControlGUI:
     def hand_hold(self):
         a = self.axis.get()
         try:
-            if float(self.variables['voltage'].get()) > 3:
-                messagebox.showinfo('Lower the operating cap', 'Use at most 3 V for a 15-second hand holding test. Higher voltage is limited to 2-second bursts.')
+            if float(self.variables['voltage'].get()) > 6:
+                messagebox.showinfo('Lower the operating cap', 'Use at most 6 V for a 15-second hand holding test. Higher voltage is limited to 2-second bursts.')
                 return
         except ValueError:
             return

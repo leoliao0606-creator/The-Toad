@@ -4,8 +4,8 @@ Use the [Python USB master API](PYTHON_API.md) to configure, calibrate and
 command the gimbal from The Toad's controller.
 
 **Firmware 12:** start with [COMMANDS.md](COMMANDS.md) for the current command
-guide, `stress_test.py` suite, optional `usb_control.py --gui` panel, normal 3 V
-ceiling and confirmed extended bursts up to 5 V. Firmware 12 adds target-rate
+guide, `stress_test.py` suite, optional `usb_control.py --gui` panel, 6 V continuous
+ceiling and timed bursts up to 8 V. Firmware 12 adds target-rate
 feed-forward with 100 ms extrapolation (`TARGET 1 pos rate`), partial `TARGETS`
 for two-axis rigs, a compact `POS` query, per-axis `I2CHZ`, a 400 kHz encoder
 bus by default and magnet validation on every sample. See VALIDATION.md for the
@@ -175,7 +175,7 @@ The initial gains are untested bring-up values. PID/filter changes apply live
 between control iterations; large live changes can cause a jolt. Disable the
 axis before large tuning changes. A slew value of 0 means no slew restriction.
 
-Voltage limit range is >0 to 3 V; velocity limit >0 to 20 rad/s; alignment
+Voltage limit range is >0 to 8 V (6 V for ENABLE); velocity limit >0 to 80 rad/s; alignment
 voltage >0 and <= phase-voltage limit. CONFIG accepts 8–30 V and 1–64 pole pairs.
 Position targets are bounded to ±1000 rad; this is a numerical guard, not your
 mechanism's travel limit. Velocity targets must stay within that axis's limit.
@@ -359,9 +359,9 @@ The user's axis 1 has stable angle data but a persistent weak-field flag.
 DIAG shows AGC pinned at 128, the 3.3 V-mode maximum, with magnitude ~1050.
 The chip has run out of gain, so the field really is low (magnet too far,
 too small, or off-centre). It is not a wiring fault. A closer or stronger
-diametric magnet is the real fix. Because this motor's AS5600 is built in,
-also check whether its board expects 5 V on VDD5V; DIAG reports the effect.
-For
+diametric magnet is the real fix. DFRobot specifies this motor's built-in
+AS5600 for 3.3 V, so the supply is correct; the weak flag comes from the
+factory magnet gap. For
 low-effort bring-up, `ALLOWWEAK 1 ON` makes that flag a visible warning rather
 than a fault. This is independent per axis, RAM-only, OFF after each reset,
 and can only be changed while that axis is disabled and no CAL is running.

@@ -15,6 +15,10 @@
 #include "stress_policy.h"
 #include "open_test_policy.h"
 
+static_assert(STRESS_HIGH_VOLTAGE == CONTINUOUS_VOLTAGE_LIMIT,
+              "Untimed TEST profiles must not exceed the continuous ENABLE ceiling");
+static_assert(ALIGN_MAX_VOLTAGE <= CONTINUOUS_VOLTAGE_LIMIT && CONTINUOUS_VOLTAGE_LIMIT <= HARD_VOLTAGE_LIMIT,
+              "Voltage caps must be ordered");
 // ST-LINK VCP is already wired to USART3. Do not attach external TX to PD9.
 HardwareSerial console(CONSOLE_RX_PIN, CONSOLE_TX_PIN); // RX, TX
 TwoWire encoderBus1(ENCODER_SDA_PINS[0], ENCODER_SCL_PINS[0]); // I2C1
@@ -736,8 +740,8 @@ void command(char* line) {
     lastHeartbeat = millis(); reply("PONG"); return;
   }
   if (!strcmp(cmd, "INFO") && count == 1) {
-    reply("INFO THREE_AXIS_FOC version=12 feed_forward=1 target_extrapolate_ms=%lu targets_skip=1 pos_query=1 i2c_hz_cmd=1 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=%.2f telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_voltage=%.2f max_reference_speed=%.2f high_voltage=%.2f high_max_ms=%lu cooldown_ms=%lu hold_motion_guard_optout=1 saved_calibration=1",
-          (unsigned long)TARGET_EXTRAPOLATE_MS, TRIAL_MAX_VOLTAGE, HARD_VOLTAGE_LIMIT, HARD_VELOCITY_LIMIT, STRESS_HIGH_VOLTAGE,
+    reply("INFO THREE_AXIS_FOC version=12 continuous_voltage=%.2f feed_forward=1 target_extrapolate_ms=%lu targets_skip=1 pos_query=1 i2c_hz_cmd=1 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=%.2f telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_voltage=%.2f max_reference_speed=%.2f high_voltage=%.2f high_max_ms=%lu cooldown_ms=%lu hold_motion_guard_optout=1 saved_calibration=1",
+          CONTINUOUS_VOLTAGE_LIMIT, (unsigned long)TARGET_EXTRAPOLATE_MS, TRIAL_MAX_VOLTAGE, HARD_VOLTAGE_LIMIT, HARD_VELOCITY_LIMIT, STRESS_HIGH_VOLTAGE,
           (unsigned long)STRESS_HIGH_MAX_MS, (unsigned long)STRESS_COOLDOWN_MS); return;
   }
   if (!strcmp(cmd, "HELP") && count == 1) {
@@ -750,7 +754,8 @@ void command(char* line) {
           "TRIAL axis POS|VEL amplitude duration_ms | SENSOR_DT axis seconds | INFO | ESTOP | CLEARSTOP");
     reply("HELP OPEN axis [volts [rad_s]]: 0.3..1.5 V, speed 0.5..2 rad/s, no encoder/PID | HOLD axis duration_ms: fixed position 500..30000 ms");
     reply("HELP POWER axis HALF|FULL | GUARD axis travel_rad measured_speed_rad_s | TEST axis SPEED|REV|STEP|SNAP|SINE|HOLD amplitude duration_ms [frequency_hz]");
-    reply("HELP TEST axis HOLD 0 duration_ms NO_MOTION_GUARD : timed hold without travel or speed trip at <=3 V");
+    reply("HELP TEST axis HOLD 0 duration_ms NO_MOTION_GUARD : timed hold without travel or speed trip at <=%.0f V",
+          CONTINUOUS_VOLTAGE_LIMIT);
     reply("HELP PWMHZ 1 [24000|25000|32000] : read or change axis 1 PWM carrier while all axes are disabled");
     reply("HELP TARGET axis pos [rate_rad_s] | TARGETS p1 p2 p3 [r1 r2 r3] ('-' skips an axis) | POS | "
           "FFGAIN axis 0..1.5 | I2CHZ axis [100000|400000|1000000]"); return;
@@ -876,8 +881,8 @@ void command(char* line) {
     }
     float amplitude = 0, frequency = 1; int duration = 0;
     const bool noMotionGuard = count == 6 && !strcmp(tokens[5], "NO_MOTION_GUARD");
-    if (noMotionGuard && (profile != StressProfile::HOLD || !found || a.voltageLimit > STRESS_HIGH_VOLTAGE)) {
-      reply("ERR NO_MOTION_GUARD_REQUIRES_HOLD_AT_MOST_3V"); return;
+    if (noMotionGuard && (profile != StressProfile::HOLD || !found || a.voltageLimit > CONTINUOUS_VOLTAGE_LIMIT)) {
+      reply("ERR NO_MOTION_GUARD_REQUIRES_HOLD_AT_MOST_%.0fV", CONTINUOUS_VOLTAGE_LIMIT); return;
     }
     if (!found || !number(tokens[3], amplitude) || !integer(tokens[4], 500, 30000, duration) ||
         (count == 6 && !noMotionGuard && !number(tokens[5], frequency)) ||
@@ -1049,7 +1054,7 @@ void command(char* line) {
     if (!allDisabled()) { reply("ERR DISABLE_ALL_FIRST"); return; }
     if (!number(tokens[2], voltage) || !number(tokens[3], velocity) || !number(tokens[4], align) ||
         voltage <= 0 || voltage > HARD_VOLTAGE_LIMIT || velocity <= 0 || velocity > HARD_VELOCITY_LIMIT ||
-        align <= 0 || align > voltage || align > STRESS_HIGH_VOLTAGE ||
+        align <= 0 || align > voltage || align > ALIGN_MAX_VOLTAGE ||
         voltage > a.driver->voltage_limit * INV_SQRT_3) { reply("ERR LIMIT_RANGE_OR_PWM_HEADROOM"); return; }
     if (a.alignmentVoltage != align) a.calibrated = false;
     a.voltageLimit = voltage; a.velocityLimit = velocity; a.alignmentVoltage = align;
@@ -1130,7 +1135,7 @@ void command(char* line) {
     startCalibration(i); return;
   }
   if (!strcmp(cmd, "ENABLE") && count == 2) {
-    if (a.voltageLimit > STRESS_HIGH_VOLTAGE) { reply("ERR HIGH_VOLTAGE_REQUIRES_TIMED_TEST"); return; }
+    if (a.voltageLimit > CONTINUOUS_VOLTAGE_LIMIT) { reply("ERR HIGH_VOLTAGE_REQUIRES_TIMED_TEST"); return; }
     if (estopLatched || cal.axis >= 0 || pwmTest.axis >= 0 || a.fault != Fault::NONE || !a.calibrated || !a.configured) {
       reply("ERR CONFIG_CALIBRATE_CLEAR_FAULT_FIRST"); return;
     }
