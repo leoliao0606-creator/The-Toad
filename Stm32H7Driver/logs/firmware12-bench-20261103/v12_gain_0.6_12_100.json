@@ -1,0 +1,42 @@
+{
+ "label": "v12_gain_0.6_12_100",
+ "results": {
+  "sine_1.0": {
+   "rms_deg": 0.10047978676858091,
+   "peak_deg": 0.3057302794818073,
+   "amp_ratio": 0.9959048148732603,
+   "lag_ms": -0.18454693890899473,
+   "peak_uq": 0.4815
+  },
+  "sine_2.0": {
+   "rms_deg": 0.21739479242752813,
+   "peak_deg": 0.5192143539475519,
+   "amp_ratio": 0.9775130110105419,
+   "lag_ms": -0.6081363101782363,
+   "peak_uq": 0.65004
+  },
+  "sine_3.0": {
+   "rms_deg": 0.43284954160618083,
+   "peak_deg": 0.7785350520237627,
+   "amp_ratio": 0.9484487007700995,
+   "lag_ms": -1.3995110493232632,
+   "peak_uq": 0.69237
+  },
+  "step_15": {
+   "rise90_ms": 60,
+   "overshoot_deg": 1.96287389108413,
+   "settle_ms": 140,
+   "final_err_deg": 0.002945702124217527
+  },
+  "step_-15": {
+   "rise90_ms": 60,
+   "overshoot_deg": 1.0840139291329576,
+   "settle_ms": 100,
+   "final_err_deg": -0.02052404727883095
+  }
+ },
+ "cal": [],
+ "info": "INFO THREE_AXIS_FOC version=12 feed_forward=1 target_extrapolate_ms=100 targets_skip=1 pos_query=1 i2c_hz_cmd=1 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=3.00 telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_voltage=5.00 max_reference_speed=80.00 high_voltage=3.00 high_max_ms=2000 cooldown_ms=5000 hold_motion_guard_optout=1 saved_calibration=1",
+ "status_before": "STATUS 1 configured=1 calibrated=1 enabled=0 pwm_test=0 mode=POS fault=NONE pos=-0.003068 vel=0.306552 target=-0.003068 supply=12.000 poles=11 vlim=2.000 vellim=6.000 align=1.000 sensor_ok=1 weak=1 allow_weak=1 mag=0x33 i2c_errors=0 velpid=0.600000,12.000000,0.000000,1000.000000 pospid=100.000000,0.000000,0.000000,0.000000 filter=0.020000 loop_us=141 worst_us=8880 tx_dropped=0 power=HALF test_travel=8.000 test_speed=15.000 ff_gain=1.000 i2c_hz=400000",
+ "status_after": "STATUS 1 configured=1 calibrated=1 enabled=0 pwm_test=0 mode=POS fault=NONE pos=-0.003068 vel=0.000000 target=-0.003068 supply=12.000 poles=11 vlim=2.000 vellim=6.000 align=1.000 sensor_ok=1 weak=1 allow_weak=1 mag=0x33 i2c_errors=0 velpid=0.600000,12.000000,0.000000,1000.000000 pospid=100.000000,0.000000,0.000000,0.000000 filter=0.020000 loop_us=142 worst_us=8880 tx_dropped=0 power=HALF test_travel=8.000 test_speed=15.000 ff_gain=1.000 i2c_hz=400000"
+}

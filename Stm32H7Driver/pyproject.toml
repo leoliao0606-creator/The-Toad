@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "toad-stm32h7-driver"
+version = "0.1.0"
+description = "USB master interface for The Toad gimbal firmware"
+requires-python = ">=3.9"
+dependencies = ["pyserial==3.5"]
+
+[tool.setuptools]
+py-modules = ["stm32h7_driver", "usb_control"]
