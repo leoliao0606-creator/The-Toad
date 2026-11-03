@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>The Toad — Vision Lab</title>
+  <title>The Toad</title>
   <link rel="stylesheet" href="/viewer.css">
   <script src="/viewer.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
     <header class="site-header">
-      <a class="brand" href="/" aria-label="The Toad Vision Lab home">
+      <a class="brand" href="/" aria-label="The Toad home">
         <svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
           <path d="M7 25C7 15 12 9 20 9s13 6 13 16H7Z" stroke="currentColor" stroke-width="1.6"/>
           <circle cx="13" cy="11" r="4" fill="var(--background)" stroke="currentColor" stroke-width="1.6"/>
@@ -19,86 +19,63 @@
           <path d="M13 31h14M20 26v10M8 20h24" stroke="currentColor" stroke-width="1.2"/>
           <circle cx="20" cy="20" r="3" stroke="currentColor" stroke-width="1.2"/>
         </svg>
-        <span>THE TOAD <span class="brand-divider">/</span> <span class="brand-secondary">VISION LAB</span></span>
+        <span>THE TOAD</span>
       </a>
-      <div class="connection-state"><span class="status-dot" id="connection-dot"></span><span id="connection-label">Connecting locally</span></div>
+      <div class="connection-state"><span class="status-dot" id="connection-dot"></span><span id="connection-label">Connecting…</span></div>
     </header>
 
-    <div class="intro">
-      <div><p class="eyebrow">OBSERVE / COMPARE / UNDERSTAND</p><h1>See what the system sees.</h1></div>
-      <p class="intro-note">One decoded frame, scaled for display.<br>Original image and detection result, together.</p>
-    </div>
-
-    <section class="source-panel" aria-label="Choose comparison source">
+    <section class="source-panel" aria-label="Source">
       <form id="session-form" class="source-form">
-        <div class="field mode-field"><label for="mode-select">WORKFLOW</label><select id="mode-select"><option value="recorded">Saved results</option><option value="inference">Process video now</option></select></div>
-        <div class="field grow-field" id="run-field"><label for="run-select">RECORDED RUN</label><select id="run-select"><option value="">Loading runs…</option></select></div>
-        <div class="field grow-field" id="video-field" hidden><label for="video-select">SOURCE RECORDING</label><select id="video-select"><option value="">Loading videos…</option></select></div>
-        <div class="field backend-field" id="backend-field" hidden><label for="backend-select">DETECTOR + TRACKER</label><select id="backend-select"><option value="">Loading models…</option></select></div>
-        <div class="field device-field" id="device-field"><label for="device-select">DEVICE</label><select id="device-select" aria-describedby="device-note" disabled><option value="">Recorded device</option></select></div>
-        <button id="load-button" class="button button-accent" type="submit">Load comparison <span aria-hidden="true">↗</span></button>
+        <div class="field mode-field"><label for="mode-select">Mode</label><select id="mode-select"><option value="recorded">Saved run</option><option value="inference">Run model</option></select></div>
+        <div class="field grow-field" id="run-field"><label for="run-select">Run</label><select id="run-select"><option value="">Loading…</option></select></div>
+        <div class="field grow-field" id="video-field" hidden><label for="video-select">Video</label><select id="video-select"><option value="">Loading…</option></select></div>
+        <div class="field backend-field" id="backend-field" hidden><label for="backend-select">Model</label><select id="backend-select"><option value="">Loading…</option></select></div>
+        <div class="field device-field" id="device-field"><label for="device-select">Device</label><select id="device-select" disabled><option value="">Recorded</option></select></div>
+        <button id="load-button" class="button button-accent" type="submit">Load</button>
       </form>
-      <p class="mode-note" id="mode-note">Saved results replay the original detections and selection. They do not run a model again.</p>
-      <p class="device-note" id="device-note" role="status" aria-live="polite">Saved results retain their recorded device.</p>
     </section>
 
     <div id="error-banner" class="error-banner" role="alert" hidden></div>
 
     <main class="workspace">
-      <section class="comparison-panel" aria-label="Synchronized video comparison">
-        <div class="view-headings"><div><span class="view-number">01</span><strong>Original recording</strong><span class="view-tag">UNANNOTATED</span></div><div><span class="view-number">02</span><strong>Detection + selection</strong><span class="view-tag" id="result-mode-tag">SAVED</span></div></div>
+      <section class="comparison-panel" aria-label="Original and detection views">
         <div class="canvas-stage" id="canvas-stage">
-          <canvas id="comparison-canvas" width="1280" height="360" tabindex="0" aria-label="Matching original and detected video frame. Click a target in the right half during fresh inference."></canvas>
-          <div id="loading-overlay" class="loading-overlay" role="status"><span class="loader"></span><span id="loading-label">Loading the first frame</span></div>
-          <div class="sync-badge"><span></span> SAME FRAME</div>
+          <canvas id="comparison-canvas" width="1280" height="360" tabindex="0" aria-label="Original frame on the left, detections on the right. In Run model, click a target on the right."></canvas>
+          <span class="view-label">Original</span><span class="view-label right">Detections</span>
+          <div id="loading-overlay" class="loading-overlay" role="status"><span class="loader"></span><span id="loading-label">Loading…</span></div>
         </div>
-        <div class="legend"><span><i class="legend-box detected"></i>Detected candidate</span><span><i class="legend-box selected"></i>Selected target</span><span id="prediction-legend"><i class="legend-box predicted"></i>Predicted / not detected · right view only</span><span class="selection-hint" id="selection-hint">Saved selection is read-only</span></div>
+        <div class="legend"><span><i class="legend-box detected"></i>Detected</span><span><i class="legend-box selected"></i>Selected</span><span id="prediction-legend" title="Predicted ball position while not detected, right view only"><i class="legend-box predicted"></i>Predicted</span><span class="selection-hint" id="selection-hint">Read-only</span></div>
         <div class="transport" aria-label="Playback controls">
-          <div class="transport-buttons"><button id="previous-button" class="icon-button" type="button" aria-label="Previous frame" title="Previous frame · Left arrow">←</button><button id="play-button" class="button play-button" type="button" aria-label="Play"><span id="play-symbol" aria-hidden="true">▶</span><span id="play-label">Play</span></button><button id="next-button" class="icon-button" type="button" aria-label="Next frame" title="Next frame · Right arrow">→</button></div>
-          <div class="position"><span id="position-time">00:00.000</span><span id="position-frame">FRAME —</span></div>
-          <div class="speed-field"><label for="speed-select">Playback speed</label><select id="speed-select"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>
+          <div class="transport-buttons"><button id="previous-button" class="icon-button" type="button" aria-label="Previous frame" title="Previous frame · Left arrow">←</button><button id="play-button" class="button play-button" type="button" aria-label="Play" title="Play / pause · Space"><span id="play-symbol" aria-hidden="true">▶</span><span id="play-label">Play</span></button><button id="next-button" class="icon-button" type="button" aria-label="Next frame" title="Next frame · Right arrow">→</button></div>
+          <div class="position"><span id="position-time">00:00.000</span><span id="position-frame">—</span></div>
+          <select id="speed-select" class="speed-select" aria-label="Playback speed" title="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
         </div>
-        <div class="timeline"><input id="frame-slider" type="range" min="0" max="0" value="0" step="1" aria-label="Frame position"><div class="timeline-labels"><span id="coverage-note">Waiting for a source</span><span><kbd>Space</kbd> play / pause <kbd>←</kbd><kbd>→</kbd> step</span></div></div>
-        <p class="action-note" id="action-note" role="status" aria-live="polite">Start with a saved run, then switch to Process video now to choose a target.</p>
+        <div class="timeline"><input id="frame-slider" type="range" min="0" max="0" value="0" step="1" aria-label="Frame position"><div class="timeline-labels"><span id="coverage-note"></span><span class="action-note" id="action-note" role="status" aria-live="polite"></span></div></div>
       </section>
 
-      <aside class="inspector" aria-label="Current frame inspector">
-        <div class="inspector-heading"><span class="eyebrow">FRAME INSPECTOR</span><span id="frame-badge" class="small-badge">—</span></div>
-        <div class="target-status"><div><span id="target-state-dot" class="target-dot"></span><strong id="target-state">Waiting</strong></div><p id="target-state-description">Load a recording to inspect its targets.</p></div>
-        <dl class="metric-grid"><div><dt>Detections</dt><dd id="detection-count">—</dd><span id="task-label">Face / person / ball</span></div><div><dt>Selected track</dt><dd id="selected-id">—</dd><span id="selection-source">No target yet</span></div></dl>
+      <aside class="inspector" aria-label="Current frame">
+        <div class="target-status"><span id="target-state-dot" class="target-dot"></span><strong id="target-state">Waiting</strong><span id="frame-badge" class="small-badge">—</span></div>
+        <dl class="metric-grid"><div><dt>Detections</dt><dd id="detection-count">—</dd><span id="task-label"></span></div><div><dt>Track</dt><dd id="selected-id">—</dd><span id="selection-source"></span></div></dl>
         <section class="motion-readout" id="motion-readout" aria-labelledby="motion-heading" data-status="unavailable">
-          <div class="motion-heading"><h2 id="motion-heading">SELECTED IMAGE MOTION</h2><span id="motion-status" class="motion-status" role="status">Unavailable</span></div>
+          <div class="motion-heading"><h2 id="motion-heading" title="Image motion of the selected target in source pixels per source-video second; +x right, +y down. Camera movement and zoom contribute; physical speed is unmeasured. Only sports balls get a predicted position, for at most 0.5 s without a detection; the dashed ellipse shows model spread, not measured error. Prediction supplies no target angle or motor output.">Motion</h2><span id="motion-status" class="motion-status" role="status">Unavailable</span></div>
           <div class="motion-estimate">
-            <dl class="motion-speed"><dt>Estimated image speed · px/s</dt><dd id="motion-speed">—</dd></dl>
-            <div class="motion-direction-readout"><svg id="motion-direction" viewBox="0 0 64 64" role="img" aria-label="Direction unavailable"><path class="motion-axes" d="M8 32H58M32 8V58"/><circle class="motion-origin" cx="32" cy="32" r="2"/><g id="motion-direction-arrow" hidden><path d="M15 32H52M44 24L52 32L44 40"/></g></svg><span id="motion-direction-label">Unavailable</span></div>
+            <dl class="motion-speed"><dt>Speed px/s</dt><dd id="motion-speed">—</dd></dl>
+            <div class="motion-direction-readout"><svg id="motion-direction" viewBox="0 0 64 64" role="img" aria-label="Direction unavailable"><path class="motion-axes" d="M8 32H58M32 8V58"/><circle class="motion-origin" cx="32" cy="32" r="2"/><g id="motion-direction-arrow" hidden><path d="M15 32H52M44 24L52 32L44 40"/></g></svg><span id="motion-direction-label">—</span></div>
           </div>
-          <dl class="motion-components"><div><dt>vx · px/s</dt><dd id="motion-vx">—</dd></div><div><dt>vy · px/s</dt><dd id="motion-vy">—</dd></div><div><dt>Detection gap</dt><dd id="motion-age">—</dd></div></dl>
-          <p id="motion-note">Load a recording to inspect selected-target motion.</p>
-          <p class="motion-explainer">Source-image pixels per source-video second; +x right, +y down. Camera movement and zoom contribute. Physical speed in m/s is unmeasured.</p>
-          <p class="motion-explainer">Only sports balls use constant-velocity prediction, for at most 0.5 s without a detection. It assumes smooth motion and may fail on a bounce or contact. The dashed ellipse shows model spread, not measured error. Prediction supplies no target angle or motor output.</p>
+          <dl class="motion-components"><div><dt>vx</dt><dd id="motion-vx">—</dd></div><div><dt>vy</dt><dd id="motion-vy">—</dd></div><div><dt>Gap</dt><dd id="motion-age">—</dd></div></dl>
         </section>
-        <div class="identity-readout"><span>EXPERIMENTAL APPEARANCE ID</span><strong id="identity-id">Unavailable</strong><p id="identity-note">Track numbers describe short trajectories. Appearance reassociation requires the opt-in face identity backend.</p></div>
-        <div class="telemetry"><div><span>Backend</span><strong id="backend-name">—</strong></div><div><span>Requested device</span><strong id="requested-device">—</strong></div><div><span>Execution</span><strong id="backend-device">—</strong></div><div><span>Backend time</span><strong id="backend-time">—</strong></div><p id="timing-source">Timing source appears when a frame is available.</p></div>
-        <div class="angle-readout"><span>CAMERA-RELATIVE YAW</span><strong id="yaw-value">Uncalibrated</strong><p id="yaw-note">Measured camera intrinsics are required to convert pixels into angles.</p></div>
-        <div class="detection-heading"><span class="eyebrow">VISIBLE CANDIDATES</span><button id="clear-target-button" class="text-button" type="button" hidden>Reset target</button></div>
-        <div class="candidate-list" id="detection-list"><p class="empty-list">No frame loaded.</p></div>
-        <p class="inspector-footnote">Scores express model confidence, not measured accuracy. Track IDs are short trajectories. Appearance IDs are experimental similarity associations, not verified identities.</p>
+        <dl class="readouts">
+          <div><dt>Appearance ID</dt><dd id="identity-id">—</dd></div>
+          <div><dt>Yaw</dt><dd id="yaw-value">Uncalibrated</dd></div>
+          <div><dt>Model</dt><dd id="backend-name">—</dd></div>
+          <div><dt>Requested</dt><dd id="requested-device">—</dd></div>
+          <div><dt>Actual</dt><dd id="backend-device">—</dd></div>
+          <div><dt>Time</dt><dd id="backend-time">—</dd></div>
+        </dl>
+        <div class="detection-heading"><span title="Scores express model confidence, not measured accuracy. Track IDs are short trajectories. Appearance IDs are experimental similarity associations, not verified identities.">Candidates</span><button id="clear-target-button" class="text-button" type="button" hidden>Reset</button></div>
+        <div class="candidate-list" id="detection-list"><p class="empty-list">—</p></div>
       </aside>
     </main>
-
-    <section class="learning-section" aria-labelledby="learning-title">
-      <div class="learning-intro"><p class="eyebrow">READ THE PIPELINE</p><h2 id="learning-title">From an image<br>to a possible turn.</h2><p>Follow one frame through the system. Each step answers a different question.</p><div class="learning-key"><span class="status-dot"></span>Video-file input · No motor output</div></div>
-      <div class="learning-steps">
-        <details open><summary><span>01</span>Decode the recording <i aria-hidden="true">+</i></summary><p>The video decoder produces an image and its source-video timestamp. Both panels use that exact image. The left panel stays raw; the right adds the system's output. Playback speed does not prove camera-to-result latency.</p></details>
-        <details><summary><span>02</span>Detect faces, people or sports balls <i aria-hidden="true">+</i></summary><p>YuNet and MediaPipe locate faces. Person YOLO configurations locate bodies; sports-ball configurations select COCO class 32 for basketball footage. Sports ball is a broad class, not a basketball-only classifier. Each task needs matching annotations. Scores do not establish correctness.</p></details>
-        <details><summary><span>03</span>Associate tracks and appearances <i aria-hidden="true">+</i></summary><p>Track IDs label short trajectories and can change after a subject leaves the image. The opt-in YuNet + SFace backend adds a separate appearance ID from face similarity, allowing conservative reassociation across a new trajectory. Small faces, profile views and ambiguity can still prevent or confuse reassociation. Seeking, changing source or reloading the model resets the gallery.</p></details>
-        <details><summary><span>04</span>Choose one target <i aria-hidden="true">+</i></summary><p>Amber boxes are candidates; green marks the selected target. Automatic selection waits when several candidates appear. In Process video now, pause and click a candidate in the right panel to select it. If the chosen ID disappears, target output stops instead of deliberately replacing it with another ID.</p></details>
-        <details><summary><span>05</span>Estimate image motion <i aria-hidden="true">+</i></summary><p>After three observations of the selected target, a constant-velocity Kalman filter estimates velocity in source-image pixels per source-video second. This is image motion, not physical speed in m/s: camera movement and zoom contribute. Playback speed and inference time do not change the estimate. A selected sports ball may have a blue dashed predicted position in the right view for at most 0.5 seconds without a detection. Its dashed ellipse shows twice the model position standard deviation, not a measured error bound. The target remains Lost and yaw remains unavailable during prediction. Smooth-motion prediction may fail at a bounce or contact; it never supplies motor output. Older saved logs without motion data show Unavailable until the recording is processed again.</p></details>
-        <details><summary><span>06</span>Convert pixels into an angle <i aria-hidden="true">+</i></summary><p>A calibrated camera model accounts for focal length, image geometry and lens distortion. It converts the selected center into a camera-relative yaw angle. Until matching calibration is measured, yaw stays unavailable. A file's focal-length tag does not provide a continuous zoom timecourse.</p></details>
-        <details><summary><span>07</span>Measure and review <i aria-hidden="true">+</i></summary><p>Saved runs preserve frame logs, timing, model configuration and source hashes. New viewer processing is interactive and does not overwrite that evidence. Detection counts are observations. Accuracy needs independent target labels; physical end-to-end latency needs a timed camera experiment.</p></details>
-      </div>
-    </section>
-    <footer class="site-footer"><span>THE TOAD <span class="brand-divider">/</span> LOCAL VISION MVP</span><span>Source video → Detection → Tracking → Selection → Calibrated yaw</span></footer>
   </div>
 </body>
 </html>

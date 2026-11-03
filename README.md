@@ -43,8 +43,9 @@ This installs the face demo. For people, balls or additional face models, see [m
 - **Left:** original frame. **Right:** the same frame with detection boxes.
 - **Yellow box:** something the model found. **Green box:** your selected target.
 - **Blue dashed marker:** a predicted ball position during a short detection gap, not a detection.
-- **Process video now:** choose a model and device, then click **Load comparison**. Pause and click a target on the right to select it.
-- **Saved results:** replay an earlier experiment. Only the analyzed part is available.
+- **Run model:** choose a model and device, then click **Load**. Pause and click a target on the right to select it.
+- **Saved run:** replay an earlier experiment. Only the analyzed part is available.
+- **Hover** a value or status to see what it means and what it does not measure.
 
 You can pause, step one frame at a time, drag the timeline and change playback speed.
 

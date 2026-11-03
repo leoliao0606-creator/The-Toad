@@ -14,7 +14,7 @@ Open `http://127.0.0.1:8766`. The left half shows the decoded recording; the rig
 
 A fresh clone can process its own supplied video; the following worked example additionally requires its original saved logs and source. When those are present, select the saved `face_point_selection_demo`. Its source is `close_up_attack.mp4`, whose metadata records 60 mm. Only its first 120 frames were analyzed in that saved run; the original has 555 frames. The interface must expose this prefix rather than suggesting that the whole recording has saved recognition results.
 
-Switch to **Process video now** to run a selected backend while the recording is decoded. This mode uses the current computer's processing resources and can cover the complete recording. It does not connect to a camera. Playback can fall below the nominal recording frame rate when inference takes longer than a frame period.
+Switch to **Run model** to run a selected backend while the recording is decoded. This mode uses the current computer's processing resources and can cover the complete recording. It does not connect to a camera. Playback can fall below the nominal recording frame rate when inference takes longer than a frame period.
 
 All project UI and files are English. Conversation explanations can be Chinese, matching the user's preference.
 

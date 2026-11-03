@@ -42,13 +42,15 @@
     banner.hidden = !message;
   }
 
-  function note(message) {
-    byId("action-note").textContent = message;
+  function note(message, detail = "") {
+    const element = byId("action-note");
+    element.textContent = message;
+    element.title = detail;
   }
 
   function connection(connected) {
     const element = byId("connection-label");
-    element.textContent = connected ? "Local server connected" : "Reconnecting to local server";
+    element.textContent = connected ? "Connected" : "Reconnecting…";
     element.parentElement.classList.toggle("offline", !connected);
   }
 
@@ -57,9 +59,9 @@
     byId("run-field").hidden = !saved;
     byId("video-field").hidden = saved;
     byId("backend-field").hidden = saved;
-    byId("mode-note").textContent = saved
-      ? "Saved results replay the original detections and selection. They do not run a model again."
-      : "Process this recording locally as it plays. Pause, then click a target on the right. Seeking resets tracking; achievable playback speed depends on processing time.";
+    controls.mode.title = saved
+      ? "Replays the saved detections and selection. No model runs."
+      : "Runs the model on this video as it plays. Pause, then click a target on the right. Seeking resets tracking; playback speed depends on processing time.";
     refreshDeviceOptions();
   }
 
@@ -137,14 +139,14 @@
 
   function refreshDeviceOptions() {
     const generation = ++deviceOptionsGeneration;
-    const help = byId("device-note");
+    const help = controls.device;
     if (controls.mode.value === "recorded") {
       const run = catalog.runs.find((item) => item.id === controls.run.value);
       const session = packet?.session?.run_id === controls.run.value ? packet.session : {};
       const device = run?.device || session.device || "Unknown";
       setDeviceOptions([{value: String(device), label: deviceLabel(device), available: true}], String(device));
       controls.device.disabled = true;
-      help.textContent = "Saved results retain their recorded device. No inference runs during replay.";
+      help.title = "Saved runs keep their recorded device. No model runs during replay.";
       return;
     }
     const backend = backendInfo({backend_id: controls.backend.value});
@@ -152,21 +154,21 @@
     if (!backend.id || supported.every((item) => item === "cpu")) {
       setDeviceOptions([{value: "cpu", label: "CPU", available: true}], "cpu");
       controls.device.disabled = true;
-      help.textContent = backend.id ? "This face backend runs on CPU. Loading a comparison restarts tracking." : "Choose a backend to see its supported devices.";
+      help.title = backend.id ? "This face model runs on CPU. Load restarts tracking." : "Choose a model to see its devices.";
       return;
     }
     const preferred = preferredInferenceDevice ?? deviceChoices.get(backend.id) ?? backend.default_device ?? "auto";
     const devices = (deviceCatalog?.devices || fallbackDevices("Checking local accelerator availability"))
       .filter((item) => supported.includes(deviceFamily(item.value)));
     setDeviceOptions(devices, preferred);
-    let message = "Click Load comparison to apply; this restarts tracking. Auto prefers CUDA, then Apple MPS, then CPU.";
+    let message = "Applies on Load and restarts tracking. Auto prefers CUDA, then Apple MPS, then CPU.";
     if (!deviceCatalog) message += " Checking available devices…";
     else if (deviceCatalog.error) message += ` Device check: ${deviceCatalog.error}`;
     else {
       const unavailable = devices.filter((item) => !item.available && item.reason);
       if (unavailable.length) message += ` ${unavailable.map((item) => `${item.label}: ${item.reason}`).join(". ")}`;
     }
-    help.textContent = message;
+    help.title = message;
     if (!deviceCatalog) {
       discoverDevices().then(() => {
         if (generation === deviceOptionsGeneration && controls.mode.value === "inference" && controls.backend.value === backend.id) refreshDeviceOptions();
@@ -203,9 +205,8 @@
     byId("play-symbol").textContent = playing ? "Ⅱ" : "▶";
     byId("play-label").textContent = playing ? "Pause" : "Play";
     controls.play.setAttribute("aria-label", playing ? "Pause" : "Play");
-    byId("result-mode-tag").textContent = saved ? "SAVED" : "FRESH";
     byId("canvas-stage").classList.toggle("selectable", !saved && active && !loading);
-    byId("selection-hint").textContent = saved ? "Saved selection is read-only" : playing ? "Pause to select precisely" : "Click a candidate to select";
+    byId("selection-hint").textContent = saved ? "Read-only" : playing ? "Pause to select" : "Click to select";
     const backend = backendInfo(session);
     byId("backend-name").textContent = session.backend_name || backend.name || "—";
     byId("requested-device").textContent = deviceLabel(session.requested_device ?? backend.default_device);
@@ -213,15 +214,15 @@
     const sourceFrames = session.total_frames || 0;
     const fps = session.fps;
     const coverage = session.coverage_frames || 0;
-    if (active && finite(fps) && fps > 0) {
-      byId("coverage-note").textContent = saved
-        ? `Saved analysis: ${coverage} of ${sourceFrames} frames · ${number(coverage / fps, 2)} s of ${number(sourceFrames / fps, 2)} s`
-        : `Recording: ${sourceFrames} frames · ${number(sourceFrames / fps, 2)} s · Seeking resets tracking`;
-    } else byId("coverage-note").textContent = active ? `${sourceFrames} source frames` : "Waiting for a source";
+    const coverageNote = byId("coverage-note");
+    coverageNote.textContent = active && saved ? `Saved ${coverage} / ${sourceFrames} frames` : "";
+    coverageNote.title = active && saved && finite(fps) && fps > 0
+      ? `Only the saved part is available: ${number(coverage / fps, 2)} s of ${number(sourceFrames / fps, 2)} s`
+      : "";
     const overlay = byId("loading-overlay");
     overlay.hidden = !loading && active && !error && Boolean(packet?.frame);
-    byId("loading-label").textContent = loading ? "Loading the requested frame…" : error ? "The current source could not be processed" : "Choose a saved run or a source recording";
-    if (session.tracking_reset_reason) note(session.tracking_reset_reason);
+    byId("loading-label").textContent = loading ? "Loading…" : error ? "Cannot process this source" : "Choose a source";
+    if (session.tracking_reset_reason) note("Tracking reset", session.tracking_reset_reason);
   }
 
   function renderCandidates(frame, session) {
@@ -231,7 +232,7 @@
     if (!detections.length) {
       const empty = document.createElement("p");
       empty.className = "empty-list";
-      empty.textContent = "No detections in this frame.";
+      empty.textContent = "None";
       container.append(empty);
       return;
     }
@@ -274,7 +275,7 @@
     arrow.setAttribute("hidden", "");
     arrow.removeAttribute("transform");
     direction.setAttribute("aria-label", "Direction unavailable");
-    byId("motion-direction-label").textContent = "Unavailable";
+    byId("motion-direction-label").textContent = "—";
 
     const vector = motion?.velocity_px_s;
     const hasVelocity = ["observed", "predicted"].includes(status)
@@ -295,7 +296,7 @@
         byId("motion-direction-label").textContent = label.charAt(0).toUpperCase() + label.slice(1);
         direction.setAttribute("aria-label", `Estimated image direction: ${label.toLowerCase()}. vx ${signed(vx)}, vy ${signed(vy)} pixels per source-video second.`);
       } else {
-        byId("motion-direction-label").textContent = "Stationary estimate";
+        byId("motion-direction-label").textContent = "Stationary";
         direction.setAttribute("aria-label", "Stationary image-velocity estimate; no direction.");
       }
     }
@@ -329,9 +330,9 @@
         : session.status === "error" ? "Motion is unavailable while the source cannot be processed."
         : "Load a recording to inspect selected-target motion.";
     } else if (!motion && session.mode === "recorded") {
-      description = "The original saved log has no motion data. Process the recording again to estimate image velocity.";
+      description = "The original saved log has no motion data. Use Run model to estimate image velocity.";
     }
-    byId("motion-note").textContent = description;
+    statusLabel.title = description;
   }
 
   function renderFrame(frame, session) {
@@ -339,13 +340,12 @@
     if (!frame) {
       byId("target-state").textContent = session.status === "error" ? "Error" : session.status === "loading" ? "Loading" : "Waiting";
       byId("target-state-dot").className = `target-dot ${session.status === "error" ? "error" : ""}`;
-      byId("target-state-description").textContent = "A matching source frame and its results will appear together.";
-      for (const id of ["detection-count", "selected-id", "backend-time", "frame-badge"]) byId(id).textContent = "—";
-      byId("identity-id").textContent = "Unavailable";
+      byId("target-state").title = "A matching source frame and its results will appear together.";
+      for (const id of ["detection-count", "selected-id", "backend-time", "frame-badge", "identity-id"]) byId(id).textContent = "—";
       byId("yaw-value").textContent = "Uncalibrated";
-      byId("yaw-note").textContent = "Measured camera intrinsics are required to convert pixels into angles.";
+      byId("yaw-value").title = "Measured camera intrinsics are required to convert pixels into angles.";
       byId("position-time").textContent = "00:00.000";
-      byId("position-frame").textContent = "FRAME —";
+      byId("position-frame").textContent = "—";
       byId("detection-list").replaceChildren();
       return;
     }
@@ -355,35 +355,35 @@
     byId("target-state-dot").className = `target-dot ${state}`;
     const descriptions = {
       tracking: frame.selected?.identity_id != null ? "The selected appearance association is present on this trajectory." : "The selected short trajectory is present in this frame.",
-      ambiguous: "Several candidates are available. Choose one in Process video now.",
+      ambiguous: "Several candidates are available. Choose one in Run model.",
       lost: "Selected ID missing. Automatic target and yaw output are withheld.",
       waiting: "No associated target has been selected yet.",
     };
-    byId("target-state-description").textContent = descriptions[state] || "Inspect the detections and selected target below.";
+    byId("target-state").title = descriptions[state] || "Inspect the detections and selected target below.";
     const detections = frame.detections || [];
     byId("detection-count").textContent = String(detections.length);
     const label = session.label || backendInfo(session).label;
-    byId("task-label").textContent = label === "face" ? "Face detections" : label === "person" ? "Person detections" : label === "sports ball" ? "Sports-ball detections" : "Detected candidates";
+    byId("task-label").textContent = label === "sports ball" ? "ball" : label || "";
     byId("selected-id").textContent = frame.selected && frame.selected.track_id != null ? `T${frame.selected.track_id}` : "—";
     const identityId = frame.selected?.identity_id;
-    byId("identity-id").textContent = identityId != null ? `P${identityId}` : "Unavailable";
-    byId("identity-note").textContent = session.backend_id === "yunet_sface"
+    byId("identity-id").textContent = identityId != null ? `P${identityId}` : "—";
+    byId("identity-id").title = session.backend_id === "yunet_sface"
       ? "Experimental face-similarity association within this continuous session. A new track can reuse this appearance ID; ambiguity or loss withholds the target. Seeking resets the gallery."
-      : "This backend reports short trajectories without persistent appearance reassociation. A returning subject may receive a new track number.";
-    byId("selection-source").textContent = session.mode === "recorded" ? "Saved selection" : session.selection_mode === "interactive" ? "Point selection" : "Automatic selection";
+      : "This model reports short trajectories without persistent appearance reassociation. A returning subject may receive a new track number.";
+    byId("selection-source").textContent = session.mode === "recorded" ? "Saved" : session.selection_mode === "interactive" ? "Clicked" : "Auto";
     const timings = frame.timings || {};
-    byId("backend-time").textContent = finite(timings.backend_ms) ? `${number(timings.backend_ms, 2)} ms` : "Unavailable";
-    byId("timing-source").textContent = `${timings.source || (session.mode === "recorded" ? "Saved benchmark" : "Current viewer")}. Backend time covers inference and tracking; physical camera-to-result latency is unmeasured.${frame.warmup ? " This is a warmup frame, excluded from steady benchmark timing." : ""}`;
+    byId("backend-time").textContent = finite(timings.backend_ms) ? `${number(timings.backend_ms, 2)} ms` : "—";
+    byId("backend-time").title = `${timings.source || (session.mode === "recorded" ? "Saved benchmark" : "Current viewer")}. Backend time covers inference and tracking; physical camera-to-result latency is unmeasured.${frame.warmup ? " This is a warmup frame, excluded from steady benchmark timing." : ""}`;
     const angle = frame.target_found === false || state === "lost" ? null : frame.yaw_error_rad;
     const calibrated = String(frame.calibration_status || "").startsWith("measured");
-    byId("yaw-value").textContent = predictionGap ? "Unavailable" : finite(angle) ? `${angle >= 0 ? "+" : ""}${angle.toFixed(4)} rad` : calibrated ? "No selected target" : "Uncalibrated";
-    byId("yaw-note").textContent = predictionGap ? "The selected target is not detected. Prediction is display-only and supplies no usable target angle."
+    byId("yaw-value").textContent = predictionGap ? "Unavailable" : finite(angle) ? `${angle >= 0 ? "+" : ""}${angle.toFixed(4)} rad` : calibrated ? "No target" : "Uncalibrated";
+    byId("yaw-value").title = predictionGap ? "The selected target is not detected. Prediction is display-only and supplies no usable target angle."
       : finite(angle)
       ? "Camera-relative angle from this run's measured calibration. Motor direction remains a separate hardware measurement."
       : calibrated ? "This run has measured calibration, but no usable target angle in this frame."
       : "Measured camera intrinsics are required to convert pixels into angles.";
     byId("position-time").textContent = timeLabel(frame.timestamp_ms);
-    byId("position-frame").textContent = `FRAME ${frame.frame_id} / ${controls.timeline.max}`;
+    byId("position-frame").textContent = `${frame.frame_id} / ${controls.timeline.max}`;
     byId("frame-badge").textContent = `#${frame.frame_id}`;
     if (!draggingTimeline) controls.timeline.value = String(frame.frame_id);
     renderCandidates(frame, session);
@@ -445,18 +445,18 @@
     if (!packet || packet.session.mode !== "inference") return;
     if (packet.session.playing) {
       await command({action: "pause"});
-      note("Playback paused. Click the target again in this frame to select it precisely.");
+      note("Paused. Click again to select.");
       return;
     }
     const result = await command({action: "select_target", point, frame_id: packet.frame?.frame_id});
-    if (result) note(`Selection point: (${number(point[0], 1)}, ${number(point[1], 1)}) in original source pixels.`);
+    if (result) note(`Clicked (${number(point[0], 0)}, ${number(point[1], 0)}) px`, "Selection point in original source pixels");
   }
 
   async function loadCatalog() {
     catalog = await request("/api/catalog");
-    populate(controls.run, catalog.runs || [], (item) => item.name || item.id, "No saved runs found");
-    populate(controls.video, catalog.videos || [], (item) => item.name || item.id, "No recordings found");
-    populate(controls.backend, catalog.backends || [], (item) => `${item.name || item.id} · ${item.label || "target"}`, "No backend configurations found");
+    populate(controls.run, catalog.runs || [], (item) => item.name || item.id, "No saved runs");
+    populate(controls.video, catalog.videos || [], (item) => item.name || item.id, "No videos");
+    populate(controls.backend, catalog.backends || [], (item) => `${item.name || item.id} · ${item.label || "target"}`, "No models");
     if (!(catalog.runs || []).length && (catalog.videos || []).length) controls.mode.value = "inference";
     modeFields();
   }
@@ -473,7 +473,7 @@
       } catch (error) {
         if (stopped || error.name === "AbortError") break;
         connection(false);
-        setError(`Local viewer connection interrupted: ${error.message}. Retrying…`);
+        setError(`Connection lost: ${error.message}. Retrying…`);
         await new Promise((resolve) => setTimeout(resolve, 1500));
       }
     }
@@ -486,7 +486,7 @@
     if (controls.mode.value !== "inference" || controls.device.disabled) return;
     deviceChoices.set(controls.backend.value, controls.device.value);
     preferredInferenceDevice = controls.device.value;
-    note("Device choice is pending. Click Load comparison to apply it and restart tracking.");
+    note("Click Load to apply");
   });
   byId("session-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -494,11 +494,12 @@
     const payload = mode === "recorded" ? {action: "load", mode, run_id: controls.run.value}
       : {action: "load", mode, video_id: controls.video.value, backend_id: controls.backend.value, device: controls.device.value};
     if (mode === "recorded" && !payload.run_id || mode === "inference" && (!payload.video_id || !payload.backend_id)) {
-      setError("Choose an available recording and backend before loading.");
+      setError("Choose a video and model first.");
       return;
     }
-    note(mode === "recorded" ? "Loading saved detections and their original selection." : "Preparing fresh local processing of this recording. Playback starts paused.");
+    note("Loading…");
     await command(payload);
+    note("");
   });
   controls.play.addEventListener("click", () => command({action: packet?.session?.playing ? "pause" : "play"}));
   controls.previous.addEventListener("click", () => command({action: "step", delta: -1}));
@@ -506,10 +507,10 @@
   controls.speed.addEventListener("change", () => command({action: "speed", value: Number(controls.speed.value)}));
   controls.clear.addEventListener("click", async () => {
     await command({action: "clear_target"});
-    note("Target selection reset. Automatic acquisition requires one associated candidate.");
+    note("Target reset", "Automatic acquisition requires one associated candidate.");
   });
   controls.timeline.addEventListener("pointerdown", () => { draggingTimeline = true; });
-  controls.timeline.addEventListener("input", () => { draggingTimeline = true; byId("position-frame").textContent = `SEEK TO FRAME ${controls.timeline.value}`; });
+  controls.timeline.addEventListener("input", () => { draggingTimeline = true; byId("position-frame").textContent = `→ ${controls.timeline.value}`; });
   controls.timeline.addEventListener("change", async () => {
     const frameId = Number(controls.timeline.value);
     draggingTimeline = false;
@@ -519,14 +520,14 @@
   canvas.addEventListener("click", (event) => {
     if (!packet?.frame || !packet.session?.width || packet.session.status === "loading") return;
     if (packet.session.mode !== "inference") {
-      note("Saved selection is read-only. Switch to Process video now, load a recording, and click a target on the right.");
+      note("Read-only. Use Run model to select.");
       return;
     }
     const rect = canvas.getBoundingClientRect();
     const x = (event.clientX - rect.left) / rect.width;
     const y = (event.clientY - rect.top) / rect.height;
     if (x < 0.5 || x >= 1 || y < 0 || y >= 1) {
-      note("Choose a candidate in the detection view on the right.");
+      note("Click in the right view");
       return;
     }
     selectTarget([(x - 0.5) * 2 * packet.session.width, y * packet.session.height]);
@@ -556,8 +557,8 @@
       await poll();
     } catch (error) {
       connection(false);
-      setError(`Viewer initialization failed: ${error.message}. Refresh after checking the local server.`);
-      byId("loading-label").textContent = "The viewer could not connect";
+      setError(`Viewer failed to start: ${error.message}. Check the local server, then refresh.`);
+      byId("loading-label").textContent = "Cannot connect";
     }
   })();
 })();

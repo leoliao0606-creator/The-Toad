@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-02",
+  "status": "passed",
+  "checks": [
+    "saved-run snapshot renders",
+    "compact labels match current documentation",
+    "yaw and motion explanations available as tooltips",
+    "no horizontal page overflow at 1600, 800 and 360 pixels",
+    "step forward/back keeps synchronized frame IDs",
+    "playback speed control retained",
+    "CPU YuNet inference and explicit candidate selection retain unavailable yaw",
+    "reset returns to automatic selection"
+  ],
+  "layouts": [
+    {
+      "viewport": 1600,
+      "document": 1600
+    },
+    {
+      "viewport": 800,
+      "document": 800
+    },
+    {
+      "viewport": 360,
+      "document": 360
+    }
+  ],
+  "browser_errors": [],
+  "backend_exercised": "yunet_cpu",
+  "scope": "Local browser and CPU inference checks; no accuracy, GPU, motor or sensor-latency measurement",
+  "asset_sha256": {
+    "viewer.js": "009168af81444a70fb7c754ca412487b4c81bc3ec05bbe85cad97ccdbe085e53",
+    "index.html": "4c324aaca78a9e280b0070403591b8daaca4eaeb2ee180918b464e4cc7b7f625",
+    "viewer.css": "0ee3df1e79a827a39229daca3ebb949ae1629f54b59e240d6bbca74795090748"
+  }
+}

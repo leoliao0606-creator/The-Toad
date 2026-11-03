@@ -2,9 +2,9 @@
 
 ## Use the viewer
 
-Choose **Process video now**, a sports-ball model and an available device, then **Load comparison**. Pause and click the ball on the right if it has not been selected. Play or step forward through at least three observed frames.
+Choose **Run model**, a sports-ball model and an available device, then **Load**. Pause and click the ball on the right if it has not been selected. Play or step forward through at least three observed frames.
 
-The inspector shows estimated image speed, horizontal/vertical velocity and direction. Positive horizontal velocity points right; positive vertical velocity points down. The arrow follows this direction. Its drawn length is capped for readability, so use the numeric values to compare speed. **Playback speed** controls replay and does not change motion estimates.
+The inspector shows estimated image speed, horizontal/vertical velocity and direction. Positive horizontal velocity points right; positive vertical velocity points down. The arrow follows this direction. Its drawn length is capped for readability, so use the numeric values to compare speed. The playback speed menu (**1×**) controls replay and does not change motion estimates. Hover the motion status to see why an estimate is unavailable.
 
 | Motion status | What it means |
 | --- | --- |

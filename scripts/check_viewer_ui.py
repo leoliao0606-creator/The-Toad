@@ -110,7 +110,7 @@ def main() -> None:
                              rectangle["y"] + rectangle["height"] * point[1] / video["height"])
             chosen = wait_state(lambda value: value["session"]["selection_mode"] == "interactive" and value["frame"]["selected"] is not None)
             assert chosen["frame"]["selected"]["track_id"] == candidate["track_id"]
-            page.wait_for_function("document.querySelector('#selection-source').textContent === 'Point selection'")
+            page.wait_for_function("document.querySelector('#selection-source').textContent === 'Clicked'")
             page.screenshot(path=str(args.output / "fresh_face_selection.png"), full_page=True)
             page.locator("#clear-target-button").click()
             wait_state(lambda value: value["session"]["selection_mode"] == "auto")
