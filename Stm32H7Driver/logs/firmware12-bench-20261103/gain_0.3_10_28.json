@@ -1,0 +1,58 @@
+{
+ "label": "gain_0.3_10_28",
+ "results": {
+  "rev_1.0": {
+   "pos": {
+    "slope": 1.0033854357742982,
+    "ripple": 0.8009799999999999,
+    "mean_uq": 0.19810919999999999
+   },
+   "neg": {
+    "slope": -0.9982329315726243,
+    "ripple": 0.68735,
+    "mean_uq": -0.2072784
+   },
+   "max_loop": 484,
+   "errs": 0
+  },
+  "rev_3.0": {
+   "pos": {
+    "slope": 2.997151579831926,
+    "ripple": 1.6492999999999998,
+    "mean_uq": 0.3922084
+   },
+   "neg": {
+    "slope": -2.9990079495798256,
+    "ripple": 1.3065700000000002,
+    "mean_uq": -0.39177619999999996
+   },
+   "max_loop": 484,
+   "errs": 0
+  },
+  "sine_1.0": {
+   "rms_deg": 1.6192489822138334,
+   "peak_deg": 2.6757129032609424,
+   "amp_ratio": 0.9661002106536551,
+   "lag_ms": 35.363452244822625,
+   "peak_uq": 0.40149
+  },
+  "sine_2.0": {
+   "rms_deg": 2.879556958030324,
+   "peak_deg": 4.457325167220243,
+   "amp_ratio": 0.8698241736206174,
+   "lag_ms": 33.58183384196976,
+   "peak_uq": 0.45691
+  },
+  "sine_3.0": {
+   "rms_deg": 3.633333005798837,
+   "peak_deg": 5.531792920429076,
+   "amp_ratio": 0.7530197720392406,
+   "lag_ms": 27.35397430051406,
+   "peak_uq": 0.53951
+  }
+ },
+ "cal": [],
+ "info": "INFO THREE_AXIS_FOC version=11 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=3.00 telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_voltage=5.00 max_reference_speed=80.00 high_voltage=3.00 high_max_ms=2000 cooldown_ms=5000 hold_motion_guard_optout=1 saved_calibration=1",
+ "status_before": "STATUS 1 configured=1 calibrated=1 enabled=0 pwm_test=0 mode=POS fault=NONE pos=1.464952 vel=-0.291910 target=1.460344 supply=12.000 poles=11 vlim=2.000 vellim=6.000 align=1.000 sensor_ok=1 weak=1 allow_weak=1 mag=0x33 i2c_errors=0 velpid=0.300000,10.000000,0.000000,1000.000000 pospid=28.000000,0.000000,0.000000,0.000000 filter=0.020000 loop_us=480 worst_us=5549 tx_dropped=0 power=HALF test_travel=8.000 test_speed=15.000",
+ "status_after": "STATUS 1 configured=1 calibrated=1 enabled=0 pwm_test=0 mode=POS fault=NONE pos=1.463418 vel=0.000000 target=1.463412 supply=12.000 poles=11 vlim=2.000 vellim=6.000 align=1.000 sensor_ok=1 weak=1 allow_weak=1 mag=0x33 i2c_errors=0 velpid=0.300000,10.000000,0.000000,1000.000000 pospid=28.000000,0.000000,0.000000,0.000000 filter=0.020000 loop_us=481 worst_us=5549 tx_dropped=0 power=HALF test_travel=8.000 test_speed=15.000"
+}

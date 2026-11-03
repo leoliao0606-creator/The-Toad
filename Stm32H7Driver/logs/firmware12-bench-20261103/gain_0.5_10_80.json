@@ -1,0 +1,42 @@
+{
+ "label": "gain_0.5_10_80",
+ "results": {
+  "sine_1.0": {
+   "rms_deg": 3.1328763450728077,
+   "peak_deg": 5.5090464959623775,
+   "amp_ratio": 1.0153245961699897,
+   "lag_ms": 12.044947730312119,
+   "peak_uq": 2.0
+  },
+  "sine_2.0": {
+   "rms_deg": 3.1599786377356014,
+   "peak_deg": 6.466172492728419,
+   "amp_ratio": 0.8846717977028447,
+   "lag_ms": 9.941317293166415,
+   "peak_uq": 2.0
+  },
+  "sine_3.0": {
+   "rms_deg": 3.01034778203052,
+   "peak_deg": 6.771673589092175,
+   "amp_ratio": 0.8906497584993921,
+   "lag_ms": 4.238756287850085,
+   "peak_uq": 2.0
+  },
+  "step_15": {
+   "rise90_ms": 180,
+   "overshoot_deg": 4.5117339385031086,
+   "settle_ms": null,
+   "final_err_deg": -2.7568143801044664
+  },
+  "step_-15": {
+   "rise90_ms": 100,
+   "overshoot_deg": 3.72065111076598,
+   "settle_ms": null,
+   "final_err_deg": -0.2753584858191671
+  }
+ },
+ "cal": [],
+ "info": "INFO THREE_AXIS_FOC version=11 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=3.00 telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_voltage=5.00 max_reference_speed=80.00 high_voltage=3.00 high_max_ms=2000 cooldown_ms=5000 hold_motion_guard_optout=1 saved_calibration=1",
+ "status_before": "STATUS 1 configured=1 calibrated=1 enabled=0 pwm_test=0 mode=POS fault=NONE pos=0.585980 vel=0.291799 target=0.590582 supply=12.000 poles=11 vlim=2.000 vellim=6.000 align=1.000 sensor_ok=1 weak=1 allow_weak=1 mag=0x33 i2c_errors=0 velpid=0.500000,10.000000,0.000000,1000.000000 pospid=80.000000,0.000000,0.000000,0.000000 filter=0.020000 loop_us=480 worst_us=5549 tx_dropped=0 power=HALF test_travel=8.000 test_speed=15.000",
+ "status_after": "STATUS 1 configured=1 calibrated=1 enabled=0 pwm_test=0 mode=POS fault=NONE pos=-0.486272 vel=-0.290417 target=-0.286855 supply=12.000 poles=11 vlim=2.000 vellim=6.000 align=1.000 sensor_ok=1 weak=1 allow_weak=1 mag=0x33 i2c_errors=0 velpid=0.500000,10.000000,0.000000,1000.000000 pospid=80.000000,0.000000,0.000000,0.000000 filter=0.020000 loop_us=480 worst_us=5549 tx_dropped=0 power=HALF test_travel=8.000 test_speed=15.000"
+}

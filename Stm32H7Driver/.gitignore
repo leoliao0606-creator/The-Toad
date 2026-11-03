@@ -1,0 +1,8 @@
+.pio/
+.tools/
+__pycache__/
+*.pyc
+build-output.log
+upload-config-check.log
+flash-output.log
+

@@ -196,3 +196,7 @@ Videos, model weights and generated results are excluded from Git. The file-by-f
 Tracking can lose a target or assign a new number after it leaves the image. Recognizing a returning face is still experimental. Real 12 mm and 60 mm still-image calibration has been measured; its 8/5 view counts and unverified 4:3-photo to 16:9-video geometry prevent direct runtime use. Matching video calibration, live camera input and motor control remain pending.
 
 The demo has been tested on Linux. Windows and macOS testing is still pending. See [results and next steps](docs/progress-2026-10-25-portability-and-targets.md).
+
+## STM32H7 motor control
+
+The [STM32H7 driver and bench tools](Stm32H7Driver/README.md) provide three-axis motor control firmware, a reusable serial client, a control GUI, and motor characterization tools. See the [command guide](Stm32H7Driver/COMMANDS.md) for setup and usage.
