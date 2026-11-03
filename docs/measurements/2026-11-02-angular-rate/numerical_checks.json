@@ -1,0 +1,97 @@
+{
+  "date": "2026-11-02",
+  "status": "passed",
+  "opencv_version": "4.14.0",
+  "numpy_version": "2.5.2",
+  "script_sha256": "764513e42ac79a99057efb02487a3defd3675549616eab7d6e16605b6c028034",
+  "fixture": {
+    "K": [
+      [
+        1000.0,
+        0.0,
+        1920.0
+      ],
+      [
+        0.0,
+        1050.0,
+        1080.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "distortion": [
+      0.08,
+      -0.025,
+      0.002,
+      -0.003,
+      0.004
+    ],
+    "image_size": [
+      3840,
+      2160
+    ]
+  },
+  "scope": "Double-precision synthetic formula checks; no measured camera accuracy, runtime implementation, frame-rate or latency claim.",
+  "checks": [
+    {
+      "name": "pinhole_center",
+      "expected_rad_s": 0.1,
+      "estimated_rad_s": 0.09999999166666791,
+      "absolute_error_rad_s": 8.33333209382392e-09
+    },
+    {
+      "name": "pinhole_off_axis",
+      "expected_rad_s": 0.05,
+      "estimated_rad_s": 0.050000002083328,
+      "absolute_error_rad_s": 2.0833279962273465e-09
+    },
+    {
+      "name": "signed_left_motion",
+      "expected_rad_s": -0.1,
+      "estimated_rad_s": -0.09999999166666791,
+      "absolute_error_rad_s": 8.33333209382392e-09
+    },
+    {
+      "name": "vertical_only_pinhole",
+      "expected_rad_s": 0,
+      "estimated_rad_s": 0.0,
+      "absolute_error_rad_s": 0.0
+    },
+    {
+      "name": "distorted_ray_known_yaw_rate",
+      "expected_rad_s": 0.12,
+      "epsilon_pixels": [
+        0.25,
+        0.5,
+        1.0
+      ],
+      "estimates_rad_s": [
+        0.1199999988571135,
+        0.11999999562040053,
+        0.119999982673651
+      ],
+      "max_absolute_error_rad_s": 1.7326348994428642e-08
+    },
+    {
+      "name": "vertical_ray_motion_distortion_coupling",
+      "expected_rad_s": 0.0,
+      "estimated_rad_s": 1.2233996194571661e-10,
+      "incorrect_vx_only_result_rad_s": 0.0008963006362527717
+    },
+    {
+      "name": "known_crop_and_anisotropic_resize",
+      "expected_rad_s": 0.12,
+      "estimated_rad_s": 0.11999995789879353,
+      "absolute_error_rad_s": 4.210120646552795e-08
+    },
+    {
+      "name": "zoom_and_principal_point_motion_fixed_ray",
+      "expected_rad_s": 0.0,
+      "compensated_rad_s": 0.0,
+      "incorrect_fixed_K_result_rad_s": 0.053516819571865444
+    }
+  ]
+}

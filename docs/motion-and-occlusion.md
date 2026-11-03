@@ -36,6 +36,8 @@ The first two distinct observations initialize velocity; a third is required bef
 
 ## What this cannot establish
 
+Camera-relative angular velocity can be estimated from image velocity once matching calibration exists. It needs the signed velocity vector, the corresponding filtered position and the local derivative of the undistortion mapping; scalar speed alone is insufficient. The [angular-rate implementation plan](plans/2026-11-02-angular-velocity.md) derives this conversion, separates camera-relative/world-relative rates, and defines testing and availability rules. This is proposed work; the current viewer still reports pixel velocity only.
+
 - A fully hidden ball supplies no new visual observation. A forecast can drift, especially after a bounce, a hand contact or an abrupt direction change. A missing track may also mean a missed detection or a changed ID, rather than physical occlusion.
 - Image velocity includes camera movement, zoom and perspective effects. It is not a camera-motion-compensated ball velocity.
 - Pixels/second cannot be converted directly into metres/second. Camera intrinsics alone do not supply scene scale or depth. A court-plane mapping only applies to points on that plane; an airborne ball needs additional depth/3D information or validated assumptions. No physical-speed estimate is produced here.

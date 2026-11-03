@@ -1,0 +1,13 @@
+{
+  "diagrams": 2,
+  "svg_accessibility": "passed",
+  "view_boxes": {
+    "angular-rate-pipeline": "-31.073999404907227 0 1041.620849609375 741.5999755859375",
+    "angular-rate-availability": "0 0 656.9683837890625 1435.9703369140625"
+  },
+  "checked_local_links": 39,
+  "source_documents": [
+    "docs/plans/2026-11-02-angular-velocity.md"
+  ],
+  "scope": "Diagram parsing/rendering, SVG metadata and local link existence; no model accuracy or motor checks"
+}

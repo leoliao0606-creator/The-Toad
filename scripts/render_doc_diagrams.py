@@ -39,9 +39,11 @@ def main():
     parser.add_argument("--browser-executable", help="Optional system Chrome/Chromium executable")
     parser.add_argument("--check-only", action="store_true", help="Validate source, existing SVGs and local links without a browser")
     parser.add_argument("--report", type=Path, help="Optional JSON validation report")
+    parser.add_argument("--document", type=Path, action="append", help="Render/check a specific document relative to --root; repeat to replace the default document set")
     args = parser.parse_args()
     root = args.root.resolve()
-    documents = [root / "docs/visual-guide.md", root / "docs/calibration-integration.md"]
+    documents = ([root / path for path in args.document] if args.document else
+                 [root / "docs/visual-guide.md", root / "docs/calibration-integration.md"])
     diagrams = []
     names = set()
     for doc in documents:

@@ -53,6 +53,8 @@ You can pause, step one frame at a time, drag the timeline and change playback s
 
 The motion panel shows the selected target's estimated speed and direction in **pixels per video second**. Ball predictions last at most 0.5 s. Camera movement and zoom affect these readings; actual metres/second are unavailable. See [motion and occlusion](docs/motion-and-occlusion.md).
 
+For the proposed conversion from signed pixel velocity to calibrated camera-relative angular velocity, see the [detailed angular-rate plan](docs/plans/2026-11-02-angular-velocity.md). It covers derivations, consistent filter state, loss/zoom rules, integration and validation; angular-rate output is not implemented yet.
+
 ## How the pipelines run
 
 **Each session runs one selected detector/tracker pipeline.** The seven options are alternatives, not seven models running together. Steps connected by `->` execute in order. YuNet and YOLO do not currently detect faces, people and balls in parallel.

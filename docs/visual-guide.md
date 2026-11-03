@@ -318,6 +318,8 @@ On 2026-10-30, real 12 mm and 60 mm **still-image** fits became available. They 
 
 A future yaw controller would also need camera-to-gimbal alignment, motor polarity, limits, timing, and tested loss behavior. An IMU would supply a separate measurement of camera/gimbal motion; it is not the same as BoT-SORT's visual motion compensation. Live input, controller integration, IMU stabilization and an embedded target are unimplemented. A valid camera-ray angle alone is not a motor command.
 
+The [2026-11-02 angular-rate plan](plans/2026-11-02-angular-velocity.md) adds the proposed next step from pixel velocity to camera-relative bearing rate. It explains why the conversion depends on image position and distortion, why the filter's matching posterior position is needed, and why world-relative rates and zoom require additional information. The proposed output is not yet part of runtime processing.
+
 ## 📚 9. Glossary and the next level of detail
 
 | Term | Plain meaning | Practical limit |
