@@ -1,0 +1,556 @@
+"""Bounded latest-frame Nano capture and inference; no actuator commands.
+
+Camera timestamps are host read-completion times, not exposure timestamps.
+A paced video is an explicit live-scheduling simulation, not a camera test.
+"""
+import argparse
+from collections import deque
+from copy import deepcopy
+import json
+from hashlib import sha256
+import math
+from pathlib import Path
+import threading
+import time
+
+import cv2
+import numpy as np
+
+
+def file_sha256(path):
+    digest = sha256()
+    with Path(path).open('rb') as file:
+        for chunk in iter(lambda: file.read(1024*1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def read_timed(capture):
+    """Time driver grab/wait separately from OpenCV retrieve/decode/conversion."""
+    started = time.monotonic()
+    if hasattr(capture,'grab') and hasattr(capture,'retrieve'):
+        grabbed = capture.grab()
+        after_grab = time.monotonic()
+        ok, image = capture.retrieve() if grabbed else (False,None)
+        arrived = time.monotonic()
+        return ok, image, arrived, {'read_call_ms':(arrived-started)*1000.,
+            'grab_ms':(after_grab-started)*1000., 'decode_ms':(arrived-after_grab)*1000.}
+    ok, image = capture.read()
+    arrived = time.monotonic()
+    return ok, image, arrived, {'read_call_ms':(arrived-started)*1000.}
+
+
+class LatestCapture:
+    """One replaceable frame, with sequence gaps observable by the consumer."""
+    def __init__(self, capture, pace_fps=None, probe=None):
+        self.capture = capture
+        self.pace_fps = pace_fps
+        self.probe = probe
+        self.condition = threading.Condition()
+        self.stop = threading.Event()
+        self.packet = None
+        self.ended = False
+        self.error = None
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _run(self):
+        sequence = 0
+        start = time.monotonic()
+        try:
+            while not self.stop.is_set():
+                ok, image, arrived, capture_metrics = read_timed(self.capture)
+                if not ok:
+                    break
+                if self.pace_fps:
+                    if self.stop.wait(max(0., start + sequence / self.pace_fps - time.monotonic())):
+                        break
+                    arrived = time.monotonic()
+                if self.probe is not None:
+                    self.probe.capture(sequence, arrived, image)
+                with self.condition:
+                    self.packet = (sequence, arrived, image, capture_metrics)
+                    self.condition.notify_all()
+                sequence += 1
+        except Exception as error:
+            self.error = str(error)
+        finally:
+            self.capture.release()
+            with self.condition:
+                self.ended = True
+                self.condition.notify_all()
+
+    def get(self, after=-1, timeout=.2):
+        with self.condition:
+            self.condition.wait_for(lambda: self.ended or (self.packet is not None and self.packet[0] > after), timeout)
+            return self.packet if self.packet is not None and self.packet[0] > after else None
+
+    def close(self):
+        self.stop.set()
+        self.thread.join(timeout=2.)
+
+
+def fit_frame(frame, input_shape):
+    """Resize once for full-image tracking without allocating an RGB tensor."""
+    height, width = frame.shape[:2]
+    target_height, target_width = input_shape
+    scale = min(float(target_width) / width, float(target_height) / height)
+    size = (max(1, int(round(width * scale))), max(1, int(round(height * scale))))
+    return cv2.resize(frame, size, interpolation=cv2.INTER_AREA)
+
+
+def prepare_frame(frame, input_shape, blur_sigma=0.):
+    """Fit any source aspect without stretching; return unpadded tracker image."""
+    image = fit_frame(frame, input_shape)
+    return prepare_fitted_frame(image,input_shape,blur_sigma)
+
+
+def prepare_fitted_frame(image, input_shape, blur_sigma=0.):
+    """Build the original tensor from an image already fitted for tracking."""
+    if not math.isfinite(blur_sigma) or not 0 <= blur_sigma <= 3:
+        raise ValueError('Detector smoothing sigma must be finite and in [0,3]')
+    detector_image = cv2.GaussianBlur(image,(0,0),blur_sigma) if blur_sigma else image
+    target_height, target_width = input_shape
+    size = (image.shape[1],image.shape[0])
+    left = (target_width - size[0]) // 2
+    top = (target_height - size[1]) // 2
+    padded = np.full((target_height, target_width, 3), 114, np.uint8)
+    padded[top:top + size[1], left:left + size[0]] = detector_image
+    tensor = np.ascontiguousarray(padded[:, :, ::-1].transpose(2, 0, 1)[None], dtype=np.float32)
+    tensor /= 255.
+    return image, tensor, (1., left, top)
+
+
+def fresh_state(row, now, max_age_ms):
+    """Never leave an old observation or angle usable after capture stalls."""
+    result = deepcopy(row)
+    age = max(0., (now - result['capture_monotonic_s']) * 1000.)
+    result['host_frame_age_ms'] = age
+    result['max_age_ms'] = max_age_ms
+    result['fresh'] = age <= max_age_ms
+    if not result['fresh']:
+        result.update(selected=None, target_found=False, state='stale')
+        result['motion'].update(status='unavailable', reason='stale_frame', velocity_px_s=None, speed_px_s=None)
+        result['angular_motion'].update(status='unavailable', reason='stale_frame',
+            yaw_rate_deg_s=None, yaw_rate_rad_s=None, bearing_yaw_rad_filtered=None)
+    return result
+
+
+class RegionPolicy:
+    """Optional bounded crop with periodic full-frame reacquisition."""
+    def __init__(self):
+        self.last_global_ms = None
+        self.observed_ms = None
+        self.center = None
+        self.velocity = (0., 0.)
+        self.box_size = (0., 0.)
+
+    def choose(self, timestamp_ms, width, height, center_override=None):
+        if (self.last_global_ms is None or timestamp_ms-self.last_global_ms >= 750
+                or self.observed_ms is None or timestamp_ms-self.observed_ms > 500):
+            self.last_global_ms = timestamp_ms
+            return (0, 0, width, height), 'full_frame'
+        dt = max(0., (timestamp_ms-self.observed_ms)/1000.)
+        fraction = min(1., max(.4, 6*self.box_size[0]/width, 6*self.box_size[1]/height,
+            .4 + 2*dt*max(abs(self.velocity[0])/width, abs(self.velocity[1])/height)))
+        crop_width, crop_height = max(1, int(round(width*fraction))), max(1, int(round(height*fraction)))
+        if crop_width == width and crop_height == height:
+            self.last_global_ms = timestamp_ms
+            return (0,0,width,height), 'full_frame'
+        center = center_override if center_override is not None else [self.center[i]+self.velocity[i]*dt for i in (0,1)]
+        x = min(width-crop_width, max(0, int(round(center[0]-crop_width/2.))))
+        y = min(height-crop_height, max(0, int(round(center[1]-crop_height/2.))))
+        return (x, y, x+crop_width, y+crop_height), 'target_region'
+
+    def observe(self, timestamp_ms, selected, motion):
+        if selected is None:
+            return
+        self.observed_ms = timestamp_ms
+        self.center = tuple(selected['center_px'])
+        self.box_size = (selected['bbox'][2]-selected['bbox'][0], selected['bbox'][3]-selected['bbox'][1])
+        self.velocity = tuple(motion['velocity_px_s']) if motion['status']=='observed' else (0.,0.)
+
+
+class LivePhotoBinding:
+    """Explicit, fixed-focal photo assumption for this GH5 capture route."""
+    def __init__(self, profile, focal_mm, mapping, capture_mode, source_route='GH5 HDMI to USB; mapping unverified'):
+        from nano_desktop.geometry import calibration_from_dict
+        source = calibration_from_dict(profile, focal_mm, profile.get('capture_mode'), allow_photo_estimate=True)
+        if not source.is_approximate or mapping not in ('center_crop','full_frame_resize') or not capture_mode:
+            raise ValueError('Photo binding requires an explicit approximate profile, mapping and live mode')
+        self.profile, self.mapping, self.capture_mode = profile, mapping, capture_mode
+        self.source_route = source_route
+        self.calibration, self.info = None, None
+
+    def resolve(self, width, height):
+        from nano_desktop.geometry import assert_frame_geometry
+        from nano_desktop.photo_calibration import adapt_photo_estimate, canonical_sha256
+        if self.calibration is None:
+            self.calibration, self.info = adapt_photo_estimate(self.profile, width=width, height=height, mapping=self.mapping)
+            self.info = dict(self.info, declared_live_capture_mode=self.capture_mode,
+                focal_basis='operator_declared_fixed_focal', source_route=self.source_route)
+            self.info['base_photo_adaptation_sha256'] = self.info.pop('sha256')
+            self.info.pop('hash_scope', None)
+            self.info['sha256'] = canonical_sha256({'photo_profile': self.profile, 'live_binding': self.info})
+            self.info['hash_scope'] = 'canonical_photo_profile_and_declared_live_binding'
+        assert_frame_geometry(self.calibration, width, height, self.calibration.capture_mode)
+        return self.calibration, self.info
+
+
+class Processor:
+    """Reuse the desktop single-ball, motion and angular modules on Nano."""
+    def __init__(self, engine_path, tracker_path, threshold=.5, calibration=None, roi=False, photo_binding=None, detector_blur_sigma=0., flow_roi=False):
+        from trt_runtime import Engine
+        from tracking import create_tracker
+        from nano_desktop.selection import SingleBallSelector
+        from nano_desktop.motion import TargetMotion
+        if flow_roi and not roi:
+            raise ValueError('Target flow proposals require ROI mode')
+        tracker_config = json.loads(Path(tracker_path).read_text())
+        self.tracker = create_tracker(tracker_config)
+        self.tracker_name = tracker_config['tracker_type']
+        self.engine = Engine(engine_path)
+        self.engine_name = Path(engine_path).name
+        self.selector = SingleBallSelector(threshold)
+        self.motion = TargetMotion()
+        self.calibration = calibration
+        self.photo_binding = photo_binding
+        self.calibration_info = None
+        self.region = RegionPolicy() if roi else None
+        from flow_roi import FlowROI
+        self.flow = FlowROI() if flow_roi else None
+        self.previous_timestamp = None
+        self.detector_blur_sigma = detector_blur_sigma
+
+    def warmup(self):
+        height, width = self.engine.input_shape
+        self.engine.infer(np.zeros((1, 3, height, width), dtype=np.float32))
+
+    def process(self, frame, timestamp_ms):
+        from tracking import apply_tracker
+        from vision import decode_one2one
+        from nano_desktop.types import Detection
+        from nano_desktop.angular_motion import estimate_angular_motion
+        from nano_desktop.geometry import assert_frame_geometry
+        height, width = frame.shape[:2]
+        if self.photo_binding:
+            self.calibration, self.calibration_info = self.photo_binding.resolve(width, height)
+        if self.calibration:
+            assert_frame_geometry(self.calibration, width, height, self.calibration.capture_mode)
+        # The source timestamps may skip many captured frames. BoT-SORT uses a
+        # frame-step model; reset association across long gaps, preserve B1.
+        if self.previous_timestamp is not None and timestamp_ms - self.previous_timestamp > 500:
+            self.tracker.reset()
+        self.previous_timestamp = timestamp_ms
+        start = time.monotonic()
+        crop, region_mode = (0,0,width,height), 'full_frame'
+        flow_image = None
+        flow_info = dict(enabled=self.flow is not None,accepted=False,used=False,reason='disabled',propose_ms=0.,seed_ms=0.)
+        flow_center = None
+        if self.flow:
+            flow_image = fit_frame(frame,self.engine.input_shape)
+            flow_tick = time.monotonic()
+            flow_info.update(self.flow.propose(flow_image,timestamp_ms))
+            flow_info['propose_ms'] = (time.monotonic()-flow_tick)*1000.
+            if flow_info['accepted']:
+                flow_center = [flow_info['center_px'][0]*width/flow_image.shape[1],
+                               flow_info['center_px'][1]*height/flow_image.shape[0]]
+                flow_info['center_source_px'] = flow_center
+        if self.region:
+            crop, region_mode = self.region.choose(timestamp_ms, width, height,center_override=flow_center)
+        flow_info['used'] = flow_center is not None and region_mode == 'target_region'
+        if region_mode == 'target_region':
+            image = flow_image if flow_image is not None else fit_frame(frame, self.engine.input_shape)
+            x1, y1, x2, y2 = crop
+            region_image, tensor, transform = prepare_frame(frame[y1:y2,x1:x2], self.engine.input_shape,self.detector_blur_sigma)
+            detector_size = (region_image.shape[1], region_image.shape[0])
+        else:
+            if flow_image is None:
+                image, tensor, transform = prepare_frame(frame, self.engine.input_shape,self.detector_blur_sigma)
+            else:
+                image, tensor, transform = prepare_fitted_frame(flow_image,self.engine.input_shape,self.detector_blur_sigma)
+            detector_size = (image.shape[1], image.shape[0])
+        prepared = time.monotonic()
+        raw = self.engine.infer(tensor)
+        inferred = time.monotonic()
+        detections = decode_one2one(raw, transform, *detector_size, confidence=.1)
+        detector_observations = [dict(d) for d in detections]
+        if region_mode == 'target_region':
+            x1, y1, x2, y2 = crop
+            for detection in detections:
+                box = detection['bbox']
+                restored = [(box[0]/detector_size[0]*(x2-x1)+x1)/width*image.shape[1],
+                            (box[1]/detector_size[1]*(y2-y1)+y1)/height*image.shape[0],
+                            (box[2]/detector_size[0]*(x2-x1)+x1)/width*image.shape[1],
+                            (box[3]/detector_size[1]*(y2-y1)+y1)/height*image.shape[0]]
+                detection['bbox'] = restored
+                detection['center_px'] = [(restored[0]+restored[2])/2.,(restored[1]+restored[3])/2.]
+        detector_source = [dict(d) for d in detections]
+        decoded = time.monotonic()
+        detections = apply_tracker(self.tracker, detections, image)
+        tracked = time.monotonic()
+        sx, sy = float(width) / image.shape[1], float(height) / image.shape[0]
+        shared = [Detection(tuple(float(v * s) for v, s in zip(d['bbox'], (sx, sy, sx, sy))),
+                    d['confidence'], d['label'], d['track_id']) for d in detections]
+        choice = self.selector.select(shared)
+        selected = None
+        if choice.detection:
+            d = choice.detection
+            selected = dict(bbox=list(d.bbox), center_px=list(d.center), confidence=d.confidence,
+                label=d.label, track_id=d.track_id, identity_id=d.identity_id, logical_target_id=d.logical_target_id)
+        motion = self.motion.update(timestamp_ms, selected, (width, height))
+        angular = estimate_angular_motion(timestamp_ms, selected, motion, self.calibration,
+            calibration_id=self.calibration_info['sha256'] if self.calibration_info else None)
+        if self.region:
+            self.region.observe(timestamp_ms, selected, motion)
+        if self.flow and selected is not None:
+            box = [v*s for v,s in zip(selected['bbox'],(image.shape[1]/float(width),image.shape[0]/float(height))*2)]
+            flow_tick = time.monotonic()
+            self.flow.observe(image,timestamp_ms,box)
+            flow_info['seed_ms'] = (time.monotonic()-flow_tick)*1000.
+        end = time.monotonic()
+        return {'timestamp_ms': timestamp_ms, 'state': choice.state, 'selected': selected,
+                'target_found': selected is not None, 'motion': motion, 'angular_motion': angular,
+                'source_size': [width, height], 'input_shape': list(self.engine.input_shape),
+                'engine_name': self.engine_name, 'selection_threshold': self.selector.min_confidence,
+                'tracker_name': self.tracker_name,
+                'optical_flow_roi': flow_info,
+                'detector_blur_sigma': self.detector_blur_sigma,
+                'calibration': self.calibration_info or (self.calibration.to_dict() if self.calibration else None),
+                'detector_region': {'mode': region_mode, 'bbox_source_px': list(crop)},
+                'detector_diagnostics': {'raw_max_ball_score': float(raw[0,36,:].max()),
+                    'before_tracker': detector_source, 'after_tracker': detections,
+                    'model_observations': detector_observations},
+                'timings_ms': {'preprocess': (prepared-start)*1000., 'inference_with_copies': (inferred-prepared)*1000.,
+                    'decode': (decoded-inferred)*1000., 'tracker': (tracked-decoded)*1000.,
+                    'motion_geometry': (end-tracked)*1000., 'tracking_motion_geometry': (end-inferred)*1000., 'total': (end-start)*1000.},
+                'control_eligible': False}, image
+
+    def close(self):
+        self.engine.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--engine', required=True)
+    parser.add_argument('--tracker-config', default='configs/ball_botsort.json')
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--device', help='V4L2 index/path, or auto for the UGREEN 2b89:5389 image node')
+    source.add_argument('--pipeline', help='Explicit GStreamer pipeline ending in appsink max-buffers=1 drop=true sync=false')
+    source.add_argument('--simulate-video', type=Path, help='Paced file; explicitly not a physical camera test')
+    parser.add_argument('--size', help='Confirmed V4L2 WIDTHxHEIGHT; otherwise leave driver default')
+    parser.add_argument('--fps', type=float, help='Confirmed requested V4L2 frame rate')
+    parser.add_argument('--fourcc', help='Confirmed V4L2 format, e.g. MJPG; set before size/FPS')
+    parser.add_argument('--capture-buffers', type=int, help='Optional driver buffer request; default preserves driver setting')
+    parser.add_argument('--opencv-threads', type=int, choices=(1,2,3,4), default=3,
+                        help='CPU workers for resize/blur/GMC; 3 leaves room for the capture thread')
+    parser.add_argument('--seconds', type=float, default=0, help='0 runs until interrupted or source ends')
+    parser.add_argument('--max-age-ms', type=float, default=500.)
+    parser.add_argument('--threshold', type=float, default=.5)
+    parser.add_argument('--records', type=Path, required=True, help='New JSONL file, never overwritten')
+    parser.add_argument('--roi', action='store_true', help='Experimental target crop; full scan every 750 ms, fallback after 500 ms gap')
+    parser.add_argument('--flow-roi', action='store_true', help='Experimental sparse target-flow crop proposal; YOLO still confirms every frame')
+    parser.add_argument('--detector-blur-sigma', type=float, default=0., help='Optional model-image Gaussian smoothing, 0 disables; screen-texture experiment')
+    geometry = parser.add_mutually_exclusive_group()
+    geometry.add_argument('--calibration', type=Path)
+    geometry.add_argument('--photo-profile', type=Path, help='Explicit unverified GH5 photo estimate for fixed-focal HDMI input')
+    parser.add_argument('--photo-mapping', choices=['center_crop','full_frame_resize'])
+    parser.add_argument('--focal-mm', type=float)
+    parser.add_argument('--capture-mode')
+    parser.add_argument('--port', type=int, default=8878, help='Read-only local preview; 0 disables JPEG/server')
+    parser.add_argument('--profile-capture', action='store_true', help='Bounded 80x45 grayscale probe for optical latency measurements')
+    parser.add_argument('--diagnostics-dir', type=Path, help='Save up to 5 original PNG frames and their observations')
+    parser.add_argument('--probe-image', type=Path, help='One static-image model probe before opening capture; writes .probe.json')
+    args = parser.parse_args()
+    if args.flow_roi and not args.roi:
+        parser.error('--flow-roi requires --roi')
+    if not 0 <= args.threshold <= 1 or not math.isfinite(args.max_age_ms) or args.max_age_ms <= 0 or not math.isfinite(args.seconds) or args.seconds < 0:
+        parser.error('Invalid threshold, age or duration')
+    if args.records.exists():
+        parser.error('Choose a new records file')
+    if not math.isfinite(args.detector_blur_sigma) or not 0 <= args.detector_blur_sigma <= 3:
+        parser.error('Detector smoothing sigma must be finite and in [0,3]')
+    size = None
+    if args.size:
+        try:
+            size = tuple(int(v) for v in args.size.lower().split('x'))
+            if len(size) != 2 or min(size) <= 0:
+                raise ValueError()
+        except ValueError:
+            parser.error('--size must be positive WIDTHxHEIGHT')
+    if args.fourcc and len(args.fourcc) != 4:
+        parser.error('--fourcc must have four characters')
+    if args.fps is not None and (not math.isfinite(args.fps) or args.fps <= 0):
+        parser.error('--fps must be positive')
+    if args.capture_buffers is not None and args.capture_buffers <= 0:
+        parser.error('--capture-buffers must be positive')
+    if args.device is None and any(v is not None for v in (size,args.fps,args.fourcc,args.capture_buffers)):
+        parser.error('V4L2 format options require --device; specify GStreamer caps in --pipeline')
+    if args.device is not None:
+        if args.device == 'auto':
+            from capture_devices import discover, choose_ugreen
+            try:
+                args.device = choose_ugreen(discover())
+            except ValueError as error:
+                parser.error(str(error))
+        device_path = Path('/dev/video' + args.device) if args.device.isdigit() else Path(args.device)
+        if not device_path.exists():
+            parser.error('Capture device does not exist: ' + str(device_path))
+        print('Capture node: ' + str(device_path), flush=True)
+    calibration = None
+    if args.calibration:
+        if args.focal_mm is None or not args.capture_mode:
+            parser.error('Calibration requires explicit --focal-mm and --capture-mode matching the camera')
+        from nano_desktop.geometry import load_calibration
+        calibration = load_calibration(args.calibration, args.focal_mm, args.capture_mode)
+    photo_binding = None
+    if args.photo_profile:
+        if args.focal_mm is None or not args.photo_mapping or not args.capture_mode:
+            parser.error('Photo estimate requires --focal-mm, --photo-mapping and --capture-mode; keep zoom fixed')
+        photo_binding = LivePhotoBinding(json.loads(args.photo_profile.read_text()), args.focal_mm,
+                                         args.photo_mapping, args.capture_mode)
+    elif args.photo_mapping:
+        parser.error('--photo-mapping requires --photo-profile')
+    cv2.setNumThreads(args.opencv_threads)
+    print('Loading TensorRT engine...', flush=True)
+    processor = Processor(args.engine, args.tracker_config, args.threshold, calibration, roi=args.roi, photo_binding=photo_binding,detector_blur_sigma=args.detector_blur_sigma,flow_roi=args.flow_roi)
+    reader = None
+    capture = None
+    preview = None
+    try:
+        print('Warming TensorRT before opening capture...', flush=True)
+        processor.warmup()
+        if args.probe_image:
+            from vision import decode_one2one
+            probe_frame = cv2.imread(str(args.probe_image))
+            if probe_frame is None:
+                raise ValueError('Cannot read --probe-image')
+            probe_view, tensor, transform = prepare_frame(probe_frame, processor.engine.input_shape,processor.detector_blur_sigma)
+            probe_raw = processor.engine.infer(tensor)
+            probe_result = {'image':str(args.probe_image), 'engine':args.engine,
+                'engine_sha256':file_sha256(args.engine), 'image_sha256':file_sha256(args.probe_image),
+                'raw_max_ball_score':float(probe_raw[0,36,:].max()),
+                'detections':decode_one2one(probe_raw,transform,probe_view.shape[1],probe_view.shape[0],confidence=.001)}
+            Path(str(args.probe_image)+'.probe.json').write_text(json.dumps(probe_result,indent=2)+'\n')
+        pace = None
+        if args.device is not None:
+            device = int(args.device) if args.device.isdigit() else args.device
+            capture = cv2.VideoCapture(device, cv2.CAP_V4L2)
+            if args.fourcc:
+                capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*args.fourcc.upper()))
+            if size:
+                capture.set(cv2.CAP_PROP_FRAME_WIDTH, size[0])
+                capture.set(cv2.CAP_PROP_FRAME_HEIGHT, size[1])
+            if args.fps:
+                capture.set(cv2.CAP_PROP_FPS, args.fps)
+            if args.capture_buffers:
+                capture.set(cv2.CAP_PROP_BUFFERSIZE, args.capture_buffers)
+        elif args.pipeline:
+            capture = cv2.VideoCapture(args.pipeline, cv2.CAP_GSTREAMER)
+        else:
+            capture = cv2.VideoCapture(str(args.simulate_video))
+            pace = capture.get(cv2.CAP_PROP_FPS)
+            if not math.isfinite(pace) or pace <= 0:
+                raise ValueError('Simulation video needs a valid frame rate')
+        if not capture.isOpened():
+            capture.release()
+            raise RuntimeError('Cannot open source; check camera, format and GStreamer support')
+        if args.port:
+            from live_preview import Preview
+            preview = Preview(args.port, args.max_age_ms)
+        probe = None
+        if args.profile_capture:
+            from latency_probe import CaptureProbe
+            probe = CaptureProbe()
+            if preview:
+                preview.probe = probe
+        args.records.parent.mkdir(parents=True, exist_ok=True)
+        start = time.monotonic()
+        reader = LatestCapture(capture, pace, probe=probe)
+        after, count, dropped = -1, 0, 0
+        costs = deque(maxlen=300)
+        completions = deque(maxlen=30)
+        with args.records.open('x') as records:
+            records.write(json.dumps({'type': 'metadata', 'simulation': pace is not None,
+                'engine_sha256': file_sha256(args.engine),
+                'input_shape': list(processor.engine.input_shape), 'threshold': args.threshold,
+                'tracker_config': json.loads(Path(args.tracker_config).read_text()),
+                'command_options': {k:str(v) if isinstance(v,Path) else v for k,v in vars(args).items()},
+                'capture_reported_properties': {'fourcc': ''.join(chr((int(capture.get(cv2.CAP_PROP_FOURCC)) >> (8*i)) & 255) for i in range(4)),
+                    'width': capture.get(cv2.CAP_PROP_FRAME_WIDTH),
+                    'height': capture.get(cv2.CAP_PROP_FRAME_HEIGHT), 'fps': capture.get(cv2.CAP_PROP_FPS)},
+                'capture_mode': args.capture_mode, 'focal_mm': args.focal_mm,
+                'capture_device': args.device, 'simulation_source': str(args.simulate_video) if args.simulate_video else None,
+                'calibration_sha256': file_sha256(args.calibration) if args.calibration else None,
+                'photo_profile_sha256': file_sha256(args.photo_profile) if args.photo_profile else None,
+                'photo_mapping': args.photo_mapping,
+                'runtime': {'python': __import__('platform').python_version(), 'numpy': np.__version__, 'opencv': cv2.__version__},
+                'runtime_file_sha256': {name: file_sha256(Path(__file__).with_name(name))
+                    for name in ('realtime.py','live_preview.py','live_preview.html','trt_runtime.py','vision.py','tracking.py')},
+                'capture_timestamp_basis': 'host monotonic after read; exposure/driver buffering unmeasured',
+                'max_age_ms': args.max_age_ms, 'roi_enabled': args.roi, 'queue_capacity': 1, 'control_eligible': False}) + '\n')
+            while not args.seconds or time.monotonic()-start < args.seconds:
+                packet = reader.get(after)
+                if packet is None:
+                    if reader.ended:
+                        if reader.error:
+                            raise RuntimeError(reader.error)
+                        break
+                    continue
+                sequence, arrived, frame, capture_metrics = packet
+                if size and (frame.shape[1],frame.shape[0]) != size:
+                    raise ValueError('Actual source dimensions differ from requested --size')
+                dropped += sequence - after - 1
+                after = sequence
+                processing_started = time.monotonic()
+                row, image = processor.process(frame, (arrived-start)*1000.)
+                row.update(sequence=sequence, capture_monotonic_s=arrived, skipped_frames=dropped,
+                           simulation=pace is not None)
+                completed = time.monotonic()
+                completions.append(completed)
+                row['result_rate_hz'] = (len(completions)-1)/(completions[-1]-completions[0]) if len(completions)>1 else None
+                row = fresh_state(row, completed, args.max_age_ms)
+                row['capture_read_ms'] = capture_metrics['read_call_ms']
+                row['capture_grab_ms'] = capture_metrics.get('grab_ms')
+                row['capture_decode_ms'] = capture_metrics.get('decode_ms')
+                row['queue_wait_ms'] = (processing_started-arrived)*1000.
+                row['processing_completed_monotonic_s'] = completed
+                if preview:
+                    preview.publish(image, row)
+                row['preview_completed_monotonic_s'] = time.monotonic()
+                row['preview_encode_publish_ms'] = (row['preview_completed_monotonic_s']-completed)*1000.
+                if probe:
+                    probe.result(row)
+                records.write(json.dumps(row, allow_nan=False)+'\n')
+                records.flush()
+                diagnostic_requested = args.diagnostics_dir and (args.diagnostics_dir/'request').is_file()
+                if args.diagnostics_dir and (count in (30,60,90,120,150) or diagnostic_requested):
+                    args.diagnostics_dir.mkdir(parents=True, exist_ok=True)
+                    stem = args.diagnostics_dir / ('capture-%06d'%sequence)
+                    cv2.imwrite(str(stem)+'.png', frame)
+                    Path(str(stem)+'.json').write_text(json.dumps(row,indent=2)+'\n')
+                    if diagnostic_requested:
+                        (args.diagnostics_dir/'request').unlink()
+                costs.append(row['timings_ms']['total'])
+                count += 1
+                if count % 10 == 0:
+                    print('Processed {}, skipped {}, {:.2f} results/s, p50 {:.1f}ms, host age {:.1f}ms'.format(
+                        count, dropped, count/(time.monotonic()-start), float(np.median(costs)), row['host_frame_age_ms']), flush=True)
+            elapsed = time.monotonic()-start
+            summary = {'type': 'summary', 'processed': count, 'skipped_frames': dropped, 'wall_seconds': elapsed,
+                'results_per_second': count/elapsed, 'simulation': pace is not None,
+                'scope': 'Host read completion to result; not exposure-to-output latency'}
+            records.write(json.dumps(summary)+'\n')
+            print(json.dumps(summary), flush=True)
+    finally:
+        if reader:
+            reader.close()
+        elif capture is not None:
+            capture.release()
+        if preview:
+            preview.close()
+        processor.close()
+
+
+if __name__ == '__main__':
+    main()
