@@ -1,0 +1,852 @@
+{
+  "date": "2026-11-03",
+  "profile": {
+    "record_file": "results/gh5-profiled-grab-20261103.jsonl",
+    "metadata": {
+      "type": "metadata",
+      "simulation": false,
+      "engine_sha256": "f0ddb0311260cbf8eac85cecd86801b738456d3c3c0d9306440e2aaa2db94686",
+      "input_shape": [
+        384,
+        640
+      ],
+      "threshold": 0.5,
+      "tracker_config": {
+        "tracker_type": "botsort",
+        "track_high_thresh": 0.15,
+        "track_low_thresh": 0.05,
+        "new_track_thresh": 0.15,
+        "track_buffer": 30,
+        "match_thresh": 0.8,
+        "fuse_score": true,
+        "gmc_method": "sparseOptFlow",
+        "proximity_thresh": 0.5,
+        "appearance_thresh": 0.25,
+        "with_reid": false,
+        "model": "auto",
+        "nano_gmc_max_corners": 200,
+        "nano_gmc_downscale": 4
+      },
+      "command_options": {
+        "engine": "models/yolo26s_640x384.engine",
+        "tracker_config": "botsort_realtime.json",
+        "device": "/dev/video0",
+        "pipeline": null,
+        "simulate_video": null,
+        "size": "1920x1080",
+        "fps": 60.0,
+        "fourcc": "MJPG",
+        "capture_buffers": null,
+        "seconds": 0,
+        "max_age_ms": 500.0,
+        "threshold": 0.5,
+        "records": "results/gh5-profiled-grab-20261103.jsonl",
+        "roi": true,
+        "calibration": null,
+        "photo_profile": "calibrations/photo_estimates/photo_12mm.json",
+        "photo_mapping": "center_crop",
+        "focal_mm": 12.0,
+        "capture_mode": "gh5ii_hdmi_1080p60_video_mode_fixed12mm",
+        "port": 8878,
+        "profile_capture": true,
+        "diagnostics_dir": "results/live-diagnostic-grab",
+        "probe_image": null
+      },
+      "capture_reported_properties": {
+        "fourcc": "MJPG",
+        "width": 1920.0,
+        "height": 1080.0,
+        "fps": 60.0
+      },
+      "capture_mode": "gh5ii_hdmi_1080p60_video_mode_fixed12mm",
+      "focal_mm": 12.0,
+      "capture_device": "/dev/video0",
+      "simulation_source": null,
+      "calibration_sha256": null,
+      "photo_profile_sha256": "c0e9fbe1304739ac17d2930a9070ba0379fafcf2c21c799fe4e6d497816162bd",
+      "photo_mapping": "center_crop",
+      "runtime": {
+        "python": "3.6.9",
+        "numpy": "1.13.3",
+        "opencv": "4.1.1"
+      },
+      "runtime_file_sha256": {
+        "realtime.py": "778691ff0f759716de1401347a9de15d6840764bf185145df17fad0ec9be25a7",
+        "live_preview.py": "64ed04c7458bcbd67514a56d3525ba4e9f07d9bbeac106d725defbdbe85d270a",
+        "live_preview.html": "2efd046362a1898098eb935fbc1a9eb8384de4a1bfd24b20a3cb3ca6785d1ff0",
+        "trt_runtime.py": "bcc70b5423598316e5623983689dcfb94798c823dce9850676e14735c377a79d",
+        "vision.py": "91dd58edde9083ffe2816aca47dd7658e7474ac34e6732dd48dc9fb04596411f",
+        "tracking.py": "2b9226e8cba88ab515c0cdd5d4d687cbbb695304535df6bfdca34f3b772f5a14"
+      },
+      "capture_timestamp_basis": "host monotonic after read; exposure/driver buffering unmeasured",
+      "max_age_ms": 500.0,
+      "roi_enabled": true,
+      "queue_capacity": 1,
+      "control_eligible": false
+    },
+    "processed_so_far": 376,
+    "selected_so_far": 0,
+    "window_frames": 180,
+    "window_sequence": [
+      828,
+      1480
+    ],
+    "processed_results_per_second": 7.964892827382282,
+    "capture_receives_per_second": 29.00127888162986,
+    "host_frame_age_at_processing_completion_ms": {
+      "p50": 135.89355349904508,
+      "p95": 152.796834401488,
+      "mean": 136.28398817771892
+    },
+    "stages_ms": {
+      "preprocess": {
+        "p50": 27.55516600154806,
+        "p95": 29.801279148887257,
+        "mean": 27.990877494428585
+      },
+      "inference_with_copies": {
+        "p50": 71.37165050153271,
+        "p95": 73.11002934948192,
+        "mean": 71.64447351668868
+      },
+      "decode": {
+        "p50": 7.1746245012036525,
+        "p95": 8.302878147515003,
+        "mean": 7.356864260994674
+      },
+      "tracker": {
+        "p50": 9.678086498752236,
+        "p95": 11.636026452470102,
+        "mean": 9.923561561259298
+      },
+      "motion_geometry": {
+        "p50": 0.38589299947489053,
+        "p95": 0.4706914027337916,
+        "mean": 0.4008605389470985
+      },
+      "tracking_motion_geometry": {
+        "p50": 17.31503749942931,
+        "p95": 19.879714800663347,
+        "mean": 17.68128636120107
+      },
+      "total": {
+        "p50": 116.68980600006762,
+        "p95": 120.99647884970182,
+        "mean": 117.31663737231833
+      }
+    },
+    "selected_in_window": 0,
+    "window_raw_ball_score": {
+      "p50": 4.470348358154297e-05,
+      "p95": 5.874037742614746e-05,
+      "mean": 4.615684350331624e-05
+    },
+    "scope": "Physical capture and actual Nano inference; read call includes wait/decode, not separately USB latency; no browser/LCD scanout in processing timer",
+    "queue_wait_ms": {
+      "p50": 18.099454500770662,
+      "p95": 34.40763530052209,
+      "mean": 18.742799405542126
+    },
+    "capture_read_ms": {
+      "p50": 33.21145249901747,
+      "p95": 38.69220899996435,
+      "mean": 34.26395270556289
+    },
+    "capture_grab_ms": {
+      "p50": 0.029636001272592694,
+      "p95": 0.036933198862243444,
+      "mean": 0.0502316611447087
+    },
+    "capture_decode_ms": {
+      "p50": 33.17233649977425,
+      "p95": 38.65560929880303,
+      "mean": 34.21372104441818
+    },
+    "preview_encode_publish_ms": {
+      "p50": 6.037778501195135,
+      "p95": 6.585070300025106,
+      "mean": 6.259350083322109
+    }
+  },
+  "browser_before": {
+    "distinct_frames_per_second": 4.666666666666667,
+    "seconds": 15,
+    "host_read_to_raf_ms": {
+      "p50": 241.7997775010008,
+      "p95": 303.30815829875064,
+      "n": 69
+    },
+    "preview_ready_to_raf_ms": {
+      "p50": 70.1023814981454,
+      "p95": 127.57291589878145,
+      "n": 69
+    },
+    "response_parsed_to_raf_ms": {
+      "p50": 2.0,
+      "p95": 10.679999999701964,
+      "n": 69
+    },
+    "request_elapsed_ms": {
+      "p50": 13.100000000558794,
+      "p95": 19.960000000149012,
+      "n": 69
+    },
+    "request_elapsed_minus_server_wait_ms": {
+      "p50": 13.100000000558794,
+      "p95": 19.960000000149012,
+      "n": 69
+    },
+    "clock_sync": {
+      "rtt_ms": 8.75871699918207,
+      "offset": 18418.2805538535
+    },
+    "javascript_errors": [],
+    "scope": "HTTP via SSH tunnel and headless Chrome; rAF callback before physical display scanout; not the user browser or LCD latency"
+  },
+  "browser_after": {
+    "distinct_frames_per_second": 8.0,
+    "seconds": 15,
+    "host_read_to_raf_ms": {
+      "p50": 155.01043800031766,
+      "p95": 172.30331920181925,
+      "n": 119
+    },
+    "preview_ready_to_raf_ms": {
+      "p50": 11.950164000154473,
+      "p95": 22.281330301484548,
+      "n": 119
+    },
+    "response_parsed_to_raf_ms": {
+      "p50": 1.800000000745058,
+      "p95": 12.740000000223516,
+      "n": 119
+    },
+    "request_elapsed_ms": {
+      "p50": 114.40000000037253,
+      "p95": 118.85999999986961,
+      "n": 119
+    },
+    "request_elapsed_minus_server_wait_ms": {
+      "p50": 11.652006001910195,
+      "p95": 15.166197900081166,
+      "n": 119
+    },
+    "clock_sync": {
+      "rtt_ms": 8.266578000075242,
+      "offset": 18418.282070047
+    },
+    "javascript_errors": [],
+    "scope": "HTTP via SSH tunnel and headless Chrome; rAF callback before physical display scanout; not the user browser or LCD latency"
+  },
+  "optical_reference": {
+    "trial_count": 20,
+    "upstream_screen_submit_to_capture_ms": {
+      "n": 20,
+      "missed": 0,
+      "median": 363.8208350021159,
+      "p95": 392.7938462016755,
+      "min": 337.01951500188443,
+      "max": 413.38420700412826
+    },
+    "screen_submit_to_processing_ms": {
+      "n": 20,
+      "missed": 0,
+      "median": 535.708629002329,
+      "p95": 597.1907646508043,
+      "min": 474.79159599970444,
+      "max": 602.830908002943
+    },
+    "screen_submit_to_preview_ready_ms": {
+      "n": 20,
+      "missed": 0,
+      "median": 541.4183540033264,
+      "p95": 602.6978908004821,
+      "min": 480.5761400020856,
+      "max": 608.7919660021726
+    },
+    "clock_sync_before": {
+      "rtt_ms": 9.505830999842146,
+      "offset_remote_minus_local_s": 18418.2822787595
+    },
+    "clock_sync_after": {
+      "rtt_ms": 6.795868999688537,
+      "offset_remote_minus_local_s": 18418.2821790845
+    },
+    "clock_offset_drift_ms": 0.09967499863705598,
+    "clock_error_bound_ms": 4.752915499921073,
+    "roi_fraction": 0.27416666666666667,
+    "black_level": 54.82582092285156,
+    "white_level": 179.0863494873047,
+    "display_submission_scope": "Local monotonic timestamp immediately before imshow; includes display/compositor delay",
+    "scope": "Live Nano inference remains running. Exposure, camera/HDMI, USB and capture decode cannot be separated by this optical test. Browser rendering is measured separately.",
+    "events": [
+      {
+        "state": 0,
+        "submitted_local_s": 6549.380339685,
+        "gui_call_completed_local_s": 6549.384658396,
+        "kind": "black_baseline"
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6551.892090475,
+        "gui_call_completed_local_s": 6551.897120105,
+        "kind": "white_baseline"
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6554.396050507,
+        "gui_call_completed_local_s": 6554.402154061,
+        "kind": "trial"
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6555.299871334,
+        "gui_call_completed_local_s": 6555.310045237,
+        "kind": "trial"
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6556.206037599,
+        "gui_call_completed_local_s": 6556.21205378,
+        "kind": "trial"
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6557.110182852,
+        "gui_call_completed_local_s": 6557.119641362,
+        "kind": "trial"
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6558.018067768,
+        "gui_call_completed_local_s": 6558.023351495,
+        "kind": "trial"
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6558.920857597,
+        "gui_call_completed_local_s": 6558.926703894,
+        "kind": "trial"
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6559.823909194,
+        "gui_call_completed_local_s": 6559.830367454,
+        "kind": "trial"
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6560.729253924,
+        "gui_call_completed_local_s": 6560.735396681,
+        "kind": "trial"
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6561.633516078,
+        "gui_call_completed_local_s": 6561.6393516,
+        "kind": "trial"
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6562.542178023,
+        "gui_call_completed_local_s": 6562.548009383,
+        "kind": "trial"
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6563.443646579,
+        "gui_call_completed_local_s": 6563.449560028,
+        "kind": "trial"
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6564.344443199,
+        "gui_call_completed_local_s": 6564.350376352,
+        "kind": "trial"
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6565.247146586,
+        "gui_call_completed_local_s": 6565.253187003,
+        "kind": "trial"
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6566.150034028,
+        "gui_call_completed_local_s": 6566.155882666,
+        "kind": "trial"
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6567.054336623,
+        "gui_call_completed_local_s": 6567.060341835,
+        "kind": "trial"
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6567.957743282,
+        "gui_call_completed_local_s": 6567.964060014,
+        "kind": "trial"
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6568.859054615,
+        "gui_call_completed_local_s": 6568.86517779,
+        "kind": "trial"
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6569.763077645,
+        "gui_call_completed_local_s": 6569.76927897,
+        "kind": "trial"
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6570.665681024,
+        "gui_call_completed_local_s": 6570.672380936,
+        "kind": "trial"
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6571.574095501,
+        "gui_call_completed_local_s": 6571.579388523,
+        "kind": "trial"
+      }
+    ],
+    "trials": [
+      {
+        "state": 0,
+        "submitted_local_s": 6554.396050507,
+        "gui_call_completed_local_s": 6554.402154061,
+        "kind": "trial",
+        "submit_to_capture_ms": 361.3006610030425,
+        "submit_to_processing_ms": 602.830908002943,
+        "submit_to_preview_ready_ms": 608.7919660021726,
+        "first_processed_sequence": 1609
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6555.299871334,
+        "gui_call_completed_local_s": 6555.310045237,
+        "kind": "trial",
+        "submit_to_capture_ms": 413.38420700412826,
+        "submit_to_processing_ms": 534.3900380030391,
+        "submit_to_preview_ready_ms": 540.259949004394,
+        "first_processed_sequence": 1635
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6556.206037599,
+        "gui_call_completed_local_s": 6556.21205378,
+        "kind": "trial",
+        "submit_to_capture_ms": 391.7101430015464,
+        "submit_to_processing_ms": 578.5536069997761,
+        "submit_to_preview_ready_ms": 584.3964859996049,
+        "first_processed_sequence": 1665
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6557.110182852,
+        "gui_call_completed_local_s": 6557.119641362,
+        "kind": "trial",
+        "submit_to_capture_ms": 368.558218000544,
+        "submit_to_processing_ms": 502.38696499945945,
+        "submit_to_preview_ready_ms": 508.1829150003614,
+        "first_processed_sequence": 1689
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6558.018067768,
+        "gui_call_completed_local_s": 6558.023351495,
+        "kind": "trial",
+        "submit_to_capture_ms": 367.636635000963,
+        "submit_to_processing_ms": 540.6044020019181,
+        "submit_to_preview_ready_ms": 547.1079710005142,
+        "first_processed_sequence": 1719
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6558.920857597,
+        "gui_call_completed_local_s": 6558.926703894,
+        "kind": "trial",
+        "submit_to_capture_ms": 347.04255500037107,
+        "submit_to_processing_ms": 474.79159599970444,
+        "submit_to_preview_ready_ms": 480.5761400020856,
+        "first_processed_sequence": 1744
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6559.823909194,
+        "gui_call_completed_local_s": 6559.830367454,
+        "kind": "trial",
+        "submit_to_capture_ms": 355.9196520000114,
+        "submit_to_processing_ms": 516.0314300010214,
+        "submit_to_preview_ready_ms": 521.6326369991293,
+        "first_processed_sequence": 1774
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6560.729253924,
+        "gui_call_completed_local_s": 6560.735396681,
+        "kind": "trial",
+        "submit_to_capture_ms": 367.2271499999624,
+        "submit_to_processing_ms": 557.616884001618,
+        "submit_to_preview_ready_ms": 563.3381459992961,
+        "first_processed_sequence": 1802
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6561.633516078,
+        "gui_call_completed_local_s": 6561.6393516,
+        "kind": "trial",
+        "submit_to_capture_ms": 341.5308290022949,
+        "submit_to_processing_ms": 478.21578000002773,
+        "submit_to_preview_ready_ms": 484.0363140028785,
+        "first_processed_sequence": 1828
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6562.542178023,
+        "gui_call_completed_local_s": 6562.548009383,
+        "kind": "trial",
+        "submit_to_capture_ms": 340.73807100139675,
+        "submit_to_processing_ms": 526.0371810036304,
+        "submit_to_preview_ready_ms": 531.9589150021784,
+        "first_processed_sequence": 1857
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6563.443646579,
+        "gui_call_completed_local_s": 6563.449560028,
+        "kind": "trial",
+        "submit_to_capture_ms": 357.5166190021264,
+        "submit_to_processing_ms": 564.0854310040595,
+        "submit_to_preview_ready_ms": 569.9372680028318,
+        "first_processed_sequence": 1886
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6564.344443199,
+        "gui_call_completed_local_s": 6564.350376352,
+        "kind": "trial",
+        "submit_to_capture_ms": 338.51475300252787,
+        "submit_to_processing_ms": 506.2947600017651,
+        "submit_to_preview_ready_ms": 512.1943580015795,
+        "first_processed_sequence": 1911
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6565.247146586,
+        "gui_call_completed_local_s": 6565.253187003,
+        "kind": "trial",
+        "submit_to_capture_ms": 378.5269870022603,
+        "submit_to_processing_ms": 538.7594460007676,
+        "submit_to_preview_ready_ms": 544.3278390011983,
+        "first_processed_sequence": 1941
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6566.150034028,
+        "gui_call_completed_local_s": 6566.155882666,
+        "kind": "trial",
+        "submit_to_capture_ms": 360.1669590025267,
+        "submit_to_processing_ms": 579.5489470001485,
+        "submit_to_preview_ready_ms": 585.074684000574,
+        "first_processed_sequence": 1969
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6567.054336623,
+        "gui_call_completed_local_s": 6567.060341835,
+        "kind": "trial",
+        "submit_to_capture_ms": 368.0244729985134,
+        "submit_to_processing_ms": 485.28866700144135,
+        "submit_to_preview_ready_ms": 490.9664900005737,
+        "first_processed_sequence": 1997
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6567.957743282,
+        "gui_call_completed_local_s": 6567.964060014,
+        "kind": "trial",
+        "submit_to_capture_ms": 337.01951500188443,
+        "submit_to_processing_ms": 519.6500820020447,
+        "submit_to_preview_ready_ms": 525.1281100026972,
+        "first_processed_sequence": 2025
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6568.859054615,
+        "gui_call_completed_local_s": 6568.86517779,
+        "kind": "trial",
+        "submit_to_capture_ms": 355.210210000223,
+        "submit_to_processing_ms": 537.0272200016188,
+        "submit_to_preview_ready_ms": 542.5767590022588,
+        "first_processed_sequence": 2057
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6569.763077645,
+        "gui_call_completed_local_s": 6569.76927897,
+        "kind": "trial",
+        "submit_to_capture_ms": 375.92181500440347,
+        "submit_to_processing_ms": 575.1870940039225,
+        "submit_to_preview_ready_ms": 580.6031410029391,
+        "first_processed_sequence": 2086
+      },
+      {
+        "state": 0,
+        "submitted_local_s": 6570.665681024,
+        "gui_call_completed_local_s": 6570.672380936,
+        "kind": "trial",
+        "submit_to_capture_ms": 369.22092600070755,
+        "submit_to_processing_ms": 596.8939150006918,
+        "submit_to_preview_ready_ms": 602.3771500003932,
+        "first_processed_sequence": 2117
+      },
+      {
+        "state": 255,
+        "submitted_local_s": 6571.574095501,
+        "gui_call_completed_local_s": 6571.579388523,
+        "kind": "trial",
+        "submit_to_capture_ms": 366.3410090011894,
+        "submit_to_processing_ms": 505.1481900009094,
+        "submit_to_preview_ready_ms": 510.65918700260227,
+        "first_processed_sequence": 2142
+      }
+    ],
+    "clock_samples": [
+      {
+        "rtt_ms": 27.274252000097476,
+        "offset_remote_minus_local_s": 18418.292350672004
+      },
+      {
+        "rtt_ms": 51.62694699993153,
+        "offset_remote_minus_local_s": 18418.261682572498
+      },
+      {
+        "rtt_ms": 10.106259000167483,
+        "offset_remote_minus_local_s": 18418.281429818497
+      },
+      {
+        "rtt_ms": 93.01337600027182,
+        "offset_remote_minus_local_s": 18418.281388091
+      },
+      {
+        "rtt_ms": 92.88610499970673,
+        "offset_remote_minus_local_s": 18418.2795698515
+      },
+      {
+        "rtt_ms": 25.08942899930844,
+        "offset_remote_minus_local_s": 18418.2756601985
+      },
+      {
+        "rtt_ms": 9.505830999842146,
+        "offset_remote_minus_local_s": 18418.2822787595
+      },
+      {
+        "rtt_ms": 48.60705099963525,
+        "offset_remote_minus_local_s": 18418.2601167895
+      },
+      {
+        "rtt_ms": 95.90297300019301,
+        "offset_remote_minus_local_s": 18418.278654417503
+      },
+      {
+        "rtt_ms": 51.97646299984626,
+        "offset_remote_minus_local_s": 18418.2580427675
+      },
+      {
+        "rtt_ms": 11.416396000640816,
+        "offset_remote_minus_local_s": 18418.278650561002
+      },
+      {
+        "rtt_ms": 11.49009299933823,
+        "offset_remote_minus_local_s": 18418.2813059375
+      },
+      {
+        "rtt_ms": 97.15872099968692,
+        "offset_remote_minus_local_s": 18418.2845272145
+      },
+      {
+        "rtt_ms": 92.18043300006684,
+        "offset_remote_minus_local_s": 18418.279981751497
+      },
+      {
+        "rtt_ms": 19.806027999948128,
+        "offset_remote_minus_local_s": 18418.28842341
+      },
+      {
+        "rtt_ms": 49.09702700024354,
+        "offset_remote_minus_local_s": 18418.2606057815
+      },
+      {
+        "rtt_ms": 6.795868999688537,
+        "offset_remote_minus_local_s": 18418.2821790845
+      },
+      {
+        "rtt_ms": 47.7125529996556,
+        "offset_remote_minus_local_s": 18418.2612444195
+      },
+      {
+        "rtt_ms": 31.488057999922603,
+        "offset_remote_minus_local_s": 18418.26807272
+      },
+      {
+        "rtt_ms": 8.588947000134795,
+        "offset_remote_minus_local_s": 18418.2820054175
+      },
+      {
+        "rtt_ms": 92.07305099971563,
+        "offset_remote_minus_local_s": 18418.279806865503
+      },
+      {
+        "rtt_ms": 48.53863199969055,
+        "offset_remote_minus_local_s": 18418.259822247
+      },
+      {
+        "rtt_ms": 52.59895699964545,
+        "offset_remote_minus_local_s": 18418.2597764175
+      },
+      {
+        "rtt_ms": 13.084076000268396,
+        "offset_remote_minus_local_s": 18418.280014328
+      },
+      {
+        "rtt_ms": 9.145152999735728,
+        "offset_remote_minus_local_s": 18418.2826426725
+      },
+      {
+        "rtt_ms": 52.588491999813414,
+        "offset_remote_minus_local_s": 18418.260907659
+      },
+      {
+        "rtt_ms": 47.04253299951233,
+        "offset_remote_minus_local_s": 18418.3022858185
+      },
+      {
+        "rtt_ms": 52.94685900025797,
+        "offset_remote_minus_local_s": 18418.2590953385
+      },
+      {
+        "rtt_ms": 54.59573400003137,
+        "offset_remote_minus_local_s": 18418.298872239997
+      },
+      {
+        "rtt_ms": 9.790629999770317,
+        "offset_remote_minus_local_s": 18418.281629478
+      }
+    ],
+    "scene_validation": "The camera saw reflected illumination on desk objects rather than the screen directly. Treat these values as reflected-light response references, affected by automatic exposure. They do not establish precise direct-screen glass-to-display latency.",
+    "probe_sampling": "80x45 nearest-neighbor optional grayscale probe, measured about 0.061ms/frame on Nano in a separate CPU test."
+  },
+  "detection_investigation": {
+    "saved_preview_sha256": "64912c6b348b96430cb28e15ae579c1e007f850abfcdc87fc88a9edf9aad4280",
+    "nano_raw_max_ball_score": 0.6584174633026123,
+    "native_640_max_ball_score": 0.6589661836624146,
+    "native_960_max_ball_score": 0.1777496635913849,
+    "nano_static_probe": {
+      "image": "baseline-preview.jpg",
+      "engine": "models/yolo26s_640x384.engine",
+      "engine_sha256": "f0ddb0311260cbf8eac85cecd86801b738456d3c3c0d9306440e2aaa2db94686",
+      "image_sha256": "64912c6b348b96430cb28e15ae579c1e007f850abfcdc87fc88a9edf9aad4280",
+      "raw_max_ball_score": 0.6584174633026123,
+      "detections": [
+        {
+          "bbox": [
+            307.0,
+            197.5,
+            395.5,
+            286.5
+          ],
+          "center_px": [
+            351.25,
+            242.0
+          ],
+          "confidence": 0.6584174633026123,
+          "label": "sports ball",
+          "logical_target_id": "B1",
+          "track_id": null,
+          "identity_id": null
+        },
+        {
+          "bbox": [
+            311.125,
+            197.5,
+            398.875,
+            251.25
+          ],
+          "center_px": [
+            355.0,
+            224.375
+          ],
+          "confidence": 0.0019418299198150635,
+          "label": "sports ball",
+          "logical_target_id": "B1",
+          "track_id": null,
+          "identity_id": null
+        },
+        {
+          "bbox": [
+            308.5,
+            197.1875,
+            395.0,
+            239.8125
+          ],
+          "center_px": [
+            351.75,
+            218.5
+          ],
+          "confidence": 0.0015011727809906006,
+          "label": "sports ball",
+          "logical_target_id": "B1",
+          "track_id": null,
+          "identity_id": null
+        }
+      ]
+    },
+    "screenshot_neighborhood": {
+      "source_sequence_range": [
+        7242,
+        8242
+      ],
+      "processed_frames": 281,
+      "selected_frames": 6
+    },
+    "source_png_control": "Five later original 1080p frames showed desk objects, not the screen basketball. Nano/native raw max scores approximately 0.048-0.076 agreed for those controls.",
+    "conclusion": "Static sample is detected and Nano/native agree. Original live screenshot represents unstable selection, not proof the engine cannot detect balls. Exact live miss cause remains unverified until the screen ball is held in view and matching original source frames are sampled.",
+    "thresholds": {
+      "detector": 0.1,
+      "single_ball": 0.5
+    },
+    "threshold_changed": false
+  },
+  "changes": [
+    "Record capture grab/retrieve, queue wait, processing, preview publish and diagnostic detector boundaries.",
+    "Replace fixed 200ms browser polling with sequence-based long polling, preserving image/telemetry atomicity.",
+    "Show diagnostic raw ball score separately from selected confidence.",
+    "Use low-overhead optical sampling to avoid profiler-induced capture slowdown."
+  ],
+  "validation": {
+    "pytest": "344 passed",
+    "pip_check": "No broken requirements found",
+    "bundle_hashes": "All bundle hashes OK",
+    "browser": "No JavaScript errors in before/after measurements"
+  },
+  "limitations": [
+    "Capture grab timing is driver dequeue/wait, not USB wire latency.",
+    "Capture retrieve combines MJPEG decoding, color conversion and copying; no hardware breakdown is inferred.",
+    "Read-completion-to-rAF excludes exposure/camera/HDMI/USB buffering before read completion and actual LCD scanout after rAF.",
+    "Independent stage medians must not be added; capture and inference run concurrently.",
+    "Optical reference includes display/compositor and reflected-light response, not precise camera-only latency.",
+    "Final profile window contains desk objects with no selected ball; target-region/active geometry performance may differ."
+  ],
+  "files_sha256": {
+    "deploy/jetson_nano/realtime.py": "778691ff0f759716de1401347a9de15d6840764bf185145df17fad0ec9be25a7",
+    "deploy/jetson_nano/live_preview.py": "64ed04c7458bcbd67514a56d3525ba4e9f07d9bbeac106d725defbdbe85d270a",
+    "deploy/jetson_nano/live_preview.html": "2efd046362a1898098eb935fbc1a9eb8384de4a1bfd24b20a3cb3ca6785d1ff0",
+    "deploy/jetson_nano/latency_probe.py": "0392816217ad171c391eb41a1204eb9739813aa12208949ebbdad0f33dfa78c4",
+    "scripts/profile_nano_browser.py": "1398b1324a7489658772c852dcd58d1591817fe268de1c83895348f0497db8f1",
+    "scripts/measure_nano_optical_latency.py": "50b944fa78960d0008f951aebb12b4f5b6bfe8c316189e3876dae3b277f9275e"
+  }
+}

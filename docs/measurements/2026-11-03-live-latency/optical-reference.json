@@ -1,0 +1,502 @@
+{
+  "trial_count": 20,
+  "upstream_screen_submit_to_capture_ms": {
+    "n": 20,
+    "missed": 0,
+    "median": 363.8208350021159,
+    "p95": 392.7938462016755,
+    "min": 337.01951500188443,
+    "max": 413.38420700412826
+  },
+  "screen_submit_to_processing_ms": {
+    "n": 20,
+    "missed": 0,
+    "median": 535.708629002329,
+    "p95": 597.1907646508043,
+    "min": 474.79159599970444,
+    "max": 602.830908002943
+  },
+  "screen_submit_to_preview_ready_ms": {
+    "n": 20,
+    "missed": 0,
+    "median": 541.4183540033264,
+    "p95": 602.6978908004821,
+    "min": 480.5761400020856,
+    "max": 608.7919660021726
+  },
+  "clock_sync_before": {
+    "rtt_ms": 9.505830999842146,
+    "offset_remote_minus_local_s": 18418.2822787595
+  },
+  "clock_sync_after": {
+    "rtt_ms": 6.795868999688537,
+    "offset_remote_minus_local_s": 18418.2821790845
+  },
+  "clock_offset_drift_ms": 0.09967499863705598,
+  "clock_error_bound_ms": 4.752915499921073,
+  "roi_fraction": 0.27416666666666667,
+  "black_level": 54.82582092285156,
+  "white_level": 179.0863494873047,
+  "display_submission_scope": "Local monotonic timestamp immediately before imshow; includes display/compositor delay",
+  "scope": "Live Nano inference remains running. Exposure, camera/HDMI, USB and capture decode cannot be separated by this optical test. Browser rendering is measured separately.",
+  "events": [
+    {
+      "state": 0,
+      "submitted_local_s": 6549.380339685,
+      "gui_call_completed_local_s": 6549.384658396,
+      "kind": "black_baseline"
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6551.892090475,
+      "gui_call_completed_local_s": 6551.897120105,
+      "kind": "white_baseline"
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6554.396050507,
+      "gui_call_completed_local_s": 6554.402154061,
+      "kind": "trial"
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6555.299871334,
+      "gui_call_completed_local_s": 6555.310045237,
+      "kind": "trial"
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6556.206037599,
+      "gui_call_completed_local_s": 6556.21205378,
+      "kind": "trial"
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6557.110182852,
+      "gui_call_completed_local_s": 6557.119641362,
+      "kind": "trial"
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6558.018067768,
+      "gui_call_completed_local_s": 6558.023351495,
+      "kind": "trial"
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6558.920857597,
+      "gui_call_completed_local_s": 6558.926703894,
+      "kind": "trial"
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6559.823909194,
+      "gui_call_completed_local_s": 6559.830367454,
+      "kind": "trial"
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6560.729253924,
+      "gui_call_completed_local_s": 6560.735396681,
+      "kind": "trial"
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6561.633516078,
+      "gui_call_completed_local_s": 6561.6393516,
+      "kind": "trial"
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6562.542178023,
+      "gui_call_completed_local_s": 6562.548009383,
+      "kind": "trial"
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6563.443646579,
+      "gui_call_completed_local_s": 6563.449560028,
+      "kind": "trial"
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6564.344443199,
+      "gui_call_completed_local_s": 6564.350376352,
+      "kind": "trial"
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6565.247146586,
+      "gui_call_completed_local_s": 6565.253187003,
+      "kind": "trial"
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6566.150034028,
+      "gui_call_completed_local_s": 6566.155882666,
+      "kind": "trial"
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6567.054336623,
+      "gui_call_completed_local_s": 6567.060341835,
+      "kind": "trial"
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6567.957743282,
+      "gui_call_completed_local_s": 6567.964060014,
+      "kind": "trial"
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6568.859054615,
+      "gui_call_completed_local_s": 6568.86517779,
+      "kind": "trial"
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6569.763077645,
+      "gui_call_completed_local_s": 6569.76927897,
+      "kind": "trial"
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6570.665681024,
+      "gui_call_completed_local_s": 6570.672380936,
+      "kind": "trial"
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6571.574095501,
+      "gui_call_completed_local_s": 6571.579388523,
+      "kind": "trial"
+    }
+  ],
+  "trials": [
+    {
+      "state": 0,
+      "submitted_local_s": 6554.396050507,
+      "gui_call_completed_local_s": 6554.402154061,
+      "kind": "trial",
+      "submit_to_capture_ms": 361.3006610030425,
+      "submit_to_processing_ms": 602.830908002943,
+      "submit_to_preview_ready_ms": 608.7919660021726,
+      "first_processed_sequence": 1609
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6555.299871334,
+      "gui_call_completed_local_s": 6555.310045237,
+      "kind": "trial",
+      "submit_to_capture_ms": 413.38420700412826,
+      "submit_to_processing_ms": 534.3900380030391,
+      "submit_to_preview_ready_ms": 540.259949004394,
+      "first_processed_sequence": 1635
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6556.206037599,
+      "gui_call_completed_local_s": 6556.21205378,
+      "kind": "trial",
+      "submit_to_capture_ms": 391.7101430015464,
+      "submit_to_processing_ms": 578.5536069997761,
+      "submit_to_preview_ready_ms": 584.3964859996049,
+      "first_processed_sequence": 1665
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6557.110182852,
+      "gui_call_completed_local_s": 6557.119641362,
+      "kind": "trial",
+      "submit_to_capture_ms": 368.558218000544,
+      "submit_to_processing_ms": 502.38696499945945,
+      "submit_to_preview_ready_ms": 508.1829150003614,
+      "first_processed_sequence": 1689
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6558.018067768,
+      "gui_call_completed_local_s": 6558.023351495,
+      "kind": "trial",
+      "submit_to_capture_ms": 367.636635000963,
+      "submit_to_processing_ms": 540.6044020019181,
+      "submit_to_preview_ready_ms": 547.1079710005142,
+      "first_processed_sequence": 1719
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6558.920857597,
+      "gui_call_completed_local_s": 6558.926703894,
+      "kind": "trial",
+      "submit_to_capture_ms": 347.04255500037107,
+      "submit_to_processing_ms": 474.79159599970444,
+      "submit_to_preview_ready_ms": 480.5761400020856,
+      "first_processed_sequence": 1744
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6559.823909194,
+      "gui_call_completed_local_s": 6559.830367454,
+      "kind": "trial",
+      "submit_to_capture_ms": 355.9196520000114,
+      "submit_to_processing_ms": 516.0314300010214,
+      "submit_to_preview_ready_ms": 521.6326369991293,
+      "first_processed_sequence": 1774
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6560.729253924,
+      "gui_call_completed_local_s": 6560.735396681,
+      "kind": "trial",
+      "submit_to_capture_ms": 367.2271499999624,
+      "submit_to_processing_ms": 557.616884001618,
+      "submit_to_preview_ready_ms": 563.3381459992961,
+      "first_processed_sequence": 1802
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6561.633516078,
+      "gui_call_completed_local_s": 6561.6393516,
+      "kind": "trial",
+      "submit_to_capture_ms": 341.5308290022949,
+      "submit_to_processing_ms": 478.21578000002773,
+      "submit_to_preview_ready_ms": 484.0363140028785,
+      "first_processed_sequence": 1828
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6562.542178023,
+      "gui_call_completed_local_s": 6562.548009383,
+      "kind": "trial",
+      "submit_to_capture_ms": 340.73807100139675,
+      "submit_to_processing_ms": 526.0371810036304,
+      "submit_to_preview_ready_ms": 531.9589150021784,
+      "first_processed_sequence": 1857
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6563.443646579,
+      "gui_call_completed_local_s": 6563.449560028,
+      "kind": "trial",
+      "submit_to_capture_ms": 357.5166190021264,
+      "submit_to_processing_ms": 564.0854310040595,
+      "submit_to_preview_ready_ms": 569.9372680028318,
+      "first_processed_sequence": 1886
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6564.344443199,
+      "gui_call_completed_local_s": 6564.350376352,
+      "kind": "trial",
+      "submit_to_capture_ms": 338.51475300252787,
+      "submit_to_processing_ms": 506.2947600017651,
+      "submit_to_preview_ready_ms": 512.1943580015795,
+      "first_processed_sequence": 1911
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6565.247146586,
+      "gui_call_completed_local_s": 6565.253187003,
+      "kind": "trial",
+      "submit_to_capture_ms": 378.5269870022603,
+      "submit_to_processing_ms": 538.7594460007676,
+      "submit_to_preview_ready_ms": 544.3278390011983,
+      "first_processed_sequence": 1941
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6566.150034028,
+      "gui_call_completed_local_s": 6566.155882666,
+      "kind": "trial",
+      "submit_to_capture_ms": 360.1669590025267,
+      "submit_to_processing_ms": 579.5489470001485,
+      "submit_to_preview_ready_ms": 585.074684000574,
+      "first_processed_sequence": 1969
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6567.054336623,
+      "gui_call_completed_local_s": 6567.060341835,
+      "kind": "trial",
+      "submit_to_capture_ms": 368.0244729985134,
+      "submit_to_processing_ms": 485.28866700144135,
+      "submit_to_preview_ready_ms": 490.9664900005737,
+      "first_processed_sequence": 1997
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6567.957743282,
+      "gui_call_completed_local_s": 6567.964060014,
+      "kind": "trial",
+      "submit_to_capture_ms": 337.01951500188443,
+      "submit_to_processing_ms": 519.6500820020447,
+      "submit_to_preview_ready_ms": 525.1281100026972,
+      "first_processed_sequence": 2025
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6568.859054615,
+      "gui_call_completed_local_s": 6568.86517779,
+      "kind": "trial",
+      "submit_to_capture_ms": 355.210210000223,
+      "submit_to_processing_ms": 537.0272200016188,
+      "submit_to_preview_ready_ms": 542.5767590022588,
+      "first_processed_sequence": 2057
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6569.763077645,
+      "gui_call_completed_local_s": 6569.76927897,
+      "kind": "trial",
+      "submit_to_capture_ms": 375.92181500440347,
+      "submit_to_processing_ms": 575.1870940039225,
+      "submit_to_preview_ready_ms": 580.6031410029391,
+      "first_processed_sequence": 2086
+    },
+    {
+      "state": 0,
+      "submitted_local_s": 6570.665681024,
+      "gui_call_completed_local_s": 6570.672380936,
+      "kind": "trial",
+      "submit_to_capture_ms": 369.22092600070755,
+      "submit_to_processing_ms": 596.8939150006918,
+      "submit_to_preview_ready_ms": 602.3771500003932,
+      "first_processed_sequence": 2117
+    },
+    {
+      "state": 255,
+      "submitted_local_s": 6571.574095501,
+      "gui_call_completed_local_s": 6571.579388523,
+      "kind": "trial",
+      "submit_to_capture_ms": 366.3410090011894,
+      "submit_to_processing_ms": 505.1481900009094,
+      "submit_to_preview_ready_ms": 510.65918700260227,
+      "first_processed_sequence": 2142
+    }
+  ],
+  "clock_samples": [
+    {
+      "rtt_ms": 27.274252000097476,
+      "offset_remote_minus_local_s": 18418.292350672004
+    },
+    {
+      "rtt_ms": 51.62694699993153,
+      "offset_remote_minus_local_s": 18418.261682572498
+    },
+    {
+      "rtt_ms": 10.106259000167483,
+      "offset_remote_minus_local_s": 18418.281429818497
+    },
+    {
+      "rtt_ms": 93.01337600027182,
+      "offset_remote_minus_local_s": 18418.281388091
+    },
+    {
+      "rtt_ms": 92.88610499970673,
+      "offset_remote_minus_local_s": 18418.2795698515
+    },
+    {
+      "rtt_ms": 25.08942899930844,
+      "offset_remote_minus_local_s": 18418.2756601985
+    },
+    {
+      "rtt_ms": 9.505830999842146,
+      "offset_remote_minus_local_s": 18418.2822787595
+    },
+    {
+      "rtt_ms": 48.60705099963525,
+      "offset_remote_minus_local_s": 18418.2601167895
+    },
+    {
+      "rtt_ms": 95.90297300019301,
+      "offset_remote_minus_local_s": 18418.278654417503
+    },
+    {
+      "rtt_ms": 51.97646299984626,
+      "offset_remote_minus_local_s": 18418.2580427675
+    },
+    {
+      "rtt_ms": 11.416396000640816,
+      "offset_remote_minus_local_s": 18418.278650561002
+    },
+    {
+      "rtt_ms": 11.49009299933823,
+      "offset_remote_minus_local_s": 18418.2813059375
+    },
+    {
+      "rtt_ms": 97.15872099968692,
+      "offset_remote_minus_local_s": 18418.2845272145
+    },
+    {
+      "rtt_ms": 92.18043300006684,
+      "offset_remote_minus_local_s": 18418.279981751497
+    },
+    {
+      "rtt_ms": 19.806027999948128,
+      "offset_remote_minus_local_s": 18418.28842341
+    },
+    {
+      "rtt_ms": 49.09702700024354,
+      "offset_remote_minus_local_s": 18418.2606057815
+    },
+    {
+      "rtt_ms": 6.795868999688537,
+      "offset_remote_minus_local_s": 18418.2821790845
+    },
+    {
+      "rtt_ms": 47.7125529996556,
+      "offset_remote_minus_local_s": 18418.2612444195
+    },
+    {
+      "rtt_ms": 31.488057999922603,
+      "offset_remote_minus_local_s": 18418.26807272
+    },
+    {
+      "rtt_ms": 8.588947000134795,
+      "offset_remote_minus_local_s": 18418.2820054175
+    },
+    {
+      "rtt_ms": 92.07305099971563,
+      "offset_remote_minus_local_s": 18418.279806865503
+    },
+    {
+      "rtt_ms": 48.53863199969055,
+      "offset_remote_minus_local_s": 18418.259822247
+    },
+    {
+      "rtt_ms": 52.59895699964545,
+      "offset_remote_minus_local_s": 18418.2597764175
+    },
+    {
+      "rtt_ms": 13.084076000268396,
+      "offset_remote_minus_local_s": 18418.280014328
+    },
+    {
+      "rtt_ms": 9.145152999735728,
+      "offset_remote_minus_local_s": 18418.2826426725
+    },
+    {
+      "rtt_ms": 52.588491999813414,
+      "offset_remote_minus_local_s": 18418.260907659
+    },
+    {
+      "rtt_ms": 47.04253299951233,
+      "offset_remote_minus_local_s": 18418.3022858185
+    },
+    {
+      "rtt_ms": 52.94685900025797,
+      "offset_remote_minus_local_s": 18418.2590953385
+    },
+    {
+      "rtt_ms": 54.59573400003137,
+      "offset_remote_minus_local_s": 18418.298872239997
+    },
+    {
+      "rtt_ms": 9.790629999770317,
+      "offset_remote_minus_local_s": 18418.281629478
+    }
+  ],
+  "scene_validation": "The camera saw reflected illumination on desk objects rather than the screen directly. Treat these values as reflected-light response references, affected by automatic exposure. They do not establish precise direct-screen glass-to-display latency.",
+  "probe_sampling": "80x45 nearest-neighbor optional grayscale probe, measured about 0.061ms/frame on Nano in a separate CPU test."
+}

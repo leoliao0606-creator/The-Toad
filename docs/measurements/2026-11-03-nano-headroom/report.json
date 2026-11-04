@@ -1,0 +1,99 @@
+{
+  "sampled_at_nano_local": "2026-11-03 20:49:30 EST",
+  "device": "Original Jetson Nano 2GB",
+  "power_mode_query": {
+    "mode": "MAXN",
+    "id": 0,
+    "caveat": "EMC parameter query failed with permission denied; memory clock not verified."
+  },
+  "cpu0": {
+    "governor": "schedutil",
+    "current_khz": 1479000,
+    "allowed_max_khz": 1479000
+  },
+  "gpu": {
+    "governor": "nvhost_podgov",
+    "current_hz": 921600000,
+    "allowed_max_hz": 921600000,
+    "available_max_hz": 921600000
+  },
+  "memory": {
+    "tegrastats_ram_mb": 1792,
+    "tegrastats_total_mb": 1972,
+    "free_available_estimate_mib": 125,
+    "swap_used_mb": 2384,
+    "swap_total_mb": 5082,
+    "vmstat_later_samples_si_so": [
+      {
+        "si": 0,
+        "so": 0
+      },
+      {
+        "si": 0,
+        "so": 0
+      },
+      {
+        "si": 0,
+        "so": 0
+      }
+    ],
+    "interpretation": "Low memory headroom, but sampled zero swap-in/out does not support claiming active continuous swap thrashing."
+  },
+  "cpu_temperature_c_range": [
+    37.5,
+    37.5
+  ],
+  "gpu_temperature_c_range": [
+    34.0,
+    34.5
+  ],
+  "cpu_load_samples": [
+    [
+      100,
+      18,
+      21,
+      31
+    ],
+    [
+      100,
+      3,
+      54,
+      9
+    ],
+    [
+      99,
+      3,
+      54,
+      8
+    ],
+    [
+      100,
+      5,
+      56,
+      10
+    ]
+  ],
+  "tegrastats_gr3d_percent_samples": [
+    0,
+    0,
+    83,
+    99
+  ],
+  "latest_runtime_log": {
+    "processed": 69360,
+    "skipped": 248425,
+    "cumulative_results_per_second": 7.79,
+    "rolling_processing_p50_ms": 121.3
+  },
+  "current_engine_reference_infer_with_copies_ms": 71.0,
+  "idealized_same_engine_no_other_work_fps": 14.084507042253522,
+  "interpretation": [
+    "CPU/GPU already at observed allowed maxima; no large clock-only gain established.",
+    "Thermal readings and observed maxima show no thermal slowdown in this short sample, not an exhaustive throttle audit.",
+    "GPU load varies; the sample does not establish continuous GPU saturation.",
+    "Capture decode, preprocessing, copying and pipeline overlap remain optimization candidates; no speedup is promised without tests.",
+    "The 14.08 FPS calculation assumes the same 71ms inference/copy service time and ideal removal of all other work; it is not a universal Nano hardware limit."
+  ],
+  "changes_performed": "Read-only audit; no power/clock/service settings changed.",
+  "official_source": "https://docs.nvidia.com/jetson/archives/l4t-archived/l4t-3275/Tegra%20Linux%20Driver%20Package%20Development%20Guide/power_management_nano.html"
+}

@@ -1,0 +1,22 @@
+{
+  "command_options": {
+    "engine": "models/yolo26s_640x384.engine",
+    "video": "videos/P1014364.desktop_ffv1.avi",
+    "tracker_config": "botsort_realtime.json",
+    "frames": 690,
+    "output": "results/yolo26s_640x384_roi_final",
+    "roi": true
+  },
+  "runtime_file_sha256": {
+    "benchmark_realtime.py": "43ae4ede23a6d7b9a602d57fb73411e52f73449bfb7e35bee7b6f18881c83a37",
+    "realtime.py": "1b5fceed8401d062461c9196c6a9e23be8a20834eeb26d068b10a25c5beb0e91",
+    "trt_runtime.py": "bcc70b5423598316e5623983689dcfb94798c823dce9850676e14735c377a79d",
+    "vision.py": "91dd58edde9083ffe2816aca47dd7658e7474ac34e6732dd48dc9fb04596411f",
+    "tracking.py": "2b9226e8cba88ab515c0cdd5d4d687cbbb695304535df6bfdca34f3b772f5a14"
+  },
+  "runtime": {
+    "python": "3.6.9",
+    "numpy": "1.13.3",
+    "opencv": "4.1.1"
+  }
+}
