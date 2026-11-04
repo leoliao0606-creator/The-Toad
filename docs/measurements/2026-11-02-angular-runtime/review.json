@@ -1,0 +1,97 @@
+{
+  "synthetic": {
+    "source": "generated video and known geometry; no measured camera calibration",
+    "frame_id": 5,
+    "expected_rad_s": 0.11127596439169139,
+    "published": {
+      "status": "available",
+      "reason": "observed_filtered_motion",
+      "reference_frame": "camera_relative",
+      "method": "fixed_focal_undistortion_jacobian",
+      "timestamp_ms": 500.0,
+      "bearing_yaw_rad_filtered": -0.2730087030867106,
+      "yaw_rate_rad_s": 0.11127595829339754,
+      "yaw_rate_deg_s": 6.37564277148545,
+      "position_source": "pixel_kalman_posterior",
+      "velocity_source": "pixel_kalman_posterior",
+      "calibration_id": "278d6a23b54d69be0c7eab2d854d8ee3a5c93701e94911e30dc561939bd2b7e1",
+      "control_eligible": false
+    },
+    "tested_viewport_widths": [
+      1600,
+      800,
+      360
+    ],
+    "playback_updated": true,
+    "loss_cleared": true,
+    "calibration_cleared": true,
+    "browser_errors": [],
+    "fixture_sha256": "8fa7c103e453297d1bf330809751f0770f058f3db8b005f4203988066ea74909",
+    "figure_sha256": "a9379729b58569be3e7209ab433cba99e0a517b16cf7ab80b97ceb0b1da09b1d"
+  },
+  "real": {
+    "source_name": "close_up_attack.mp4",
+    "width": 3840,
+    "height": 2160,
+    "frame_id": 3,
+    "pixel_motion_status": "observed",
+    "angular_motion": {
+      "status": "unavailable",
+      "reason": "calibration_unavailable",
+      "reference_frame": "camera_relative",
+      "method": "fixed_focal_undistortion_jacobian",
+      "timestamp_ms": 100.10000000000001,
+      "bearing_yaw_rad_filtered": null,
+      "yaw_rate_rad_s": null,
+      "yaw_rate_deg_s": null,
+      "position_source": "pixel_kalman_posterior",
+      "velocity_source": "pixel_kalman_posterior",
+      "calibration_id": null,
+      "control_eligible": false
+    },
+    "source_sha256": "ef2677bb13ba67ba7712395669884e40dc242e09ce2c84fcbbbceb04c4bb0231"
+  },
+  "scope": "Synthetic numerical and UI validation; real-video missing-calibration behavior. No real-camera angular accuracy or hardware experiment.",
+  "environment": {
+    "python": "3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]",
+    "platform": "Linux-6.12.113+deb13-amd64-x86_64-with-glibc2.41",
+    "opencv": "4.14.0",
+    "numpy": "2.5.2"
+  },
+  "implementation": {
+    "base_commit": "dbb0b25d1acf6ee65a246e8dc7e10cbb9b26ce42",
+    "working_tree": "uncommitted feature implementation",
+    "code_sha256": {
+      "toad_vision/__init__.py": "3cb00c9476eaa5197ad8acc233f7c897721de534c4dca4f0559979541fbee34e",
+      "toad_vision/angular_motion.py": "633ba95b140bf3ebfbcdc093da3d6377f5c72b06328fda534e3acc93a1a81ab1",
+      "toad_vision/backends.py": "0e2fad20303a30ee955237db89122349e35bec1e3fd86db787e5f107fc712c71",
+      "toad_vision/benchmark.py": "a65e633fcd3b87f6bb3d68087a9889e49340c30b73d65e6bd7e6c741c9664c6d",
+      "toad_vision/calibration.py": "998faae4ef8956da413a83883b8c76b9351a24c653a6af99e57aecfd99007a57",
+      "toad_vision/devices.py": "97de432f2f766cb1e5a58813682db066d38cbf16d19d2aba0588810e711f3f49",
+      "toad_vision/geometry.py": "f419d1264441f04b1a1457da43c9d841cd01273ee5e6d7cf5fc826cef8cb2611",
+      "toad_vision/identity.py": "c7ed7f8bc65f05e5389a4523a101a315819e452777f0514f86be5c917e7e6e99",
+      "toad_vision/inventory.py": "997dcb4e1a6082d813925015e3fd32ab7980c1c8a80adda9e957726cca8343ac",
+      "toad_vision/metrics.py": "68138db777b40f8bc126b7c7c259fc9241c6ad319f40882cab351bf2f9be1843",
+      "toad_vision/motion.py": "d992d4a2d59f5cf69dbd4e7911ff654d291d757084c31b7aca72a69e8080620c",
+      "toad_vision/motion_overlay.py": "94bfc340091daa7e3807acb602b9308f62680f78b3d502d3ef6ad247605affd3",
+      "toad_vision/selection.py": "0f1195615c87c27a65da07800bbd460045a61977e2431462f46be553c3a3f244",
+      "toad_vision/types.py": "a7cc739936ce5162e9289324bbba3385b3fdff5cf2e11a77293215845d46722e",
+      "toad_vision/video.py": "2f2cf0d59032bfb819d03c384604bb08c2172df9adb5012d4b2e782d927576d3",
+      "toad_vision/viewer.py": "c46160c313412e4ef7e93a1f10a6b1220ca4cc28a011870dd5d86a8c29fc8a08",
+      "toad_vision/viewer_engine.py": "dd89878c54d3d1de112139de394c3be7c5f3c04b756ae88c119cf12495223f6c",
+      "pyproject.toml": "1bbcc640d7bab017fb5ed710b1bde882941403916fc5fac3ae6faa864462075c",
+      "src/toad_vision/viewer_assets/viewer.js": "dbee69137fac1ebe8f0739f6f3d6058df74e63c9646158a8f52636798ea78594",
+      "src/toad_vision/viewer_assets/index.html": "a52ca62a643e866ba30ed0076a93e231a9dc57fdb79256bb4b547d16ca62b8ac",
+      "src/toad_vision/viewer_assets/viewer.css": "1c8fbffb8d31a920e2305ac1550019cb6b7bf76e6c3292abd769d1b76313dbf8",
+      "scripts/check_angular_velocity_ui.py": "c8c2f7ef185c42d78d69aacbd31ea54ae876863c071f707122d0a30d362bfef1"
+    }
+  },
+  "tests": {
+    "command": ".venv/bin/python -m pytest -q",
+    "result": "270 passed in 2.40s"
+  },
+  "commands": [
+    "node --check src/toad_vision/viewer_assets/viewer.js",
+    ".venv/bin/python scripts/check_angular_velocity_ui.py --real-url http://127.0.0.1:8766"
+  ]
+}
