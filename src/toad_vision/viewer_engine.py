@@ -20,11 +20,14 @@ import cv2
 import numpy as np
 
 from .backends import create_backend
+from .angular_motion import estimate_angular_motion, unavailable_angular_motion
 from .benchmark import _load_config, _source_detection, sha256_file
 from .devices import normalize_device
+from .geometry import calibration_from_dict, assert_frame_geometry, pixel_to_yaw
 from .motion import TargetMotion
 from .motion_overlay import draw_motion
-from .selection import TargetSelector
+from .photo_calibration import discover_photo_profiles, adapt_photo_estimate, load_photo_bindings, interpolate_photo_fits
+from .selection import TargetSelector, create_selector, is_selected_detection
 from .types import Detection
 
 
@@ -111,6 +114,11 @@ def discover_catalog(root: str | Path, *, include_private=False, video_paths=Non
                 "fps": fps, "total_frames": total, "focal_metadata_mm": metadata.get("focal_mm"),
                 "_path": path, "_sha256": metadata.get("sha256"),
             }
+        elif (videos[identifier]["width"], videos[identifier]["height"]) == (metadata.get("width"), metadata.get("height")):
+            # Explicit --video probing has no lens metadata; enrich the same known source from inventory.
+            for destination, source_key in (("focal_metadata_mm", "focal_mm"), ("_sha256", "sha256")):
+                if videos[identifier].get(destination) is None and metadata.get(source_key) is not None:
+                    videos[identifier][destination] = metadata[source_key]
         return identifier
 
     for supplied in video_paths or []:
@@ -211,7 +219,8 @@ def discover_catalog(root: str | Path, *, include_private=False, video_paths=Non
             })
         except (ValueError, KeyError, TypeError, OSError, OverflowError):
             continue
-    result = {"videos": list(videos.values()), "runs": runs, "backends": backends}
+    result = {"videos": list(videos.values()), "runs": runs, "backends": backends,
+              "photo_calibrations": discover_photo_profiles(root)}
     if include_private:
         return result
     return {key: [{k: v for k, v in item.items() if not k.startswith("_")} for item in items]
@@ -230,7 +239,7 @@ def render_pair(image: np.ndarray, row: dict, display_width: int) -> bytes:
     cv2.drawMarker(annotated, (width // 2, height // 2), (220, 225, 220), cv2.MARKER_CROSS, 12, 1)
     selected = row.get("selected")
     for item in row.get("detections", []):
-        chosen = selected is not None and item.get("track_id") == selected.get("track_id")
+        chosen = is_selected_detection(item, selected)
         color = (80, 230, 170) if chosen else (80, 190, 250)
         x1, y1, x2, y2 = item["bbox"]
         first, last = (round(x1 * sx), round(y1 * sy)), (round(x2 * sx), round(y2 * sy))
@@ -265,6 +274,9 @@ class ComparisonEngine:
         self._videos = {v["id"]: v for v in self._catalog["videos"]}
         self._runs = {v["id"]: v for v in self._catalog["runs"]}
         self._backends = {v["id"]: v for v in self._catalog["backends"]}
+        self._photo_profiles = {v["id"]: v for v in self._catalog["photo_calibrations"]}
+        self._photo_bindings = load_photo_bindings(self.root)
+        self._disabled_photo_bindings = set()
         self._condition = threading.Condition()
         self._commands = queue.Queue()
         self._closed = False
@@ -272,6 +284,8 @@ class ComparisonEngine:
         self._raw = self._row = None
         self._selector = TargetSelector()
         self._motion = TargetMotion()
+        self._calibration = None
+        self._calibration_id = None
         self._last_backend_timestamp = -1
         self._last_video_timestamp = -1.
         self._next_source_frame = 0
@@ -284,6 +298,9 @@ class ComparisonEngine:
             "source_name": "No source", "backend_name": "No backend", "label": "unknown",
             "device": "Unknown", "requested_device": None,
             "tracking_reset_reason": None, "selection_mode": "recorded",
+            "calibration": None,
+            "calibration_notice": None,
+            "target_selection": None,
         }
         self._packet = {"revision": 0, "image_base64": None, "frame": None,
                         "session": dict(self._session), "error": None}
@@ -327,6 +344,10 @@ class ComparisonEngine:
         return self.snapshot()
 
     def _publish(self, *, render=False, clear=False):
+        if self._row is not None and self._session["status"] == "error":
+            self._row["angular_motion"] = unavailable_angular_motion(
+                self._row["timestamp_ms"], "processing_error", self._calibration_id)
+            self._row["yaw_error_rad"] = None
         image_base64 = self._packet["image_base64"]
         if clear:
             image_base64 = None
@@ -352,7 +373,8 @@ class ComparisonEngine:
             self._backend = None
         self._backend = create_backend(self._config)
         self._session["device"] = _device_name(getattr(self._backend, "metadata", {}).get("device", self._config.get("device", "cpu")))
-        self._selector = TargetSelector()
+        self._selector = create_selector(self._config)
+        self._session["target_selection"] = self._selector.metadata
         self._motion.reset()
         self._session["selection_mode"] = "auto"
         self._last_backend_timestamp = -1
@@ -377,6 +399,7 @@ class ComparisonEngine:
             if video is None or backend is None:
                 raise ValueError("Unknown video or backend")
             configuration = copy.deepcopy(_load_config(backend["_config"]))
+            create_selector(configuration)
             yolo = configuration.get("backend") == "yolo"
             requested_device = normalize_device(command["device"] if "device" in command
                                                 else configuration.get("device", "auto" if yolo else "cpu"))
@@ -389,6 +412,7 @@ class ComparisonEngine:
         else:
             raise ValueError("Mode must be recorded or inference")
         self._close_source()
+        self._calibration = self._calibration_id = None
         self._raw = self._row = None
         self._error = None
         self._session.update({
@@ -404,6 +428,9 @@ class ComparisonEngine:
             "device": run["device"] if mode == "recorded" else "Unknown",
             "requested_device": run["requested_device"] if mode == "recorded" else requested_device,
             "tracking_reset_reason": None, "selection_mode": "recorded" if mode == "recorded" else "auto",
+            "calibration": None,
+            "calibration_notice": None,
+            "target_selection": None,
         })
         self._publish(clear=True)
         if mode == "recorded" and run["_source_sha256"]:
@@ -428,6 +455,7 @@ class ComparisonEngine:
             self._session["opencv_threads"] = threads
             self._new_backend()
             self._session["device"] = _device_name(getattr(self._backend, "metadata", {}).get("device", self._config.get("device", "cpu")))
+            self._auto_bind_photo_estimate(video)
         self._session["status"] = "paused"
         self._render_frame(0)
 
@@ -445,6 +473,10 @@ class ComparisonEngine:
         self._raw = image
         if self._session["mode"] == "recorded":
             row = copy.deepcopy(self._run["_rows"][index])
+            if row.get("selected") is None or row.get("state") != "tracking":
+                row["angular_motion"] = unavailable_angular_motion(row["timestamp_ms"], "no_selected_observation")
+            else:
+                row.setdefault("angular_motion", unavailable_angular_motion(row["timestamp_ms"], "saved_log_has_no_angular_motion"))
             times = self._run["_times"].get(index, {})
             row["timings"] = {"backend_ms": times.get("backend_ms"),
                               "processing_ms": times.get("processing_ms", row.get("processing_latency_ms")),
@@ -483,7 +515,8 @@ class ComparisonEngine:
 
     def _apply_selection(self, row):
         items = [Detection(tuple(d["bbox"]), d["confidence"], d["label"], d.get("track_id"),
-                           identity_id=d.get("identity_id")) for d in row["detections"]]
+                           identity_id=d.get("identity_id"), logical_target_id=d.get("logical_target_id"))
+                 for d in row["detections"]]
         selection = self._selector.select(items)
         row["state"] = selection.state
         row["selected"] = (_source_detection(selection.detection, 1., 1.)
@@ -492,6 +525,125 @@ class ComparisonEngine:
         row["target_found"] = selection.detection is not None
         row["motion"] = self._motion.update(row["timestamp_ms"], row["selected"],
                                              (self._session["width"], self._session["height"]))
+        self._apply_geometry(row)
+
+    def _apply_geometry(self, row):
+        row["calibration_status"] = ("approximate_photo_fixed_focal" if self._calibration
+                                     and self._calibration.is_approximate
+                                     else "measured_fixed_focal" if self._calibration else "unavailable")
+        row["focal_mm"] = self._calibration.focal_mm if self._calibration else None
+        row["capture_mode"] = self._calibration.capture_mode if self._calibration else None
+        row["yaw_error_rad"] = None
+        if self._calibration is not None and row.get("selected") is not None:
+            try:
+                row["yaw_error_rad"] = pixel_to_yaw(*row["selected"]["center_px"], self._calibration)
+            except (ValueError, cv2.error):
+                pass
+        row["angular_motion"] = estimate_angular_motion(
+            row["timestamp_ms"], row.get("selected"), row.get("motion"),
+            self._calibration, self._calibration_id,
+            continuous_zoom=self._config.get("continuous_zoom", False))
+
+    def _set_calibration(self, command):
+        """Bind an operator-confirmed fixed capture state to this loaded source."""
+        if self._session["mode"] != "inference":
+            raise ValueError("Use Run model to apply calibration; saved runs are read-only")
+        if command.get("video_id") != self._session["video_id"]:
+            raise ValueError("The source changed; confirm calibration for the current video")
+        if command["action"] == "set_calibration":
+            if command.get("capture_match_confirmed") is not True:
+                raise ValueError("Confirm fixed focal length, focus, stabilization and capture-mode match")
+            if self._config.get("continuous_zoom"):
+                raise ValueError("Fixed-focal calibration cannot be applied during continuous zoom")
+            data = command.get("calibration")
+            calibration = calibration_from_dict(data, command.get("focal_mm"), command.get("capture_mode"))
+            assert_frame_geometry(calibration, self._session["width"], self._session["height"], command.get("capture_mode"))
+            focal = self._session.get("focal_metadata_mm")
+            if focal is not None and not math.isclose(calibration.focal_mm, float(focal), abs_tol=1e-6, rel_tol=0):
+                raise ValueError("Calibration focal length differs from the source metadata snapshot")
+            try:
+                encoded = json.dumps(data, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+            except (TypeError, ValueError) as error:
+                raise ValueError("Calibration must contain finite JSON values") from error
+            fingerprint = hashlib.sha256(encoded).hexdigest()
+            info = {"name": str(command.get("name", "Calibration"))[:120], "sha256": fingerprint,
+                    "hash_scope": "canonical_uploaded_json",
+                    "focal_mm": calibration.focal_mm, "capture_mode": calibration.capture_mode,
+                    "capture_match": "operator_confirmed_fixed_state", "video_id": self._session["video_id"]}
+        else:
+            calibration = fingerprint = info = None
+            self._disabled_photo_bindings.add(self._session["video_id"])
+        # All validation precedes mutation: a rejected upload retains the last valid binding.
+        self._calibration, self._calibration_id = calibration, fingerprint
+        self._session.update(calibration=info, playing=False, status="paused")
+        self._session["calibration_notice"] = None
+        self._motion.reset()
+        self._apply_selection(self._row)
+        self._publish(render=True)
+
+    def _photo_estimate(self, profile_id, mapping, *, origin):
+        if self._config.get("continuous_zoom"):
+            raise ValueError("Fixed photo estimates cannot compensate configured continuous zoom")
+        if not isinstance(profile_id, str):
+            raise ValueError("Choose a local photo calibration profile")
+        profile = self._photo_profiles.get(profile_id)
+        if profile is None:
+            raise ValueError("Unknown local photo calibration profile")
+        focal = self._session.get("focal_metadata_mm")
+        if "_endpoints" in profile:
+            data = interpolate_photo_fits(*profile["_endpoints"], focal)
+        else:
+            if focal is not None and not math.isclose(profile["focal_mm"], float(focal), abs_tol=1e-6, rel_tol=0):
+                raise ValueError("Photo endpoint focal length differs from the video's metadata snapshot")
+            data = profile["_data"]
+        calibration, info = adapt_photo_estimate(data, width=self._session["width"],
+                                                height=self._session["height"], mapping=mapping)
+        info.update(name=profile["name"], profile_id=profile_id, video_id=self._session["video_id"], origin=origin)
+        if "_artifact_sha256" in profile:
+            info["artifact_sha256"] = profile["_artifact_sha256"]
+        else:
+            info["endpoint_artifact_sha256"] = profile["_endpoint_artifact_sha256"]
+        return calibration, info
+
+    def _auto_bind_photo_estimate(self, video):
+        if video["id"] in self._disabled_photo_bindings:
+            return
+        for binding in self._photo_bindings:
+            if binding["video_name"] != video["name"]:
+                continue
+            stat = video["_path"].stat()
+            key = (video["_path"], stat.st_mtime_ns, stat.st_size)
+            if key not in self._checked_sources:
+                self._checked_sources[key] = sha256_file(video["_path"])
+            if self._checked_sources[key] != binding["source_sha256"]:
+                self._session["calibration_notice"] = "Photo estimate not applied: configured source SHA-256 differs."
+                continue
+            try:
+                calibration, info = self._photo_estimate(binding["profile_id"], binding["mapping"],
+                                                        origin="configured_source_hash_binding")
+            except ValueError as error:
+                self._session["calibration_notice"] = str(error)
+                return
+            info["source_video_sha256"] = self._checked_sources[key]
+            self._calibration, self._calibration_id = calibration, info["sha256"]
+            self._session["calibration"] = info
+            return
+        if self._session["calibration_notice"] is None:
+            self._session["calibration_notice"] = "No automatic photo estimate is configured for this recording."
+
+    def _set_photo_estimate(self, command):
+        if self._session["mode"] != "inference":
+            raise ValueError("Use Run model to apply photo estimates; saved runs are read-only")
+        if command.get("video_id") != self._session["video_id"]:
+            raise ValueError("The source changed; choose the photo estimate for the current video")
+        calibration, info = self._photo_estimate(command.get("profile_id"), command.get("mapping", "center_crop"),
+                                                origin="operator_photo_estimate_selection")
+        self._calibration, self._calibration_id = calibration, info["sha256"]
+        self._session.update(calibration=info, calibration_notice=None, playing=False, status="paused")
+        self._disabled_photo_bindings.discard(self._session["video_id"])
+        self._motion.reset()
+        self._apply_selection(self._row)
+        self._publish(render=True)
 
     def _command(self, command):
         action = command["action"]
@@ -500,6 +652,12 @@ class ComparisonEngine:
             return
         if self._row is None:
             raise ValueError("Load a recording first")
+        if action in {"set_calibration", "clear_calibration"}:
+            self._set_calibration(command)
+            return
+        if action == "set_photo_estimate":
+            self._set_photo_estimate(command)
+            return
         if action == "play":
             if self._row["frame_id"] == self._session["coverage_frames"] - 1:
                 self._seek(0)
@@ -537,11 +695,12 @@ class ComparisonEngine:
                         or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in point)
                         or not 0 <= point[0] < self._session["width"] or not 0 <= point[1] < self._session["height"]):
                     raise ValueError("Target point must be inside original source pixels")
-                self._selector = TargetSelector(point=tuple(point))
+                self._selector = create_selector(self._config, point=tuple(point))
                 self._session["selection_mode"] = "interactive"
             else:
-                self._selector = TargetSelector()
+                self._selector = create_selector(self._config)
                 self._session["selection_mode"] = "auto"
+            self._session["target_selection"] = self._selector.metadata
             self._motion.reset()
             self._apply_selection(self._row)
             self._publish(render=True)

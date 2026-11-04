@@ -33,6 +33,24 @@
         <div class="field device-field" id="device-field"><label for="device-select">Device</label><select id="device-select" disabled><option value="">Recorded</option></select></div>
         <button id="load-button" class="button button-accent" type="submit">Load</button>
       </form>
+      <details class="calibration-panel" id="calibration-panel">
+        <summary>Calibration <span id="calibration-summary">Not loaded</span></summary>
+        <form id="photo-estimate-form" class="photo-estimate-form">
+          <label>Photo fit / focal estimate<select id="photo-profile"><option value="">No local photo fits</option></select></label>
+          <label>Photo → video mapping (assumed)<select id="photo-mapping"><option value="center_crop">Centered crop to video aspect, then resize</option><option value="full_frame_resize">Resize entire photo frame</option></select></label>
+          <div class="calibration-actions"><button id="apply-photo-estimate" class="button" type="submit">Use photo estimate</button><button id="clear-calibration" class="text-button" type="button" disabled>Clear</button></div>
+          <p id="photo-estimate-note">Approximate: assumes a fixed focal length and an unverified photo-to-video mapping. Intermediate focal settings are interpolated. Focus/stabilization differences and zoom are not compensated.</p>
+        </form>
+        <p class="calibration-subheading">Matching video calibration (strict)</p>
+        <form id="calibration-form" class="calibration-form">
+          <label>Measured calibration JSON<input id="calibration-file" type="file" accept=".json,application/json" required></label>
+          <label>Fixed focal length (mm)<input id="calibration-focal" type="number" min="0.001" step="any" required></label>
+          <label>Capture mode<input id="calibration-mode" type="text" maxlength="200" required></label>
+          <label class="capture-confirmation"><input id="calibration-confirm" type="checkbox" required>Fixed focal length, focus, stabilization and capture mode match this video.</label>
+          <div class="calibration-actions"><button id="apply-calibration" class="button" type="submit">Apply to this video</button></div>
+          <p id="calibration-help">Use Run model and a matching video-mode calibration. Applying pauses playback and restarts motion warmup.</p>
+        </form>
+      </details>
     </section>
 
     <div id="error-banner" class="error-banner" role="alert" hidden></div>
@@ -42,6 +60,7 @@
         <div class="canvas-stage" id="canvas-stage">
           <canvas id="comparison-canvas" width="1280" height="360" tabindex="0" aria-label="Original frame on the left, detections on the right. In Run model, click a target on the right."></canvas>
           <span class="view-label">Original</span><span class="view-label right">Detections</span>
+          <span id="angular-overlay" class="angular-overlay" data-status="unavailable">Yaw rate: Uncalibrated</span>
           <div id="loading-overlay" class="loading-overlay" role="status"><span class="loader"></span><span id="loading-label">Loading…</span></div>
         </div>
         <div class="legend"><span><i class="legend-box detected"></i>Detected</span><span><i class="legend-box selected"></i>Selected</span><span id="prediction-legend" title="Predicted ball position while not detected, right view only"><i class="legend-box predicted"></i>Predicted</span><span class="selection-hint" id="selection-hint">Read-only</span></div>
@@ -63,6 +82,11 @@
             <div class="motion-direction-readout"><svg id="motion-direction" viewBox="0 0 64 64" role="img" aria-label="Direction unavailable"><path class="motion-axes" d="M8 32H58M32 8V58"/><circle class="motion-origin" cx="32" cy="32" r="2"/><g id="motion-direction-arrow" hidden><path d="M15 32H52M44 24L52 32L44 40"/></g></svg><span id="motion-direction-label">—</span></div>
           </div>
           <dl class="motion-components"><div><dt>vx</dt><dd id="motion-vx">—</dd></div><div><dt>vy</dt><dd id="motion-vy">—</dd></div><div><dt>Gap</dt><dd id="motion-age">—</dd></div></dl>
+        </section>
+        <section class="angular-readout" id="angular-readout" data-status="unavailable" aria-labelledby="angular-heading">
+          <div class="motion-heading"><h2 id="angular-heading" title="Horizontal bearing rate relative to the camera, computed from matching measured intrinsics and observed filtered motion. Positive is right. Not world-relative motion or a motor command.">Angular velocity</h2><span id="angular-status" class="motion-status">Uncalibrated</span></div>
+          <dl><dt>Yaw rate deg/s</dt><dd id="angular-degrees">—</dd><dt>rad/s</dt><dd id="angular-radians">—</dd></dl>
+          <p id="angular-reason">Load matching calibration to convert pixels into angles.</p>
         </section>
         <dl class="readouts">
           <div><dt>Appearance ID</dt><dd id="identity-id">—</dd></div>

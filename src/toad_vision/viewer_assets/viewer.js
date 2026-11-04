@@ -22,6 +22,9 @@
   let deviceDiscovery = null;
   let deviceOptionsGeneration = 0;
   let preferredInferenceDevice = null;
+  let calibrationData = null;
+  let calibrationGeometryKey = null;
+  let calibrationSourceKey = null;
   const deviceChoices = new Map();
 
   const finite = (value) => typeof value === "number" && Number.isFinite(value);
@@ -241,7 +244,7 @@
       row.type = "button";
       row.className = "candidate";
       const interactive = session.mode === "inference";
-      const selected = frame.selected && detection.track_id != null && detection.track_id === frame.selected.track_id;
+      const selected = matchesSelected(detection, frame.selected);
       row.classList.toggle("chosen", Boolean(selected));
       row.classList.toggle("selectable", interactive);
       row.disabled = !interactive;
@@ -335,8 +338,14 @@
     statusLabel.title = description;
   }
 
+  function matchesSelected(detection, selected) {
+    return Boolean(selected) && detection.label === selected.label && detection.track_id === selected.track_id
+      && Array.isArray(detection.bbox) && detection.bbox.every((value, index) => value === selected.bbox?.[index]);
+  }
+
   function renderFrame(frame, session) {
     renderMotion(frame, session);
+    renderAngular(frame, session);
     if (!frame) {
       byId("target-state").textContent = session.status === "error" ? "Error" : session.status === "loading" ? "Loading" : "Waiting";
       byId("target-state-dot").className = `target-dot ${session.status === "error" ? "error" : ""}`;
@@ -349,37 +358,53 @@
       byId("detection-list").replaceChildren();
       return;
     }
+    const singleBall = session.target_selection?.mode === "single_ball";
     const predictionGap = ["predicted", "expired"].includes(frame.motion?.status);
     const state = predictionGap ? "lost" : frame.state || "waiting";
     byId("target-state").textContent = title(state);
     byId("target-state-dot").className = `target-dot ${state}`;
     const descriptions = {
-      tracking: frame.selected?.identity_id != null ? "The selected appearance association is present on this trajectory." : "The selected short trajectory is present in this frame.",
+      tracking: singleBall ? "A confidence-qualified observation is assigned to the continuous single-ball target B1."
+        : frame.selected?.identity_id != null ? "The selected appearance association is present on this trajectory." : "The selected short trajectory is present in this frame.",
       ambiguous: "Several candidates are available. Choose one in Run model.",
-      lost: "Selected ID missing. Automatic target and yaw output are withheld.",
-      waiting: "No associated target has been selected yet.",
+      lost: singleBall ? "No ball observation meets the single-ball confidence threshold. Target and yaw output are withheld."
+        : "Selected ID missing. Automatic target and yaw output are withheld.",
+      waiting: singleBall ? "Waiting for a confidence-qualified ball observation." : "No associated target has been selected yet.",
     };
     byId("target-state").title = descriptions[state] || "Inspect the detections and selected target below.";
     const detections = frame.detections || [];
     byId("detection-count").textContent = String(detections.length);
     const label = session.label || backendInfo(session).label;
     byId("task-label").textContent = label === "sports ball" ? "ball" : label || "";
-    byId("selected-id").textContent = frame.selected && frame.selected.track_id != null ? `T${frame.selected.track_id}` : "—";
+    const rawTrack = frame.selected?.track_id != null ? `T${frame.selected.track_id}` : "T—";
+    byId("selected-id").dataset.logicalTarget = Boolean(frame.selected?.logical_target_id);
+    byId("selected-id").textContent = frame.selected?.logical_target_id
+      ? `${frame.selected.logical_target_id} · ${rawTrack}` : frame.selected?.track_id != null ? rawTrack : "—";
+    byId("selected-id").title = frame.selected?.logical_target_id
+      ? "Single-ball scene assumption: B1 continues across tracker ID changes. T is the current backend trajectory; identity is not independently verified."
+      : "Current selected backend trajectory.";
     const identityId = frame.selected?.identity_id;
     byId("identity-id").textContent = identityId != null ? `P${identityId}` : "—";
     byId("identity-id").title = session.backend_id === "yunet_sface"
       ? "Experimental face-similarity association within this continuous session. A new track can reuse this appearance ID; ambiguity or loss withholds the target. Seeking resets the gallery."
       : "This model reports short trajectories without persistent appearance reassociation. A returning subject may receive a new track number.";
-    byId("selection-source").textContent = session.mode === "recorded" ? "Saved" : session.selection_mode === "interactive" ? "Clicked" : "Auto";
+    byId("selection-source").textContent = session.mode === "recorded" ? "Saved"
+      : singleBall ? `Single ball ≥${number(session.target_selection.min_confidence, 2)}`
+      : session.selection_mode === "interactive" ? "Clicked" : "Auto";
+    byId("selection-source").title = singleBall
+      ? "The highest-confidence sports-ball observation at or above this threshold is assigned to B1. Missing or lower-score observations supply no selected target."
+      : "Target acquisition mode.";
     const timings = frame.timings || {};
     byId("backend-time").textContent = finite(timings.backend_ms) ? `${number(timings.backend_ms, 2)} ms` : "—";
     byId("backend-time").title = `${timings.source || (session.mode === "recorded" ? "Saved benchmark" : "Current viewer")}. Backend time covers inference and tracking; physical camera-to-result latency is unmeasured.${frame.warmup ? " This is a warmup frame, excluded from steady benchmark timing." : ""}`;
     const angle = frame.target_found === false || state === "lost" ? null : frame.yaw_error_rad;
-    const calibrated = String(frame.calibration_status || "").startsWith("measured");
-    byId("yaw-value").textContent = predictionGap ? "Unavailable" : finite(angle) ? `${angle >= 0 ? "+" : ""}${angle.toFixed(4)} rad` : calibrated ? "No target" : "Uncalibrated";
+    const approximateYaw = String(frame.calibration_status || "").startsWith("approximate");
+    const calibrated = approximateYaw || String(frame.calibration_status || "").startsWith("measured");
+    byId("yaw-value").textContent = predictionGap ? "Unavailable" : finite(angle) ? `${approximateYaw ? "≈ " : ""}${angle >= 0 ? "+" : ""}${angle.toFixed(4)} rad` : calibrated ? "No target" : "Uncalibrated";
     byId("yaw-value").title = predictionGap ? "The selected target is not detected. Prediction is display-only and supplies no usable target angle."
       : finite(angle)
-      ? "Camera-relative angle from this run's measured calibration. Motor direction remains a separate hardware measurement."
+      ? approximateYaw ? "Approximate camera-relative angle from a photo fit and an assumed video mapping; no zoom compensation."
+        : "Camera-relative angle from this run's measured calibration. Motor direction remains a separate hardware measurement."
       : calibrated ? "This run has measured calibration, but no usable target angle in this frame."
       : "Measured camera intrinsics are required to convert pixels into angles.";
     byId("position-time").textContent = timeLabel(frame.timestamp_ms);
@@ -414,6 +439,116 @@
     setError(next.error || null);
   }
 
+  function renderAngular(frame, session) {
+    const angular = frame?.angular_motion;
+    const active = Boolean(frame) && !["empty", "loading", "error"].includes(session.status);
+    const observed = frame?.state === "tracking" && Boolean(frame?.selected) && frame?.target_found !== false
+      && !["predicted", "expired"].includes(frame?.motion?.status);
+    const valid = active && observed && angular?.status === "available"
+      && angular.reference_frame === "camera_relative" && angular.timestamp_ms === frame.timestamp_ms
+      && finite(angular.yaw_rate_rad_s) && finite(angular.yaw_rate_deg_s);
+    const reasons = {
+      calibration_unavailable: "Load matching video-mode calibration. Pixel motion remains available.",
+      saved_log_has_no_angular_motion: "This saved log has no angular velocity. Use Run model with matching calibration.",
+      warming_up: "Collecting three actual observations for a consistent filtered velocity.",
+      prediction_only: "The target is not detected. Ball forecasts do not supply angular velocity.",
+      no_selected_observation: "No actual selected target is available in this frame.",
+      motion_unavailable: "No observed velocity estimate is available.",
+      target_mismatch: "The motion estimate belongs to another target.",
+      geometry_mismatch: "Motion and calibration use different image coordinates.",
+      stale_motion_state: "The motion estimate does not belong to this frame's video time.",
+      motion_state_unavailable: "This log has no matching filtered position and velocity.",
+      motion_state_outside_frame: "The filtered position is outside the calibrated image.",
+      invalid_numeric_geometry: "The calibrated ray mapping could not be inverted reliably.",
+      zoom_unvalidated: "Angular velocity is unavailable during unvalidated zoom.",
+      processing_error: "Processing failed; the previous angular velocity was cleared.",
+    };
+    const reason = !active ? session.status === "error" ? reasons.processing_error : "Load a recording to inspect angular velocity."
+      : !observed && angular?.status === "available" ? reasons.no_selected_observation
+      : angular?.reason === "calibration_unavailable" && session.calibration_notice ? session.calibration_notice
+      : reasons[angular?.reason] || "No usable calibrated angular velocity is available.";
+    const approximate = angular?.approximate === true;
+    const info = session.calibration;
+    const label = valid ? approximate ? "Approximate" : "Observed" : active && angular?.reason === "calibration_unavailable" ? "Uncalibrated"
+      : active && angular?.reason === "warming_up" ? "Warming up" : "Unavailable";
+    byId("angular-readout").dataset.status = valid ? approximate ? "approximate" : "available" : "unavailable";
+    byId("angular-overlay").dataset.status = byId("angular-readout").dataset.status;
+    byId("angular-status").textContent = label;
+    const prefix = approximate ? "≈ " : "";
+    byId("angular-degrees").textContent = valid ? `${prefix}${angular.yaw_rate_deg_s >= 0 ? "+" : ""}${number(angular.yaw_rate_deg_s, 2)}` : "—";
+    byId("angular-radians").textContent = valid ? `${prefix}${angular.yaw_rate_rad_s >= 0 ? "+" : ""}${number(angular.yaw_rate_rad_s, 4)}` : "—";
+    byId("angular-reason").textContent = valid ? approximate
+      ? `Fixed ${number(info?.focal_mm ?? frame?.focal_mm, 0)} mm assumed · ${info?.interpolated ? "endpoint interpolation · " : ""}photo-to-video mapping unverified · no zoom compensation.`
+      : "Camera-relative · + right / − left" : reason;
+    byId("angular-overlay").textContent = valid
+      ? `${approximate ? "Approx yaw rate" : "Yaw rate"} ${angular.yaw_rate_deg_s >= 0 ? "+" : ""}${number(angular.yaw_rate_deg_s, 2)} deg/s`
+      : `Yaw rate: ${label}`;
+    byId("angular-overlay").title = valid ? approximate ? byId("angular-reason").textContent
+      : "Camera-relative bearing rate at this frame's source-video time." : reason;
+    byId("angular-status").title = byId("angular-overlay").title;
+    const key = `${session.mode}:${session.video_id}`;
+    if (key !== calibrationSourceKey) {
+      byId("calibration-confirm").checked = false;
+      calibrationSourceKey = key;
+    }
+    const editable = session.mode === "inference" && active;
+    byId("apply-calibration").disabled = !editable || commandPending;
+    byId("apply-photo-estimate").disabled = !editable || commandPending || !(catalog.photo_calibrations || []).length;
+    byId("clear-calibration").disabled = !editable || !session.calibration || commandPending;
+    if (info?.profile_id && info.sha256 !== calibrationGeometryKey) {
+      byId("photo-profile").value = info.profile_id;
+      byId("photo-mapping").value = info.mapping;
+    }
+    calibrationGeometryKey = info?.sha256 || null;
+    byId("calibration-summary").textContent = info
+      ? info.approximate ? info.interpolated ? `Approximate · ${info.focal_mm} mm interpolated`
+        : `Approximate · ${info.focal_mm} mm · ${info.usable_image_count} photo views`
+        : `${info.name} · ${info.focal_mm} mm` : session.mode === "recorded" ? "Saved run is read-only" : "Not loaded";
+    byId("calibration-summary").title = info ? info.approximate
+      ? `${info.mapping} assumed; crop [${info.assumed_crop.join(", ")}]; ${info.interpolated ? `0 direct views at ${info.focal_mm} mm; endpoint view counts ${info.endpoint_view_counts.join(" + ")}; ` : ""}fixed focal length assumed; no zoom compensation.`
+      : `${info.capture_mode}; operator-confirmed fixed capture state`
+      : session.calibration_notice || "Apply a measured artifact to the currently loaded video in Run model.";
+  }
+
+  byId("photo-estimate-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!packet?.session?.video_id) return;
+    const result = await command({action: "set_photo_estimate", video_id: packet.session.video_id,
+      profile_id: byId("photo-profile").value, mapping: byId("photo-mapping").value});
+    if (result) note("Approximate photo calibration applied; motion warmup restarted");
+  });
+
+  byId("calibration-file").addEventListener("change", async (event) => {
+    calibrationData = null;
+    byId("calibration-confirm").checked = false;
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      if (file.size > 60000) throw new Error("Choose a calibration JSON smaller than 60 kB.");
+      const data = JSON.parse(await file.text());
+      if (!data || data.schema_version !== 1 || data.distortion_model !== "opencv_pinhole") {
+        throw new Error("Choose a repository-format measured calibration JSON (schema_version 1).");
+      }
+      calibrationData = data;
+      byId("calibration-focal").value = data.focal_mm ?? "";
+      byId("calibration-mode").value = data.capture_mode ?? "";
+      setError(null);
+    } catch (error) { setError(error.message); }
+  });
+  byId("calibration-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!calibrationData || !packet?.session?.video_id) { setError("Choose measured calibration and load a video first."); return; }
+    const result = await command({action: "set_calibration", video_id: packet.session.video_id,
+      calibration: calibrationData, name: byId("calibration-file").files[0]?.name || "Calibration",
+      focal_mm: Number(byId("calibration-focal").value), capture_mode: byId("calibration-mode").value.trim(),
+      capture_match_confirmed: byId("calibration-confirm").checked});
+    if (result) note("Calibration applied; motion warmup restarted");
+  });
+  byId("clear-calibration").addEventListener("click", async () => {
+    if (!packet?.session?.video_id) return;
+    await command({action: "clear_calibration", video_id: packet.session.video_id});
+  });
+
   async function request(path, options = {}) {
     const response = await fetch(path, {cache: "no-store", ...options});
     const result = await response.json();
@@ -438,6 +573,7 @@
     } finally {
       commandPending = false;
       controls.load.disabled = packet?.session?.status === "loading";
+      renderAngular(packet?.frame, packet?.session || {});
     }
   }
 
@@ -457,6 +593,7 @@
     populate(controls.run, catalog.runs || [], (item) => item.name || item.id, "No saved runs");
     populate(controls.video, catalog.videos || [], (item) => item.name || item.id, "No videos");
     populate(controls.backend, catalog.backends || [], (item) => `${item.name || item.id} · ${item.label || "target"}`, "No models");
+    populate(byId("photo-profile"), catalog.photo_calibrations || [], (item) => item.name, "No local photo fits");
     if (!(catalog.runs || []).length && (catalog.videos || []).length) controls.mode.value = "inference";
     modeFields();
   }

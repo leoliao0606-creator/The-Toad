@@ -15,6 +15,7 @@ import pytest
 from toad_vision.types import BackendResult, Detection
 from toad_vision.viewer_engine import ComparisonEngine, discover_catalog, render_pair
 from toad_vision.viewer import make_handler
+from toad_vision.geometry import Calibration
 
 
 @pytest.fixture
@@ -77,6 +78,346 @@ class MovingBallBackend:
 
     def close(self):
         pass
+
+
+def apply_test_calibration(player, **changes):
+    """Known synthetic intrinsics for generated footage, not a measured camera."""
+    c = Calibration(width=100, height=60, K=np.array([[100.,0,50],[0,100.,30],[0,0,1]]),
+                    distortion=np.zeros(5), rms=.1, focal_mm=25., capture_mode="synthetic_fixture",
+                    usable_image_count=12, per_view_errors=(.1,)*12)
+    command = {"action":"set_calibration", "video_id":player.snapshot()["session"]["video_id"],
+               "calibration":c.to_dict(), "focal_mm":25., "capture_mode":"synthetic_fixture",
+               "capture_match_confirmed":True, "name":"synthetic-fixture.json"}
+    command.update(changes)
+    return player.control(command)
+
+
+def write_test_photo_profile(project, *, auto_bind=False, wrong_hash=False):
+    from toad_vision.benchmark import sha256_file
+    c = Calibration(width=1280, height=960, K=np.array([[500.,0,640],[0,510.,480],[0,0,1]]),
+                    distortion=np.zeros(5), rms=1., focal_mm=25., capture_mode="stored_jpeg_photo",
+                    usable_image_count=5, per_view_errors=(1.,)*5, validation_level="photo_estimate")
+    data = c.to_dict()
+    data["photo_provenance"] = {"source_name":"synthetic_fixture", "source_sha256":"a"*64}
+    folder = project / "calibrations/photo_estimates"
+    folder.mkdir(parents=True)
+    (folder / "photo_25mm.json").write_text(json.dumps(data))
+    if auto_bind:
+        (project / "data/viewer_photo_bindings.json").write_text(json.dumps({"schema_version":1,"bindings":[{
+            "video_name":"source.avi", "source_sha256":"0"*64 if wrong_hash else sha256_file(project / "source.avi"),
+            "profile_id":"photo_25mm", "mapping":"center_crop"}]}))
+
+
+def test_photo_estimate_auto_binding_survives_reload_but_clear_disables_it(project, monkeypatch):
+    write_test_photo_profile(project, auto_bind=True)
+    player = load_ball_player(project, monkeypatch)
+    try:
+        first = player.snapshot()
+        info = first["session"]["calibration"]
+        assert info["approximate"] is True and info["usable_image_count"] == 5
+        assert info["origin"] == "configured_source_hash_binding"
+        for _ in range(2):
+            current = player.control({"action":"step", "delta":1})
+        angular = current["frame"]["angular_motion"]
+        assert angular["status"] == "available" and angular["approximate"] is True
+        assert current["frame"]["calibration_status"] == "approximate_photo_fixed_focal"
+        reload = {"action":"load", "mode":"inference", "backend_id":"yolo26n_ball_bytetrack",
+                  "video_id":first["session"]["video_id"]}
+        assert player.control(reload)["session"]["calibration"]["approximate"] is True
+        player.control({"action":"clear_calibration", "video_id":first["session"]["video_id"]})
+        assert player.control(reload)["session"]["calibration"] is None
+        applied = player.control({"action":"set_photo_estimate", "video_id":first["session"]["video_id"],
+                                  "profile_id":"photo_25mm", "mapping":"center_crop"})
+        assert applied["session"]["calibration"]["approximate"] is True
+    finally:
+        player.close()
+
+
+def test_photo_binding_does_not_follow_a_different_source_with_the_same_name(project, monkeypatch):
+    write_test_photo_profile(project, auto_bind=True, wrong_hash=True)
+    player = load_ball_player(project, monkeypatch)
+    try:
+        assert player.snapshot()["session"]["calibration"] is None
+        assert "SHA-256 differs" in player.snapshot()["session"]["calibration_notice"]
+    finally:
+        player.close()
+
+
+def test_photo_profile_bad_commands_and_focal_mismatch_leave_binding_intact(project, monkeypatch):
+    write_test_photo_profile(project, auto_bind=True)
+    player = load_ball_player(project, monkeypatch)
+    try:
+        initial = player.snapshot()
+        command = {"action":"set_photo_estimate", "video_id":initial["session"]["video_id"],
+                   "profile_id":"photo_25mm", "mapping":"center_crop"}
+        for changes in [{"video_id":"other"}, {"profile_id":"../escape"}, {"profile_id":[]}, {"mapping":[]}, {"mapping":"guess"}]:
+            with pytest.raises(ValueError):
+                player.control({**command, **changes})
+            assert player.snapshot()["session"]["calibration"] == initial["session"]["calibration"]
+        player._session["focal_metadata_mm"] = 60.
+        with pytest.raises(ValueError, match="focal length"):
+            player.control(command)
+        player._session["focal_metadata_mm"] = 25.
+        player._config["continuous_zoom"] = True
+        with pytest.raises(ValueError, match="continuous zoom"):
+            player.control(command)
+    finally:
+        player.close()
+
+
+def test_switching_video_uses_its_own_focal_snapshot_and_explicit_video_keeps_metadata(project, monkeypatch):
+    from toad_vision.photo_calibration import discover_photo_profiles, bindings_from_inventory
+    from toad_vision.benchmark import sha256_file
+    write_test_photo_profile(project)
+    folder = project / "calibrations/photo_estimates"
+    lower = json.loads((folder / "photo_25mm.json").read_text())
+    lower["focal_mm"] = 12.
+    (folder / "photo_12mm.json").write_text(json.dumps(lower))
+    (folder / "photo_25mm.json").unlink()
+    upper = json.loads(json.dumps(lower))
+    upper["focal_mm"] = 60.
+    upper["K"][0][0] = upper["K"][1][1] = 2000.
+    (folder / "photo_60mm.json").write_text(json.dumps(upper))
+    second = project / "second.avi"
+    writer = cv2.VideoWriter(str(second),cv2.VideoWriter_fourcc(*"MJPG"),10,(100,60))
+    for i in range(5):
+        writer.write(np.full((60,100,3),180+i,np.uint8))
+    writer.release()
+    clips = []
+    for path,focal in [(project / "source.avi",27.),(second,60.)]:
+        clips.append({"file":"../"+path.name,"width":100,"height":60,"avg_frame_rate":"10/1","frame_count":5,
+                      "focal_mm":focal,"sha256":sha256_file(path),"camera_model":"DC-GH5M2",
+                      "lens_metadata":"LEICA DG 12-60/F2.8-4.0"})
+    inventory = {"clips":clips}
+    (project / "data/inventory.json").write_text(json.dumps(inventory))
+    bindings = bindings_from_inventory(inventory,discover_photo_profiles(project))
+    (project / "data/viewer_photo_bindings.json").write_text(json.dumps(bindings))
+    monkeypatch.setattr("toad_vision.viewer_engine.create_backend",lambda config:MovingBallBackend())
+    player = ComparisonEngine(project,auto_load=False,video_paths=[project / "source.avi"])
+    try:
+        videos = {v["name"]:v for v in player.catalog["videos"]}
+        assert videos["source.avi"]["focal_metadata_mm"] == 27.
+        def load(name):
+            return player.control({"action":"load","mode":"inference","backend_id":"yunet","video_id":videos[name]["id"]})
+        first = load("source.avi")
+        a = first["session"]["calibration"]
+        assert a["focal_mm"] == 27. and a["interpolated"] and a["usable_image_count"] == 0
+        for _ in range(2):
+            observed = player.control({"action":"step","delta":1})
+        assert observed["frame"]["angular_motion"]["approximate"] is True
+        assert observed["frame"]["calibration_status"] == "approximate_photo_fixed_focal"
+        second = load("second.avi")
+        b = second["session"]["calibration"]
+        assert b["focal_mm"] == 60. and not b["interpolated"] and b["usable_image_count"] == 5
+        assert b["sha256"] != a["sha256"]
+        assert second["frame"]["angular_motion"]["yaw_rate_rad_s"] is None
+        player.control({"action":"clear_calibration","video_id":videos["second.avi"]["id"]})
+        assert load("source.avi")["session"]["calibration"]["focal_mm"] == 27.
+        assert load("second.avi")["session"]["calibration"] is None
+    finally:
+        player.close()
+
+
+def load_ball_player(project, monkeypatch):
+    (project / "configs/yolo26n_ball_bytetrack.json").write_text(json.dumps({
+        "backend":"yolo", "width":50, "device":"cpu", "classes":[32]}))
+    monkeypatch.setattr("toad_vision.viewer_engine.create_backend", lambda config:MovingBallBackend())
+    player=ComparisonEngine(project, auto_load=False, display_width=100)
+    player.control({"action":"load", "mode":"inference", "backend_id":"yolo26n_ball_bytetrack",
+                    "video_id":player.catalog["videos"][0]["id"]})
+    return player
+
+
+def test_single_ball_viewer_keeps_rates_across_new_tracks_and_filters_low_scores(project, monkeypatch):
+    class ChangingBallBackend:
+        def __init__(self):
+            self.index = 0
+
+        def process(self, image, timestamp_ms):
+            index = self.index
+            self.index += 1
+            track_id, confidence = [(5,.9), (12,.8), (None,.7), (14,.69), (100,.9)][index]
+            x = 10+2*index
+            return BackendResult([Detection((x-2,10,x+2,14), confidence, "sports ball", track_id)])
+
+        def close(self):
+            pass
+
+    config = {"backend":"yolo", "classes":[32], "width":50,
+              "target_selection":{"mode":"single_ball", "min_confidence":.7}}
+    (project / "configs/yolo26n_ball_bytetrack.json").write_text(json.dumps(config))
+    monkeypatch.setattr("toad_vision.viewer_engine.create_backend", lambda config: ChangingBallBackend())
+    player = ComparisonEngine(project, auto_load=False)
+    try:
+        command = {"action":"load", "mode":"inference", "backend_id":"yolo26n_ball_bytetrack",
+                   "video_id":player.catalog["videos"][0]["id"]}
+        initial = player.control(command)
+        assert initial["session"]["target_selection"]["min_confidence"] == .7
+        assert initial["frame"]["selected"]["logical_target_id"] == "B1"
+        apply_test_calibration(player)
+        for _ in range(2):
+            packet = player.control({"action":"step", "delta":1})
+        assert packet["frame"]["selected"]["track_id"] is None
+        assert packet["frame"]["state"] == "tracking"
+        assert packet["frame"]["motion"]["status"] == "observed"
+        assert packet["frame"]["angular_motion"]["status"] == "available"
+        low = player.control({"action":"step", "delta":1})
+        assert low["frame"]["selected"] is None and low["frame"]["state"] == "lost"
+        assert low["frame"]["angular_motion"]["yaw_rate_rad_s"] is None
+        returned = player.control({"action":"step", "delta":1})
+        assert returned["frame"]["selected"]["logical_target_id"] == "B1"
+        assert returned["frame"]["selected"]["track_id"] == 100
+        assert returned["frame"]["motion"]["status"] == "observed"
+        assert returned["frame"]["angular_motion"]["status"] == "available"
+        reset = player.control({"action":"seek", "frame_id":0})
+        assert reset["frame"]["selected"]["logical_target_id"] == "B1"
+        assert reset["frame"]["motion"]["status"] == "warming_up"
+        assert reset["session"]["target_selection"]["mode"] == "single_ball"
+    finally:
+        player.close()
+
+
+def test_calibrated_viewer_publishes_rates_with_matching_frames_and_withholds_on_loss(project, monkeypatch):
+    player=load_ball_player(project,monkeypatch)
+    try:
+        applied=apply_test_calibration(player)
+        assert applied['frame']['angular_motion']['reason']=='warming_up'
+        assert applied['session']['calibration']['capture_mode']=='synthetic_fixture'
+        for _ in range(2):packet=player.control({'action':'step','delta':1})
+        a=packet['frame']['angular_motion']
+        assert a['status']=='available' and a['yaw_rate_deg_s']>0
+        assert a['timestamp_ms']==packet['frame']['timestamp_ms']
+        assert a['calibration_id']==packet['session']['calibration']['sha256']
+        assert packet['frame']['yaw_error_rad'] is not None
+        same=player.control({'action':'speed','value':.25})
+        assert same['frame']['angular_motion']==a
+        lost=player.control({'action':'step','delta':1})
+        assert lost['frame']['motion']['status']=='predicted'
+        assert lost['frame']['selected'] is None
+        assert lost['frame']['angular_motion']['yaw_rate_rad_s'] is None
+        assert lost['frame']['yaw_error_rad'] is None
+        reset=player.control({'action':'seek','frame_id':0})
+        assert reset['frame']['angular_motion']['reason']=='warming_up'
+        assert reset['session']['calibration'] is not None
+    finally:player.close()
+
+
+def test_calibration_apply_is_transactional_and_clear_restarts_motion(project, monkeypatch):
+    player=load_ball_player(project,monkeypatch)
+    try:
+        initial=apply_test_calibration(player)
+        for changes in [{'video_id':'stale-source'}, {'capture_match_confirmed':False},
+                        {'focal_mm':12.}, {'capture_mode':'unmatched'},
+                        {'calibration':{'schema_version':0}}]:
+            with pytest.raises(ValueError):apply_test_calibration(player,**changes)
+            assert player.snapshot()['session']['calibration']==initial['session']['calibration']
+        cleared=player.control({'action':'clear_calibration','video_id':initial['session']['video_id']})
+        assert cleared['session']['calibration'] is None
+        assert cleared['frame']['angular_motion']['reason']=='calibration_unavailable'
+        assert cleared['frame']['yaw_error_rad'] is None
+    finally:player.close()
+
+
+def test_processing_error_clears_previously_available_angular_output(project, monkeypatch):
+    class FailingBackend(MovingBallBackend):
+        def process(self, image, timestamp_ms):
+            if self.index >= 3:
+                raise RuntimeError("Controlled backend failure")
+            return super().process(image, timestamp_ms)
+
+    monkeypatch.setattr("toad_vision.viewer_engine.create_backend", lambda config: FailingBackend())
+    player = ComparisonEngine(project, auto_load=False)
+    try:
+        player.control({"action": "load", "mode": "inference", "backend_id": "yunet",
+                        "video_id": player.catalog["videos"][0]["id"]})
+        apply_test_calibration(player)
+        for _ in range(2):
+            packet = player.control({"action": "step", "delta": 1})
+        assert packet["frame"]["angular_motion"]["status"] == "available"
+        with pytest.raises(RuntimeError, match="Controlled backend failure"):
+            player.control({"action": "step", "delta": 1})
+        error = player.snapshot()
+        assert error["session"]["status"] == "error"
+        assert error["frame"]["angular_motion"]["reason"] == "processing_error"
+        assert error["frame"]["angular_motion"]["yaw_rate_rad_s"] is None
+        assert error["frame"]["yaw_error_rad"] is None
+    finally:
+        player.close()
+
+
+@pytest.mark.parametrize("change", ["continuous_zoom", "focal_metadata"])
+def test_unvalidated_zoom_or_focal_metadata_mismatch_rejects_binding(project, monkeypatch, change):
+    if change == "continuous_zoom":
+        path = project / "configs/yunet.json"
+        config = json.loads(path.read_text())
+        config["continuous_zoom"] = True
+        path.write_text(json.dumps(config))
+    monkeypatch.setattr("toad_vision.viewer_engine.create_backend", lambda config: MovingBallBackend())
+    player = ComparisonEngine(project, auto_load=False)
+    try:
+        if change == "focal_metadata":
+            player._videos[player.catalog["videos"][0]["id"]]["focal_metadata_mm"] = 60.
+        player.control({"action": "load", "mode": "inference", "backend_id": "yunet",
+                        "video_id": player.catalog["videos"][0]["id"]})
+        with pytest.raises(ValueError, match="zoom|metadata"):
+            apply_test_calibration(player)
+        assert player.snapshot()["session"]["calibration"] is None
+    finally:
+        player.close()
+
+
+@pytest.mark.parametrize("lost", [False, True])
+def test_saved_angular_telemetry_is_replayed_but_not_used_for_missing_target(project, lost):
+    path = project / "results/face_point_selection_demo/frames.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    saved = {"status": "available", "reference_frame": "camera_relative", "timestamp_ms": 0.,
+             "yaw_rate_rad_s": .1, "yaw_rate_deg_s": float(np.degrees(.1))}
+    rows[0]["angular_motion"] = saved
+    if lost:
+        rows[0].update(state="lost", selected=None, target_found=False)
+    path.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
+    player = ComparisonEngine(project, auto_load=False)
+    try:
+        result = load_recorded(player)["frame"]["angular_motion"]
+        if lost:
+            assert result["yaw_rate_rad_s"] is None
+        else:
+            assert result == saved
+        assert [json.loads(line) for line in path.read_text().splitlines()] == rows
+    finally:
+        player.close()
+
+
+def test_runtime_calibration_count_and_dimensions_are_not_bypassed(project, monkeypatch):
+    player=load_ball_player(project,monkeypatch)
+    try:
+        for count in [5,8]:
+            c=Calibration(width=100,height=60,K=np.array([[100.,0,50],[0,100.,30],[0,0,1]]),distortion=np.zeros(5),rms=.1,
+                          focal_mm=25.,capture_mode='synthetic_fixture',usable_image_count=12,per_view_errors=(.1,)*12).to_dict()
+            c.update(usable_image_count=count,per_view_errors=[.1]*count)
+            with pytest.raises(ValueError,match='10 usable'):apply_test_calibration(player,calibration=c)
+        with pytest.raises(ValueError,match='size'):
+            c.update(usable_image_count=12,per_view_errors=[.1]*12,width=200)
+            apply_test_calibration(player,calibration=c)
+        assert player.snapshot()['session']['calibration'] is None
+    finally:player.close()
+
+
+def test_loading_a_source_again_clears_the_calibration_binding(project, monkeypatch):
+    player=load_ball_player(project,monkeypatch)
+    try:
+        apply_test_calibration(player)
+        packet=player.control({'action':'load','mode':'inference','backend_id':'yolo26n_ball_bytetrack',
+                               'video_id':player.catalog['videos'][0]['id']})
+        assert packet['session']['calibration'] is None
+        assert packet['frame']['angular_motion']['reason']=='calibration_unavailable'
+    finally:player.close()
+
+
+def test_saved_results_do_not_recalculate_angular_motion(engine):
+    packet=load_recorded(engine)
+    assert packet['frame']['angular_motion']['reason']=='saved_log_has_no_angular_motion'
+    with pytest.raises(ValueError,match='read-only'):apply_test_calibration(engine)
 
 
 def test_ball_velocity_and_prediction_preserve_observation_based_target(project, monkeypatch):

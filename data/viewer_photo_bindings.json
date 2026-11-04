@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "video_name": "P1014348.MP4",
+      "source_sha256": "ae3304980591d76ae7efe0f89b12dfb66f1ae62dcbb71325b611a69c0cd4e7fd",
+      "profile_id": "photo_focal_interpolation",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "P1014350.MP4",
+      "source_sha256": "b6a563e25f6ca264cf1ef200b8987e01ab494356c1bc65a1dcbc545e17b257b9",
+      "profile_id": "photo_focal_interpolation",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "P1014352.MP4",
+      "source_sha256": "957e1fd94f83fdd28b559def01f5876dca5bdc7bcd227002fa2ee9c88c48c854",
+      "profile_id": "photo_60mm",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "P1014354.MP4",
+      "source_sha256": "8f9ed7b7a8f5d4337aabf3ee3556c475555171561e61cc8b0ce62e91b53511f7",
+      "profile_id": "photo_focal_interpolation",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "P1014355.mp4",
+      "source_sha256": "4f9a5ac73d8e4c3c517674a055cfc6acba69ad37bc56c093625217af441d051c",
+      "profile_id": "photo_60mm",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "P1014358.MP4",
+      "source_sha256": "e9e60e78bd75ddda74fe2016d4a3d2f655ead63bd7e5e4ee97480313c861b35a",
+      "profile_id": "photo_focal_interpolation",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "P1014359.MP4",
+      "source_sha256": "a4538c6f3e3070ab735ef244f132c26445aecbf55a5a2940338c49b6a4180963",
+      "profile_id": "photo_focal_interpolation",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "P1014360.MP4",
+      "source_sha256": "a4f2b1efe39150fabcd4b5e3169626e193f581c4455c5d9f0b5bd0febf45382c",
+      "profile_id": "photo_focal_interpolation",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "P1014361.MP4",
+      "source_sha256": "5f82db6a07403558191b4eaae77f61ea68725ab296dc96be459bd80cdcb9bf46",
+      "profile_id": "photo_focal_interpolation",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "P1014362.MP4",
+      "source_sha256": "42cc57acf298a2a10a0d82e1d961d405d5238aab554c1ab8152de93913fb27cc",
+      "profile_id": "photo_focal_interpolation",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "P1014364.MP4",
+      "source_sha256": "24ea5600436252c4e08cbbf0b59f05757dfa0f101cd87adee9af25bbecc75479",
+      "profile_id": "photo_12mm",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "P1014365.MP4",
+      "source_sha256": "96c7936383e0f68024ee0eb05d00cc45c0b492670de19420bbf59006ae1d7bf9",
+      "profile_id": "photo_12mm",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "bad_tracking.mp4",
+      "source_sha256": "ebe9d6abc923a194069dc82bff85d0d4d7e6ac1056981c1d69e19eb10cadb123",
+      "profile_id": "photo_focal_interpolation",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "close_up_attack.mp4",
+      "source_sha256": "ef2677bb13ba67ba7712395669884e40dc242e09ce2c84fcbbbceb04c4bb0231",
+      "profile_id": "photo_60mm",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "fully_tracked_shot.mp4",
+      "source_sha256": "79be8cc13e1b5311e570e624b97f3aceec49b4dff8d9cb41d6cc766f32e553cd",
+      "profile_id": "photo_focal_interpolation",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "good_charge_weird_lighting.mp4",
+      "source_sha256": "761539a47a964f67c5a697ababfe1a09cdd012d2f4b8e75bd078d97c3fc0ce43",
+      "profile_id": "photo_12mm",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "good_clip.mp4",
+      "source_sha256": "8c22facb03332802f97da4467a489237d3ff91fb5c241aea2893518f5a87824f",
+      "profile_id": "photo_focal_interpolation",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "many_airballs.mp4",
+      "source_sha256": "77dbee529fbe8317b531e1a291b91edc600090a4011914d14e57001396d82830",
+      "profile_id": "photo_focal_interpolation",
+      "mapping": "center_crop"
+    },
+    {
+      "video_name": "many_clean_shots.mp4",
+      "source_sha256": "023fe699361cf0386c5674b404a3b22db0da9edbc77cb42268aedb4d46be0edc",
+      "profile_id": "photo_60mm",
+      "mapping": "center_crop"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "distortion_model": "opencv_pinhole",
+  "width": 5184,
+  "height": 3888,
+  "K": [
+    [
+      18070.726083746995,
+      0.0,
+      2316.230289016884
+    ],
+    [
+      0.0,
+      18136.71240487037,
+      1870.99596942964
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "distortion": [
+    0.02799178449731088,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "rms": 3.1472299691194254,
+  "focal_mm": 60.0,
+  "capture_mode": "stored_jpeg_photo",
+  "usable_image_count": 5,
+  "per_view_errors": [
+    3.502175082525175,
+    2.9746366391910075,
+    3.2962832434154494,
+    3.708793714786661,
+    1.947037469869802
+  ],
+  "fit_image_size": [
+    5184,
+    3888
+  ],
+  "reprojection_error_units": "pixels_in_fit_image_size",
+  "validation_level": "photo_estimate",
+  "photo_provenance": {
+    "source_name": "calibration_results/60mm/calibration.json",
+    "source_sha256": "755fe2e4ba1f56a51a37d6a34a78d9cde87aafcb382326b0ee23e5386a9df690",
+    "source_model": "radial1",
+    "square_size_mm": 24.0,
+    "status": "measured_still_fit_not_validated_video_calibration"
+  }
+}
