@@ -13,6 +13,7 @@ class Detection:
     label: str
     track_id: int | None = None
     identity_id: int | None = None
+    logical_target_id: str | None = None
 
     @property
     def center(self) -> tuple[float, float]:

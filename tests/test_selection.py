@@ -1,6 +1,6 @@
 import pytest
 
-from toad_vision.selection import TargetSelector
+from toad_vision.selection import TargetSelector, SingleBallSelector, create_selector, is_selected_detection
 from toad_vision.types import Detection
 
 
@@ -73,3 +73,67 @@ def test_duplicate_identity_hypotheses_are_ambiguous_after_selection():
 def test_invalid_selection_configuration_is_rejected(kwargs):
     with pytest.raises(ValueError):
         TargetSelector(**kwargs)
+
+
+def ball(track_id, score=.9, bbox=(10, 10, 30, 30)):
+    return Detection(bbox, score, "sports ball", track_id)
+
+
+def test_single_ball_reacquires_new_tracks_and_untracked_observations():
+    selector = SingleBallSelector()
+    assert selector.select([]).state == "waiting"
+    assert selector.select([ball(5, .49)]).state == "waiting"
+    first = selector.select([ball(5, .5)])
+    assert first.detection.logical_target_id == "B1"
+    assert first.detection.track_id == 5
+    assert selector.select([]).state == "lost"
+    for track_id in (12, None, 39):
+        result = selector.select([ball(track_id, .6)])
+        assert result.state == "tracking"
+        assert result.detection.logical_target_id == "B1"
+        assert result.detection.track_id == track_id
+
+
+@pytest.mark.parametrize("score", [.69, float("nan"), float("inf"), True, -1, 1.01])
+def test_single_ball_rejects_low_or_invalid_scores_even_on_previous_track(score):
+    selector = SingleBallSelector(.7)
+    selector.select([ball(5)])
+    result = selector.select([ball(5, score), Detection((10, 10, 30, 30), .99, "face", 12)])
+    assert result.state == "lost" and result.detection is None
+    assert selector.select([ball(12, .7)]).detection.logical_target_id == "B1"
+
+
+def test_single_ball_chooses_highest_score_and_only_initial_click_is_spatially_gated():
+    selector = SingleBallSelector(.7, point=(20, 20))
+    outside = ball(8, .95, (50, 50, 70, 70))
+    assert selector.select([outside]).detection is None
+    assert selector.select([outside, ball(5, .75)]).detection.track_id == 5
+    assert selector.select([outside, ball(5, .75)]).detection.track_id == 8
+    assert selector.select([ball(9, .95), outside]).detection.track_id == 8
+    assert selector.metadata["identity_basis"] == "operator_single_ball_assumption"
+    assert selector.metadata["identity_verified"] is False
+
+
+@pytest.mark.parametrize("policy", [None, "single_ball", {"mode":"invalid"},
+    {"mode":"single_ball", "min_confidence":True}, {"mode":"single_ball", "min_confidence":-.1},
+    {"mode":"single_ball", "min_confidence":1.1}, {"mode":"single_ball", "min_confidence":"0.7"},
+    {"mode":"single_ball", "min_confidence":float("nan")}])
+def test_invalid_single_ball_policy_is_rejected(policy):
+    with pytest.raises(ValueError):
+        create_selector({"backend":"yolo", "classes":[32], "target_selection":policy})
+
+
+def test_policy_is_ball_only_and_explicit_requested_track_keeps_strict_semantics():
+    policy = {"mode":"single_ball", "min_confidence":.7}
+    with pytest.raises(ValueError, match="sports-ball-only"):
+        create_selector({"backend":"yolo", "classes":[0], "target_selection":policy})
+    selector = create_selector({"backend":"yolo", "classes":[32], "target_selection":policy}, track_id=5)
+    selector.select([ball(5)])
+    assert selector.select([ball(12)]).detection is None
+
+
+def test_selection_highlight_distinguishes_untracked_candidates():
+    a = {"track_id":None, "label":"sports ball", "bbox":[10, 10, 30, 30]}
+    b = {**a, "bbox":[50, 50, 70, 70]}
+    assert is_selected_detection(a, {**a, "logical_target_id":"B1"})
+    assert not is_selected_detection(b, a)

@@ -70,7 +70,7 @@ class TargetMotion:
         ):
             raise ValueError("Motion state is not numerically finite")
         velocity = self._state[2:] if publish else None
-        return {
+        result = {
             "status": status,
             "reason": reason,
             "center_px": None if center is None else [float(v) for v in center],
@@ -90,13 +90,19 @@ class TargetMotion:
             "physical_speed_m_s": None,
             "control_eligible": False,
         }
+        if status == "observed" and publish:
+            result["filtered_center_px"] = [float(x) for x in self._state[:2]]
+            result["estimate_timestamp_ms"] = float(self._timestamp_ms)
+        if self._target and self._target.get("logical_target_id") is not None:
+            result["logical_target_id"] = self._target["logical_target_id"]
+        return result
 
     def update(self, timestamp_ms, selected, frame_size):
         """Consume one optional source-coordinate observation at video time.
 
         Invalid input clears history and raises ValueError. A backward time or
         source-size change starts fresh; a repeated frame adds no observation.
-        Only the selected label/identity (or label/track ID) defines continuity.
+        Continuity uses an explicit logical target, appearance ID or track ID.
         """
         try:
             timestamp_ms, selected, frame_size = self._validate_inputs(
@@ -105,7 +111,7 @@ class TargetMotion:
             self.reset()
             raise
         if (selected is not None and selected["track_id"] is None
-                and selected["identity_id"] is None):
+                and selected["identity_id"] is None and selected.get("logical_target_id") is None):
             self.reset()
             self._target = selected
             self._frame_size = frame_size
@@ -117,8 +123,12 @@ class TargetMotion:
         key = None
         if selected is not None:
             identity = selected.get("identity_id")
-            key = (selected["label"], "identity", identity) if identity is not None else (
-                selected["label"], "track", selected["track_id"])
+            logical = selected.get("logical_target_id")
+            if logical is not None:
+                key = (selected["label"], "logical", logical)
+            else:
+                key = (selected["label"], "identity", identity) if identity is not None else (
+                    selected["label"], "track", selected["track_id"])
         restart_reason = None
         if self._last_update_ms is not None and timestamp_ms < self._last_update_ms:
             self.reset()
@@ -200,6 +210,11 @@ class TargetMotion:
         if not 0 <= confidence <= 1:
             raise ValueError("Selected confidence must be in [0, 1]")
         result = {"center_px": center, "label": label}
+        logical = selected.get("logical_target_id")
+        if logical is not None:
+            if not isinstance(logical, str) or not logical.strip() or len(logical) > 100:
+                raise ValueError("Logical target ID must be a nonempty string of at most 100 characters")
+            result["logical_target_id"] = logical
         for name in ("track_id", "identity_id"):
             value = selected.get(name)
             if value is not None and (
