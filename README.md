@@ -6,6 +6,9 @@ A smart camera gimbal that helps keep a chosen subject in frame. The first hardw
 
 **New to the project?** Start with the [visual system guide](docs/visual-guide.md): rendered architecture, frame flow, model alternatives, target states, motion, browser synchronization and experiment evidence. For the measured 12/60 mm photo calibration and its video integration limits, read [distortion and calibration integration](docs/calibration-integration.md).
 
+For the original Jetson Nano 2GB, use the separate [TensorRT deployment and measured limitations](docs/jetson-nano.md). Its Python 3.6 runtime is separate from the desktop installation below.
+For the current desktop-matching model, original footage and web interface, see [Nano desktop parity](docs/jetson-desktop-parity.md).
+
 ```text
 Your video -> Find targets -> Track and select -> Compare the two views
 ```
@@ -53,7 +56,9 @@ You can pause, step one frame at a time, drag the timeline and change playback s
 
 The motion panel shows the selected target's estimated speed and direction in **pixels per video second**. Ball predictions last at most 0.5 s. Camera movement and zoom affect these readings; actual metres/second are unavailable. See [motion and occlusion](docs/motion-and-occlusion.md).
 
-For the proposed conversion from signed pixel velocity to calibrated camera-relative angular velocity, see the [detailed angular-rate plan](docs/plans/2026-11-02-angular-velocity.md). It covers derivations, consistent filter state, loss/zoom rules, integration and validation; angular-rate output is not implemented yet.
+Both sports-ball configurations now use **single-ball mode at confidence ≥0.50**: each qualified observation belongs to logical target **B1**, even if the backend changes its T ID. Multiple eligible boxes resolve to the highest confidence. The inspector shows both IDs, for example **B1 · T43**. Missing or lower-score observations still leave the target unavailable; a later qualified detection automatically resumes B1. See [single-ball tracking](docs/single-ball-tracking.md).
+
+The **Angular velocity** panel and right-hand overlay show signed camera-relative yaw rate in **deg/s** and **rad/s**. All 19 existing compatible recordings automatically select photo-derived geometry by source hash and their file-level focal snapshot: 12/60 mm use the measured endpoints, while interior settings such as **27 mm** use an explicitly unvalidated endpoint interpolation. Outputs stay **Approximate**, with actual 8/5 endpoint provenance and zero directly measured views at interior settings. These estimates assume constant focal length and a centered crop; they do not compensate zoom or establish video accuracy. Strict video-calibration upload remains available. Three actual observations are required for velocity; missing targets clear rates. See [photo-estimate operation](docs/photo-calibration-estimates.md) and [formulas](docs/angular-velocity.md).
 
 ## How the pipelines run
 
@@ -105,19 +110,20 @@ Implementation: [detectors and trackers](src/toad_vision/backends.py), [appearan
 
 Every selected detector/tracker feeds the same downstream components:
 
-1. **Choose one target.** The selector acquires a unique tracked candidate or uses your click; several candidates without a unique choice produce `ambiguous`. It then follows that track. With a selected SFace P ID, an unambiguous appearance match may reacquire a new T ID. Missing or ambiguous selected identity produces `lost`.
+1. **Choose one target.** Face/person selection acquires a unique tracked candidate or uses your click, then follows that track; multiple candidates can be ambiguous. SFace can reacquire a matching appearance hypothesis. The two sports-ball configurations instead assume a single ball and assign the highest-confidence observation at or above 0.50 to B1, independently of T ID. Missing qualified observations produce no selected target.
 2. **Estimate image motion.** Pass the selected center in original-video pixels and the source timestamp to **TargetMotion's constant-velocity Kalman filter**. After three actual observations, publish horizontal/vertical velocity, speed and direction. This adds no neural-network model and does not depend on playback speed.
 3. **Handle a missing ball.** If the selected sports ball disappears after sufficient history, forecast its position for at most 500 ms while its predicted center stays inside the frame. Draw the blue advisory marker/spread. The selected target remains missing, yaw is withheld, and forecasts do not become new observations. Other target classes do not use this gap prediction. There is no full future-trajectory curve yet.
-4. **Prepare the result.** The viewer combines the original view, annotated view and matching frame information. New benchmark runs also save motion in their frame logs. Reloading, changing/clearing the target or seeking nonsequentially resets motion history.
+4. **Convert eligible motion into angular velocity.** With matching fixed-state calibration, transform the filter's same-time source position and two-dimensional velocity through the local undistortion derivative. Publish camera-relative yaw rate in radians/second and degrees/second. Warmup, missing targets, invalid geometry and unvalidated zoom leave rates empty.
+5. **Prepare the result.** The viewer combines the original view, annotated view and matching frame information. New benchmark runs save both motion and angular telemetry in frame logs. Reloading, changing/clearing the target or seeking nonsequentially resets motion history. Every source/model Load clears the viewer's calibration binding; seeking within the loaded video retains it.
 
 The related workflows have distinct jobs:
 
 | Workflow | Actual sequence |
 | --- | --- |
-| **Offline benchmark** | Decode frame/timestamp -> resize -> selected detector/tracker -> select in inference-image coordinates -> restore source-pixel coordinates -> motion estimation -> optional calibrated yaw -> write frame/timing logs and optional annotated video -> aggregate measurements and provenance. GUI processing does not automatically save this benchmark. |
+| **Offline benchmark** | Decode frame/timestamp -> resize -> selected detector/tracker -> select in inference-image coordinates -> restore source-pixel coordinates -> motion estimation -> optional calibrated yaw and yaw rate -> write frame/timing logs and optional annotated video -> aggregate measurements and provenance. GUI processing does not automatically save this benchmark. |
 | **Saved-run replay** | Verify the recording against its saved hash, when present -> decode requested frame -> read that frame's saved detections, selection and motion -> draw the synchronized pair. No detector, tracker or motion estimator is rerun. Old logs without motion remain unavailable. |
 | **Camera calibration** | Generate or inspect a chessboard -> measure its printed squares -> capture each fixed focal length/mode -> find corners -> fit K and distortion -> validate and preserve provenance. Measured 12/60 mm still-image fits now exist; matching video calibration remains unavailable. See [integration review](docs/calibration-integration.md). |
-| **Optional yaw calculation** | In the benchmark, load calibration matching focal length and capture geometry -> take an actually selected source-pixel center -> undistort the point -> compute the camera-relative horizontal ray angle. The fresh viewer currently leaves yaw unavailable; no motor control is connected. |
+| **Optional angular calculation** | Benchmark calibration arguments or fresh viewer Calibration control -> validate fixed focal/capture geometry -> undistort the actually selected center for yaw -> map matching filtered position/velocity to camera-relative yaw rate. No motor control is connected. |
 | **Controlled-gap evaluation** | Load a saved ball-detection log and verify its recording hash -> deliberately withhold one track's observations for a specified interval -> run the same motion estimator -> compare valid forecasts with withheld detector centers -> save errors, traces and paired previews. This tests artificial detector gaps, not independently labeled hidden-ball accuracy. |
 
 Implementation: [viewer](src/toad_vision/viewer_engine.py), [target selection](src/toad_vision/selection.py), [motion](src/toad_vision/motion.py), [benchmark](src/toad_vision/benchmark.py), [calibration](src/toad_vision/calibration.py), [angular geometry](src/toad_vision/geometry.py), and [controlled-gap evaluation](scripts/evaluate_motion_gap.py).
@@ -193,9 +199,13 @@ Videos, model weights and generated results are excluded from Git. The file-by-f
 
 ## Current limits
 
-Tracking can lose a target or assign a new number after it leaves the image. Recognizing a returning face is still experimental. Real 12 mm and 60 mm still-image calibration has been measured; its 8/5 view counts and unverified 4:3-photo to 16:9-video geometry prevent direct runtime use. Matching video calibration, live camera input and motor control remain pending.
+Tracking can lose a target or assign a new number after it leaves the image. Recognizing a returning face is still experimental. Real 12/60 mm photo fits now support approximate runtime angles under explicitly assumed 4:3-to-16:9 geometry and fixed focal state. Their actual 8/5 view counts, unverified video mapping and lack of per-frame zoom telemetry still prevent a validated-video accuracy claim. Matching video calibration, live camera input and motor control remain pending.
 
 The demo has been tested on Linux. Windows and macOS testing is still pending. See [results and next steps](docs/progress-2026-10-25-portability-and-targets.md).
+
+Standalone Nano USB capture and latest-frame scheduling: [real-time deployment](docs/nano-realtime.md).
+GPU verification, measured CPU optimizations and remaining latency work: [Nano latency optimization](docs/nano-latency-optimization.md).
+YOLO26n/s with ByteTrack/BoT-SORT and optical-flow trials: [Nano model/tracker comparison](docs/nano-model-tracker-flow.md).
 
 ## STM32H7 motor control
 

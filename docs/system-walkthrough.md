@@ -29,7 +29,8 @@ All project UI and files are English. Conversation explanations can be Chinese, 
 - **Ambiguous:** several candidates are present and no explicit target has been chosen.
 - **Waiting:** a requested/unique candidate has not yet been acquired.
 - **Lost:** the previously selected ID is missing; selected-target output is cleared.
-- **Uncalibrated:** no matching measured intrinsics are available, so angular output is unavailable.
+- **Uncalibrated:** no geometry is loaded, so angular output is unavailable.
+- **Approximate:** a photo fit is active under explicit fixed-focal/crop assumptions; numeric values are marked with `≈`.
 
 In saved mode, these states come from the original run logs. Changing playback does not edit those results. In fresh processing mode, click inside a box on the right side to choose a target. Resetting or seeking can reset tracker state; compare IDs only within a continuous tracking segment.
 
@@ -96,9 +97,11 @@ After acquisition, an absent selected ID produces `lost`, no selected position, 
 
 The viewer lets this distinction become visible: detection boxes can remain present while the selected-target state is ambiguous or lost.
 
+The sports-ball configurations now explicitly assume one ball: qualified observations at confidence ≥0.50 belong to logical B1 across T ID changes. This [single-ball policy](single-ball-tracking.md) is separate from the strict face/person association described above.
+
 ## 5. Calibration: convert a pixel to a camera ray
 
-`src/toad_vision/calibration.py` generates a chessboard and fits the OpenCV pinhole model from actual board observations. Each focal length and capture mode requires its own measured artifact. At least ten usable views are required; 15-25 diverse views and held-out checks are the collection recommendation.
+`src/toad_vision/calibration.py` generates a chessboard and fits the OpenCV pinhole model from actual board observations. Each focal length and capture mode requires its own measured artifact. The strict path requires at least ten usable views; 15-25 diverse views and held-out checks are the collection recommendation.
 
 `src/toad_vision/geometry.py` validates these parameters:
 
@@ -113,6 +116,8 @@ K = [ fx   0  cx ]
 For a source pixel `(u, v)`, OpenCV undistortion produces a normalized ray `(x, y, 1)`. The horizontal camera-relative angle is `atan2(x, 1)` radians. With zero distortion, `x = (u - cx) / fx`. Positive x points toward image right; actual motor polarity and camera-to-gimbal alignment still need measurement.
 
 On 2026-10-30, 13 actual 5184×3888 JPEG views supplied measured still-image fits: 8 views at 12 mm and 5 at 60 mm, using the user-measured 24 mm square edge. These are external reports, not accepted runtime video artifacts: their schema differs, their view counts are below the current 10-view loader threshold, and the mapping to 3840×2160 video/focus/stabilization is unverified. See [calibration integration](calibration-integration.md) for measured errors, actual loader checks, point-versus-frame undistortion and the required next measurements. File-level focal metadata and an assumed sensor size remain insufficient substitutes; continuous zoom requires synchronized focal information and a validated model.
+
+Since 2026-11-03, the viewer can also use those exact fits through an explicit [photo-estimate adapter](photo-calibration-estimates.md), preserving actual counts and identifying its crop/resize and fixed-focal assumptions. The known local ball video applies the 60 mm estimate automatically by source hash. Its numbers remain visibly Approximate; this does not turn the photo fits into validated video/zoom calibration.
 
 ## 6. Evaluation: preserve evidence and measure the right thing
 

@@ -43,7 +43,9 @@ def main():
     args = parser.parse_args()
     root = args.root.resolve()
     documents = ([root / path for path in args.document] if args.document else
-                 [root / "docs/visual-guide.md", root / "docs/calibration-integration.md"])
+                 [root / "docs/visual-guide.md", root / "docs/calibration-integration.md",
+                  root / "docs/angular-velocity.md", root / "docs/single-ball-tracking.md",
+                  root / "docs/photo-calibration-estimates.md"])
     diagrams = []
     names = set()
     for doc in documents:

@@ -1,10 +1,10 @@
 # Distortion, focal length, and calibration integration
 
-_Implementation review · 2026-10-30 · start with the [visual system guide](visual-guide.md)_
+_Calibration review · 2026-10-30 · viewer integration updated 2026-11-03 · start with the [visual system guide](visual-guide.md)_
 
 ---
 
-The benchmark already removes distortion from a **selected target point** before computing yaw. The remaining work is obtaining an accepted calibration that matches the recording, then exposing the same verified geometry in the fresh viewer if desired. The new 12 mm and 60 mm still-image fits are useful measured evidence, but are not compatible video artifacts yet.
+The benchmark and fresh viewer remove distortion from a **selected target point** before computing yaw. With matching calibration, both also map the filter's matching position/velocity into camera-relative yaw rate. The viewer exposes strict calibration upload and an explicit [photo-estimate path](photo-calibration-estimates.md). The existing 12/60 mm fits can now produce approximate numeric rates under declared video-mapping/fixed-focal assumptions; validated video geometry remains unestablished.
 
 ## 🔍 1. Does distortion depend on focal length?
 
@@ -81,12 +81,13 @@ Current behavior differs by workflow:
 
 | Workflow | Current angular behavior |
 | --- | --- |
-| Offline benchmark | Optional `--calibration`, exact focal/mode/size checks, point undistortion implemented |
-| Fresh viewer inference | Emits `calibration_status="unavailable"` and yaw `None`; no calibration-load control |
-| Saved-run viewer | Displays saved results; does not retroactively recalibrate or alter logs |
-| Ball-gap prediction | Advisory only; never promoted to a selected target or yaw |
+| Offline benchmark | Optional `--calibration`, exact focal/mode/size checks, point yaw and filtered yaw-rate telemetry |
+| Fresh viewer inference | Calibration upload, exact size/focal/mode checks and operator confirmation of fixed capture state; observed yaw and yaw rate when eligible |
+| Explicit photo estimate | Preserve measured 8/5-view endpoint fits, assume crop/resize and constant focal state, publish visibly approximate angular telemetry; strict acceptance is not bypassed |
+| Saved-run viewer | Displays saved angular telemetry when present; old logs show unavailable. Does not retroactively recalibrate or alter logs |
+| Ball-gap prediction | Advisory only; never promoted to a selected target, yaw or angular velocity |
 
-**Recommendation:** first validate the benchmark using matching video calibration. A later viewer change can reuse `load_calibration`, `assert_frame_geometry`, and `pixel_to_yaw` after an actual selection. It must load/match the calibration on source changes, clear invalid geometry, keep yaw empty on loss/zoom mismatch, and publish image and geometry telemetry in the same snapshot. This paragraph is proposed integration work, not a feature delivered by this documentation review.
+The viewer uses the same calibration validation policy as `load_calibration`, then binds the accepted artifact to the currently loaded video. Every source/model Load clears that binding. Apply/Clear pauses playback and restarts motion warmup. Rejected uploads retain the previous valid binding. Capture-mode text and an operator confirmation do not independently prove the physical lens state; matching capture and held-out validation are still required. Image and angular telemetry are published together, with no rates during loss or warmup.
 
 ## 🖼️ 3. What whole-frame undistortion would change
 

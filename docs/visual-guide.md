@@ -23,7 +23,7 @@ flowchart TB
     recording["Recorded video<br/>existing input"] --> vision["Vision pipeline<br/>find, associate, choose, estimate"]
     operator["Person using the demo<br/>choose a model and target"] --> vision
     model["Local model weights<br/>and configuration"] --> vision
-    calibration["Matching video calibration<br/>optional in benchmark"] --> vision
+    calibration["Matching video calibration<br/>optional in viewer and benchmark"] --> vision
     vision --> browser["Browser comparison<br/>original and annotated frame"]
     vision --> evidence["Benchmark artifacts<br/>logs, timing, optional video"]
     live["Live capture<br/>future"] -.->|future input| vision
@@ -51,12 +51,13 @@ The browser is an inspection tool. The benchmark is a repeatable measurement too
 ```mermaid
 flowchart TB
     accTitle: One Frame Processing Lifecycle
-    accDescr: One decoded image branches into display and model processing. Selected source-pixel observations feed motion and optional benchmark geometry, then outputs are assembled.
+    accDescr: One decoded image branches into display and model processing. Selected source-pixel observations feed motion and optional calibrated geometry. The matching filtered position and velocity feed angular-rate conversion before outputs are assembled.
     decode["Decode one frame<br/>image, frame ID, video time"] --> resize["Resize a copy<br/>for inference"]
     resize --> backend["One selected backend<br/>detection plus tracking"]
     backend --> select["Choose one observed target<br/>restore source-pixel coordinates"]
     select --> motion["Motion estimator<br/>pixel velocity and optional ball forecast"]
-    select --> geometry["Benchmark geometry<br/>matching calibration plus actual target"]
+    select --> geometry["Angular geometry<br/>matching calibration plus actual target"]
+    motion -->|same-time filtered position and velocity| geometry
     decode --> original["Unannotated display copy"]
     motion --> assemble["Assemble matching frame output"]
     geometry --> assemble
@@ -72,7 +73,7 @@ The **same decoded image** supplies the original and annotated views. Two indepe
 
 There is one ordering detail hidden by the high-level box: the benchmark selects in inference coordinates and then restores coordinates; fresh viewer inference restores coordinates before selection. Both produce a selected observation in original source pixels before motion or angular geometry. Selection and coordinate restoration are grouped above because their internal order differs between these workflows.
 
-The motion and geometry arrows are logical data dependencies, not a claim that extra models or threads run in parallel. One viewer worker processes model resources and commands sequentially. Fresh viewer processing currently leaves yaw unavailable; optional calibrated yaw belongs to the benchmark path.
+The motion and geometry arrows are logical data dependencies, not a claim that extra models or threads run in parallel. One viewer worker processes model resources and commands sequentially. Both fresh viewer and benchmark processing support optional calibrated yaw and yaw rate; without a matching calibration, numeric angular outputs remain empty.
 
 ### A real frame to keep the diagram concrete
 
@@ -186,8 +187,8 @@ The seven viewer options are alternatives, not seven simultaneous detectors. A p
 <!-- diagram: selection-states -->
 ```mermaid
 stateDiagram-v2
-    accTitle: Selected Target State Transitions
-    accDescr: The selector acquires a unique eligible observation, holds its hypothesis, and clears selected output while it is missing. Explicit reset starts a new choice.
+    accTitle: Default Tracked Target State Transitions
+    accDescr: Face and person selection acquire a unique eligible observation, hold its hypothesis, and clear selected output while it is missing. Sports-ball configurations use a separate explicit single-ball assumption.
     [*] --> waiting
     waiting --> ambiguous: Several eligible candidates
     ambiguous --> waiting: No eligible candidate
@@ -201,9 +202,11 @@ stateDiagram-v2
 
 ---
 
-The selector automatically acquires one unique tracked candidate. With several candidates it returns `ambiguous`; a click narrows the candidates to boxes containing the clicked point. Overlapping boxes may still be ambiguous. Requesting an unseen track stays `waiting` until it has been acquired; disappearance after acquisition gives `lost`.
+For the default face/person policy, the selector automatically acquires one unique tracked candidate. With several candidates it returns `ambiguous`; a click narrows the candidates to boxes containing the clicked point. Overlapping boxes may still be ambiguous. Requesting an unseen track stays `waiting` until it has been acquired; disappearance after acquisition gives `lost`.
 
 Once selected, an unrelated new track does not silently replace the target. A selected appearance ID may return under a new short track ID, but only through a unique matching appearance hypothesis. Numeric IDs can still be wrong, so association continuity is not proof of physical identity.
+
+**Sports-ball exception:** the two ball configurations explicitly assume one physical ball. The highest-score ball observation at or above **0.50** is assigned to logical **B1**, retaining its original backend T ID separately. An eligible new T ID or untracked box can therefore resume B1 automatically. With no qualified observation, selected output is empty. This assumption can merge different physical balls or a confident false positive; it is not visual reidentification. See the [single-ball flow and real-frame example](single-ball-tracking.md).
 
 **Output consequence:** `lost` has `selected=None` and `target_found=False`. The benchmark produces no usable yaw for that frame, even if the motion display shows a forecast. A fresh user selection or reset starts a new history. The state diagram summarizes behavior; explicit requested-ID waiting and appearance matching are detailed in [selection.py](../src/toad_vision/selection.py).
 
@@ -316,9 +319,11 @@ The benchmark already has a point-undistortion hook: an **actual selected source
 
 On 2026-10-30, real 12 mm and 60 mm **still-image** fits became available. They establish measured parameters for those photos, not validated video calibration. Their image size, limited view counts, external JSON schema and unknown video-mode correspondence prevent direct loading into the present runtime. The [calibration integration guide](calibration-integration.md) draws the exact path, compares point versus whole-image correction, and lists what must be measured next.
 
+Since 2026-11-03, an explicit [photo-estimate adapter](photo-calibration-estimates.md) imports those measured values without changing their counts, assumes a crop/resize and fixed endpoint, and labels its numeric output Approximate. The configured local basketball clip now uses this path automatically. This adds an inspectable approximation while the strict matched-video requirements remain unchanged.
+
 A future yaw controller would also need camera-to-gimbal alignment, motor polarity, limits, timing, and tested loss behavior. An IMU would supply a separate measurement of camera/gimbal motion; it is not the same as BoT-SORT's visual motion compensation. Live input, controller integration, IMU stabilization and an embedded target are unimplemented. A valid camera-ray angle alone is not a motor command.
 
-The [2026-11-02 angular-rate plan](plans/2026-11-02-angular-velocity.md) adds the proposed next step from pixel velocity to camera-relative bearing rate. It explains why the conversion depends on image position and distortion, why the filter's matching posterior position is needed, and why world-relative rates and zoom require additional information. The proposed output is not yet part of runtime processing.
+The [angular-velocity guide](angular-velocity.md) explains the implemented next step from pixel velocity to camera-relative bearing rate, the Calibration control and the real-time readouts. Conversion depends on image position and distortion, so it uses the filter's matching posterior position. World-relative rates and changing zoom still require additional information. The [original plan](plans/2026-11-02-angular-velocity.md) retains the full derivation.
 
 ## 📚 9. Glossary and the next level of detail
 
