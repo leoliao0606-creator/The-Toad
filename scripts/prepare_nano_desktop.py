@@ -122,10 +122,15 @@ def available_devices():
     (package/'__init__.py').write_text('"""Shared desktop viewer with a Nano TensorRT backend."""\n')
     shutil.copytree(SOURCE/'viewer_assets',package/'viewer_assets',dirs_exist_ok=True)
     for name in ('trt_runtime.py','tracking.py','vision.py','build_engine.py','verify_bundle.py',
-                 'realtime.py','capture_devices.py','latency_probe.py','benchmark_realtime.py','benchmark_flow_cadence.py','live_preview.py','live_preview.html','botsort_realtime.json','bytetrack_realtime.json','flow_roi.py','start_gh5_live.sh'):
+                 'realtime.py','capture_devices.py','latency_probe.py','benchmark_realtime.py','benchmark_flow_cadence.py','live_preview.py','live_preview.html','botsort_realtime.json','bytetrack_realtime.json','flow_roi.py','gimbal_bridge.py','replay_preview.py','start_gh5_live.sh'):
         shutil.copy2(ROOT/'deploy/jetson_nano'/name,OUT/name)
     for name in ('analyze_nano_profile.py','profile_nano_resources.py'):
         shutil.copy2(ROOT/'scripts'/name,OUT/name)
+    # Pan serial link: gimbal_link.py imports the teammate's Python 3.6-compatible USB driver.
+    for name in ('gimbal_link.py','pan_smoke_test.py'):
+        shutil.copy2(ROOT/'deploy/jetson_nano'/name,OUT/name)
+    for name in ('stm32h7_driver.py','usb_control.py'):
+        shutil.copy2(ROOT/'Stm32H7Driver'/name,OUT/name)
     shutil.copy2(ROOT/'deploy/jetson_nano/desktop_backend.py',OUT/'desktop_backend.py')
     shutil.copy2(ROOT/'deploy/jetson_nano/evaluate_viewer.py',OUT/'evaluate_viewer.py')
     shutil.copytree(ROOT/'deploy/jetson_nano/nano_botsort',OUT/'nano_botsort',dirs_exist_ok=True,

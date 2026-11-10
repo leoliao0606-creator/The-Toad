@@ -115,6 +115,94 @@ scp toad@192.168.120.32:~/jetson_nano_2gb_bundle/annotated.avi /tmp/toad-nano-an
 scp toad@192.168.120.32:~/jetson_nano_2gb_bundle/observations.jsonl /tmp/toad-nano-observations.jsonl
 ```
 
+## Pan gimbal dry-run (no serial)
+
+`gimbal_bridge.py` turns each live frame's camera-relative bearing and yaw rate
+into the firmware 12 lines that `Stm32H7Driver/stm32h7_driver.py` would send and
+records them as `row["gimbal"]`. Every frame plans **both** paths from the same
+input; `--pan-path` marks the active one (the line a future serial mode sends).
+Dry-run never opens a serial port and assumes the pan stays at 0 rad.
+
+```text
+target_now = motor_pan(t_c) + sign*bearing + (motor_rate(t_c) + sign*camera_rate) * ((t_now - t_c) + capture_lead)
+position (MODE POS): TARGET axis target_now target_rate
+velocity (MODE VEL): TARGET axis target_rate + velocity_gain*(target_now - motor_pan(t_now))
+```
+
+| Path | No usable target | Notes |
+| --- | --- | --- |
+| position | send nothing; the board extrapolates the last rate for at most 100 ms, then holds | per-update step (20°) and soft angle (±85°) limits |
+| velocity | keep the last rate for `--pan-velocity-hold-ms` (100), then send `TARGET axis 0` once; also when frames stop | the board keeps a velocity while PING heartbeats continue |
+
+`--pan-smooth-ms` (default 0, off) applies predict-then-blend smoothing to the
+target angle and rate: no steady lag at constant speed, but it overshoots when
+the target reverses. `t_c` is the host read time, not exposure. `--pan-sign`,
+`--pan-capture-lead-ms` and the velocity gain (2 1/s) are unverified initial
+values until checked on the rig.
+
+The live page (port 8878) shows the whole chain per frame: capture, detection,
+selection, pixel motion, camera angle, planner input/target/smoothing, both path
+commands with the active one marked, 15 s angle and rate charts, and host-side
+stage timings.
+
+```bash
+cd ~/toad_desktop
+TOAD_GIMBAL=dry-run TOAD_PAN_PATH=velocity TOAD_PAN_SMOOTH_MS=150 TOAD_GIMBAL_PRINT=1 bash start_gh5_live.sh auto
+# Offline, on either computer, from a saved record (summary only):
+python3 gimbal_bridge.py --replay results/gh5-live-....jsonl --pan-smooth-ms 150
+# Same record in the live page, planner recomputed with these options:
+python3 replay_preview.py --records results/gh5-live-....jsonl --pan-path velocity --pan-smooth-ms 150
+```
+
+`scripts/check_pan_preview_ui.py` replays the paced-simulation record with its
+source video into the page and saves screenshots under `results/pan-preview-ui/`.
+
+## Pan motor link: smoke test, observe, serial
+
+`gimbal_link.py` connects to the Nucleo ST-LINK serial port through the
+teammate's `stm32h7_driver.py` / `usb_control.py` (copied into the bundle).
+Requirements on the Nano: pyserial (`python3 -m pip install --user pyserial==3.5`
+or `python3-serial`), the user in the `dialout` group, firmware 12 and a **saved
+electrical calibration** for the pan axis. These tools never run `CAL` (it moves
+the rotor); without a saved calibration they stop with an explanation.
+
+Order of first use:
+
+1. **Smoke test, read-only.** `python3 pan_smoke_test.py` prepares the axis
+   without motion (CLEARSTOP, CLEAR, CONFIG, LOAD_CAL, ZERO), latches ESTOP
+   again and prints the pan angle for 5 s. Turn the gimbal by hand.
+2. **Smoke test, motion.** `python3 pan_smoke_test.py --yes-move [--velocity]`
+   uses LIMIT 2 V / 2 rad/s, ENABLEs and steps 0 → +5° → 0 → −5° → 0; each step
+   must settle within ±1° in 2 s. Every exit sends ESTOP. Keep the range free.
+3. **Observe.** `TOAD_GIMBAL=observe bash start_gh5_live.sh auto`: live tracking
+   with the real pan angle, axis disabled and ESTOP latched. With the ball
+   still, turn the gimbal by hand; the page's *Sign check slope* tends to +1 or
+   −1, which is `--pan-sign`. A magnitude far from 1 points at the angular
+   calibration or the capture lead. POS samples go to `<records>.motor.jsonl`.
+4. **Serial.** `TOAD_GIMBAL=serial TOAD_PAN_SIGN=<measured> bash start_gh5_live.sh auto`
+   runs the teammate's `setup_axis` (saved calibration, ZERO at the current
+   angle, default gains), ENABLEs when capture starts and sends only the newest
+   active-path line from a sender thread. A board error or unexpected axis
+   state stops sending and sends ESTOP; exit and SIGTERM send ESTOP; a dead
+   process stops PING, so the board's 1 s timeout disables the axis.
+
+Start serial with the gimbal centred: ZERO makes the start angle 0 and the soft
+limit is ±85°.
+
+Measured on this rig (2026-11-05, camera mounted, 3 V, weak encoder field so
+`--allow-weak` / `TOAD_MOTOR_ALLOW_WEAK=1` is required):
+
+| Gains (velocity PI · position P) | ±5° step result |
+| --- | --- |
+| 0.4/8 · 60 (driver bare-rotor default), old calibration | settled at +13.9°: wrong electrical zero |
+| 0.4/8 · 60 after recalibration | centred on the target, growing ±9° oscillation |
+| 0.2/8 · 20 | growing ±22° oscillation (integral-dominated) |
+| **0.4/1 · 20** | **all four steps within 0.22 s, overshoot ≤0.9°** |
+
+The smoke test and serial mode default to 0.4/1 · 20 (`--motor-vel-p/--motor-vel-i/--motor-pos-p`,
+`TOAD_MOTOR_VEL_P/VEL_I/POS_P`). The first connection after the ST-LINK port
+appears can answer `ERR INVALID_CHARACTER`; the link retries once.
+
 ## Meaning of outputs and limits
 
 Qualifying detections (COCO class 32, confidence >=0.50) belong to logical B1,

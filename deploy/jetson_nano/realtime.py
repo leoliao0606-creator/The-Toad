@@ -1,4 +1,8 @@
-"""Bounded latest-frame Nano capture and inference; no actuator commands.
+"""Bounded latest-frame Nano capture and inference, with optional pan control.
+
+--gimbal dry-run plans pan TARGET lines into the records (gimbal_bridge.py);
+observe also reads the real pan angle with the axis disabled and ESTOP latched;
+serial enables the axis and sends the active path (gimbal_link.py).
 
 Camera timestamps are host read-completion times, not exposure timestamps.
 A paced video is an explicit live-scheduling simulation, not a camera test.
@@ -10,6 +14,8 @@ import json
 from hashlib import sha256
 import math
 from pathlib import Path
+import signal
+import sys
 import threading
 import time
 
@@ -23,6 +29,43 @@ def file_sha256(path):
         for chunk in iter(lambda: file.read(1024*1024), b''):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def load_sibling(name):
+    """Import a bundle module beside this file, also when loaded by path in tests."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('toad_nano_' + name, str(Path(__file__).with_name(name + '.py')))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def open_bridge(args, gimbal_bridge, config):
+    """dry-run planner, or observe/serial with the prepared STM32 link."""
+    echo = gimbal_bridge.echo_decision if args.gimbal_print else None
+    if args.gimbal == 'dry-run':
+        print('Gimbal dry-run: planning pan axis {} position and velocity commands ({} active); '
+              'no serial port is opened'.format(config.axis, config.path), flush=True)
+        return gimbal_bridge.PanBridge(config, echo=echo)
+    gimbal_link = load_sibling('gimbal_link')
+    port = gimbal_link.find_port(args.gimbal_port)
+    print('Gimbal {}: preparing axis {} on {} without motion...'.format(args.gimbal, config.axis, port), flush=True)
+    link = gimbal_link.open_link(args.gimbal, port, axis=config.axis,
+                                 firmware_mode=gimbal_bridge.FIRMWARE_MODE[config.path],
+                                 supply_v=args.motor_supply_v, pole_pairs=args.motor_pole_pairs,
+                                 allow_weak=args.motor_allow_weak, log_path=str(args.records) + '.motor.jsonl',
+                                 gains={'velocity_pi': (args.motor_vel_p, args.motor_vel_i),
+                                        'position_p': args.motor_pos_p}, speed_rad_s=args.motor_speed_rad_s)
+    try:
+        bridge = gimbal_bridge.PanBridge(config, feedback=link.feedback, echo=echo, mode=args.gimbal,
+                                         sender=link.sender, sign_check=gimbal_bridge.SignCheck(), link=link)
+    except BaseException:
+        link.close()
+        raise
+    print('Gimbal {}: {}'.format(args.gimbal, 'axis stays disabled with ESTOP latched; reading the pan angle only'
+          if args.gimbal == 'observe' else 'the {} path will be ENABLED and SENT when capture starts'.format(config.path)),
+          flush=True)
+    return bridge
 
 
 def read_timed(capture):
@@ -332,7 +375,11 @@ class Processor:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--engine', required=True)
+    parser.add_argument('--backend', choices=['nano', 'desktop'], default='nano',
+                        help='nano: TensorRT engine; desktop: PyTorch YOLO26s + BoT-SORT on this computer (desktop_processor.py)')
+    parser.add_argument('--engine', help='TensorRT engine (required for --backend nano)')
+    parser.add_argument('--desktop-config', help='Desktop YOLO config; default configs/yolo26s_ball_botsort.json')
+    parser.add_argument('--desktop-device', default='0', help='Desktop torch device, e.g. 0 or cpu')
     parser.add_argument('--tracker-config', default='configs/ball_botsort.json')
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--device', help='V4L2 index/path, or auto for the UGREEN 2b89:5389 image node')
@@ -361,7 +408,29 @@ def main():
     parser.add_argument('--profile-capture', action='store_true', help='Bounded 80x45 grayscale probe for optical latency measurements')
     parser.add_argument('--diagnostics-dir', type=Path, help='Save up to 5 original PNG frames and their observations')
     parser.add_argument('--probe-image', type=Path, help='One static-image model probe before opening capture; writes .probe.json')
+    parser.add_argument('--gimbal', choices=['off', 'dry-run', 'observe', 'serial'], default='off',
+                        help='dry-run: plan pan TARGET lines, no serial port; observe: read the real pan angle '
+                             'with the axis disabled and ESTOP latched; serial: enable the axis and send the active line')
+    parser.add_argument('--gimbal-print', action='store_true', help='Print every planned pan command')
+    parser.add_argument('--gimbal-port', default='auto', help='STM32 ST-LINK serial device; auto finds it')
+    parser.add_argument('--motor-supply-v', type=float, default=12., help='Actual motor supply voltage for CONFIG')
+    parser.add_argument('--motor-pole-pairs', type=int, default=11)
+    parser.add_argument('--motor-allow-weak', action='store_true', help='Accept a weak encoder magnet (tested rigs only)')
+    parser.add_argument('--motor-pos-p', type=float, default=20., help='Serial: position P (camera-mounted step test)')
+    parser.add_argument('--motor-vel-p', type=float, default=.4, help='Serial: velocity P')
+    parser.add_argument('--motor-vel-i', type=float, default=1., help='Serial: velocity I (8 oscillated with the camera)')
+    parser.add_argument('--motor-speed-rad-s', type=float, default=8., help='Serial: firmware LIMIT speed (rad/s)')
+    gimbal_bridge = load_sibling('gimbal_bridge')
+    gimbal_bridge.add_pan_arguments(parser)
     args = parser.parse_args()
+    desktop = None
+    if args.backend == 'nano' and not args.engine:
+        parser.error('--backend nano requires --engine')
+    if args.backend == 'desktop':
+        if args.roi or args.flow_roi or args.probe_image:
+            parser.error('--backend desktop processes the full frame; --roi, --flow-roi and --probe-image are Nano-only')
+        desktop = load_sibling('desktop_processor')
+        desktop.alias_nano_desktop()  # photo binding / calibration helpers use the original toad_vision modules
     if args.flow_roi and not args.roi:
         parser.error('--flow-roi requires --roi')
     if not 0 <= args.threshold <= 1 or not math.isfinite(args.max_age_ms) or args.max_age_ms <= 0 or not math.isfinite(args.seconds) or args.seconds < 0:
@@ -411,14 +480,39 @@ def main():
                                          args.photo_mapping, args.capture_mode)
     elif args.photo_mapping:
         parser.error('--photo-mapping requires --photo-profile')
+    pan_config = None
+    if args.gimbal != 'off':
+        if args.gimbal == 'serial' and args.pan_sign is None:
+            parser.error('--gimbal serial requires an explicit --pan-sign (check it first with --gimbal observe)')
+        try:
+            pan_config = gimbal_bridge.config_from_args(args)
+        except ValueError as error:
+            parser.error(str(error))
+        if args.gimbal == 'serial' and (not 0 < args.motor_speed_rad_s <= 8 or
+                                        pan_config.max_rate_rad_s > args.motor_speed_rad_s):
+            parser.error('--pan-max-rate-deg-s must not exceed --motor-speed-rad-s (<= 8): '
+                         'the board rejects faster rates and the link would ESTOP')
+        if args.gimbal != 'dry-run' and Path(str(args.records) + '.motor.jsonl').exists():
+            parser.error('Choose a new records file; its .motor.jsonl sidecar already exists')
+        # Run finally blocks (ESTOP, records summary) on SIGTERM as well.
+        signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
     cv2.setNumThreads(args.opencv_threads)
-    print('Loading TensorRT engine...', flush=True)
-    processor = Processor(args.engine, args.tracker_config, args.threshold, calibration, roi=args.roi, photo_binding=photo_binding,detector_blur_sigma=args.detector_blur_sigma,flow_roi=args.flow_roi)
+    if desktop is not None:
+        print('Loading desktop PyTorch YOLO backend...', flush=True)
+        processor = desktop.DesktopProcessor(args.desktop_config, args.threshold, calibration, photo_binding,
+                                             args.detector_blur_sigma, args.desktop_device)
+        args.engine, args.tracker_config = str(processor.model_path), str(processor.config_path)  # hashed in metadata
+    else:
+        print('Loading TensorRT engine...', flush=True)
+        processor = Processor(args.engine, args.tracker_config, args.threshold, calibration, roi=args.roi, photo_binding=photo_binding,detector_blur_sigma=args.detector_blur_sigma,flow_roi=args.flow_roi)
     reader = None
     capture = None
     preview = None
+    bridge = None
     try:
-        print('Warming TensorRT before opening capture...', flush=True)
+        if pan_config is not None:
+            bridge = open_bridge(args, gimbal_bridge, pan_config)
+        print('Warming the detector before opening capture...', flush=True)
         processor.warmup()
         if args.probe_image:
             from vision import decode_one2one
@@ -472,6 +566,7 @@ def main():
         completions = deque(maxlen=30)
         with args.records.open('x') as records:
             records.write(json.dumps({'type': 'metadata', 'simulation': pace is not None,
+                'backend': args.backend, 'processor_metadata': getattr(processor, 'metadata', None),
                 'engine_sha256': file_sha256(args.engine),
                 'input_shape': list(processor.engine.input_shape), 'threshold': args.threshold,
                 'tracker_config': json.loads(Path(args.tracker_config).read_text()),
@@ -488,7 +583,10 @@ def main():
                 'runtime_file_sha256': {name: file_sha256(Path(__file__).with_name(name))
                     for name in ('realtime.py','live_preview.py','live_preview.html','trt_runtime.py','vision.py','tracking.py')},
                 'capture_timestamp_basis': 'host monotonic after read; exposure/driver buffering unmeasured',
-                'max_age_ms': args.max_age_ms, 'roi_enabled': args.roi, 'queue_capacity': 1, 'control_eligible': False}) + '\n')
+                'max_age_ms': args.max_age_ms, 'roi_enabled': args.roi, 'queue_capacity': 1, 'control_eligible': False,
+                'gimbal': bridge.metadata if bridge else {'mode': 'off'}}) + '\n')
+            if bridge:
+                bridge.start()  # observe: begin POS polling; serial: ENABLE, then poll and send
             while not args.seconds or time.monotonic()-start < args.seconds:
                 packet = reader.get(after)
                 if packet is None:
@@ -496,6 +594,8 @@ def main():
                         if reader.error:
                             raise RuntimeError(reader.error)
                         break
+                    if bridge:
+                        bridge.tick(time.monotonic())  # velocity path: stop when frames stop
                     continue
                 sequence, arrived, frame, capture_metrics = packet
                 if size and (frame.shape[1],frame.shape[0]) != size:
@@ -510,6 +610,8 @@ def main():
                 completions.append(completed)
                 row['result_rate_hz'] = (len(completions)-1)/(completions[-1]-completions[0]) if len(completions)>1 else None
                 row = fresh_state(row, completed, args.max_age_ms)
+                if bridge:
+                    row['gimbal'] = bridge.update(row, time.monotonic())
                 row['capture_read_ms'] = capture_metrics['read_call_ms']
                 row['capture_grab_ms'] = capture_metrics.get('grab_ms')
                 row['capture_decode_ms'] = capture_metrics.get('decode_ms')
@@ -539,10 +641,13 @@ def main():
             elapsed = time.monotonic()-start
             summary = {'type': 'summary', 'processed': count, 'skipped_frames': dropped, 'wall_seconds': elapsed,
                 'results_per_second': count/elapsed, 'simulation': pace is not None,
-                'scope': 'Host read completion to result; not exposure-to-output latency'}
+                'scope': 'Host read completion to result; not exposure-to-output latency',
+                'gimbal': bridge.summary() if bridge else None}
             records.write(json.dumps(summary)+'\n')
             print(json.dumps(summary), flush=True)
     finally:
+        if bridge:
+            bridge.close()  # observe/serial: stop threads and send ESTOP before anything else
         if reader:
             reader.close()
         elif capture is not None:

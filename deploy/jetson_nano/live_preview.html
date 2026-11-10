@@ -1,10 +1,149 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Toad · Nano live</title><style>
-:root{color-scheme:dark}body{background:#0c110d;color:#dbe1d5;font:16px monospace;max-width:1100px;margin:32px auto;padding:0 20px}h1{font-size:22px;color:#b5d968}header{border-bottom:1px solid #303b2d;padding-bottom:18px}main{display:grid;grid-template-columns:2fr 1fr;gap:24px;margin-top:24px}#frame{width:100%;height:auto;background:#182017;display:block}aside{border:1px solid #303b2d;padding:20px}#status{font-size:28px}dl{display:grid;grid-template-columns:1fr 1fr;gap:20px 8px}dd{margin:0;text-align:right}p{line-height:1.6;color:#9ba791}strong{color:#b5d968}#notice{color:#ebba75}@media(max-width:700px){main{grid-template-columns:1fr}}
-</style><header><h1>THE TOAD / NANO LIVE</h1><span id="mode">Waiting for capture</span><p id="model"></p></header>
-<main><section><canvas id="frame" width="640" height="360" aria-label="Latest processed frame"></canvas><p>Latest frame only. Frames skipped during inference are counted below.</p></section><aside><div id="status">Waiting</div><dl><dt>Capture sequence</dt><dd id="seq">—</dd><dt>Skipped frames</dt><dd id="dropped">—</dd><dt>Host frame age</dt><dd id="age">—</dd><dt>Results per second</dt><dd id="rate">—</dd><dt>Inference + processing</dt><dd id="cost">—</dd><dt>Selected confidence</dt><dd id="score">—</dd><dt title="Unfiltered maximum model score for class sports ball; diagnostic only, not a selected observation">Raw ball score</dt><dd id="raw-score">—</dd><dt>Pixel speed</dt><dd id="speed">—</dd><dt>Yaw rate deg/s</dt><dd id="yaw">—</dd></dl><p id="notice"></p></aside></main>
-<p>Host frame age starts when Nano receives a frame. Exposure, USB and driver buffering are not included. Angular rates require matching live-camera calibration. No motor commands.</p>
+:root{color-scheme:dark;--bg:#0c110d;--panel:#121912;--line:#303b2d;--text:#dbe1d5;--muted:#9ba791;--accent:#b5d968;--warn:#ebba75;--bad:#f29b8d;--cyan:#7cc6d8;--raw:#6f7d68}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--text);font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;max-width:1500px;margin:24px auto;padding:0 16px}
+h1{font-size:20px;color:var(--accent);margin:0 0 4px}h2{font-size:12px;letter-spacing:.08em;color:var(--muted);margin:0 0 8px;font-weight:normal}
+header{border-bottom:1px solid var(--line);padding-bottom:12px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline}header p{margin:0;color:var(--muted)}
+#banner{margin-left:auto;padding:4px 10px;border:1px solid var(--warn);color:var(--warn)}#banner.off{border-color:var(--line);color:var(--muted)}
+main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;margin-top:16px}@media(max-width:1000px){main{grid-template-columns:1fr}}
+#frame{width:100%;height:auto;background:#182017;display:block}.note{color:var(--muted);margin:6px 0 0}
+#status{font-size:26px;margin-bottom:8px}.chain{display:flex;flex-direction:column;gap:0}
+.stage{background:var(--panel);border:1px solid var(--line);padding:8px 12px;position:relative}.stage+.stage{margin-top:14px}
+.stage+.stage::before{content:'↓';position:absolute;top:-15px;left:18px;color:var(--muted);font-size:12px}
+.stage h2{display:flex;justify-content:space-between;margin-bottom:4px}.stage h2 span{color:var(--text)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:1px 12px;margin:0}dt{color:var(--muted)}dd{margin:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.paths{display:grid;grid-template-columns:1fr 1fr;gap:10px}.paths .stage{margin-top:0}.paths .stage::before{content:none}
+.badge{font-size:11px;padding:0 6px;border:1px solid var(--line);color:var(--muted)}.badge.active{border-color:var(--accent);color:var(--accent)}
+.cmd{display:block;margin:4px 0 6px;padding:4px 6px;background:#0a0e0a;border:1px solid var(--line);color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmd.hold{color:var(--muted)}.cmd.stop{color:var(--bad)}
+.charts{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:1000px){.charts{grid-template-columns:1fr}}
+.chart{background:var(--panel);border:1px solid var(--line);padding:8px 12px}.chart canvas{width:100%;height:220px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:12px;margin-top:4px}.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+.latency{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);padding:8px 12px}#bar{display:flex;height:26px;margin:6px 0;background:#0a0e0a}#bar div{height:100%;min-width:1px;border-right:1px solid var(--bg)}
+#notice{color:var(--warn);min-height:1.4em}
+</style>
+<header><h1>THE TOAD / NANO LIVE</h1><span id="mode">Waiting for capture</span><p id="model"></p><span id="banner" class="off">Gimbal planner off</span></header>
+<main>
+<section><canvas id="frame" width="640" height="360" aria-label="Latest processed frame"></canvas>
+<p class="note">Latest frame only. Frames skipped during inference are counted in Capture. Host frame age starts when the Nano receives a frame; exposure, HDMI, USB and driver buffering are not included.</p><p id="notice"></p></section>
+<aside><div id="status">Waiting</div><div class="chain">
+<div class="stage"><h2>1 · CAPTURE</h2><dl><dt>Capture sequence</dt><dd id="seq">—</dd><dt>Skipped frames</dt><dd id="dropped">—</dd><dt>Host frame age</dt><dd id="age">—</dd><dt>Results per second</dt><dd id="rate">—</dd><dt>Read call · queue wait</dt><dd id="read">—</dd></dl></div>
+<div class="stage"><h2>2 · DETECT <span id="region">—</span></h2><dl><dt>Inference + processing</dt><dd id="cost">—</dd><dt title="Unfiltered maximum model score for class sports ball; diagnostic only">Raw ball score</dt><dd id="raw-score">—</dd><dt>Detections before tracker</dt><dd id="dets">—</dd></dl></div>
+<div class="stage"><h2>3 · TRACK + SELECT <span id="ident">—</span></h2><dl><dt>Selected confidence</dt><dd id="score">—</dd><dt>Selection state</dt><dd id="state">—</dd></dl></div>
+<div class="stage"><h2>4 · PIXEL MOTION</h2><dl><dt>Pixel speed</dt><dd id="speed">—</dd><dt>Velocity x, y</dt><dd id="vxy">—</dd><dt>Filter status</dt><dd id="mstatus">—</dd></dl></div>
+<div class="stage"><h2>5 · CAMERA ANGLE <span id="calq">—</span></h2><dl><dt>Bearing (right +)</dt><dd id="bearing">—</dd><dt>Yaw rate deg/s</dt><dd id="yaw">—</dd><dt>Reason</dt><dd id="areason">—</dd></dl></div>
+<div class="stage"><h2>6 · PAN PLANNER <span id="preason">—</span></h2><dl><dt>Prediction horizon</dt><dd id="horizon">—</dd><dt>Motor pan angle</dt><dd id="feedback">—</dd><dt>Motor state</dt><dd id="motor-state">—</dd><dt title="Turn the gimbal by hand with the ball still; slope near +1/-1 gives --pan-sign, magnitude near 1 checks calibration">Sign check slope</dt><dd id="sign-check">—</dd><dt>Link</dt><dd id="link">—</dd><dt>Target angle raw → smooth</dt><dd id="tangle">—</dd><dt>Target rate raw → smooth</dt><dd id="trate">—</dd><dt>Predicted target now</dt><dd id="tnow">—</dd></dl></div>
+<div class="paths">
+<div class="stage" id="pos-card"><h2>7a · POSITION <span class="badge" id="pos-badge">compare</span></h2><code class="cmd hold" id="pos-command">—</code><dl><dt>Angle</dt><dd id="pos-angle">—</dd><dt>Feed-forward</dt><dd id="pos-rate">—</dd><dt>Limits</dt><dd id="pos-clamp">—</dd></dl></div>
+<div class="stage" id="vel-card"><h2>7b · VELOCITY <span class="badge" id="vel-badge">compare</span></h2><code class="cmd hold" id="vel-command">—</code><dl><dt>ω</dt><dd id="vel-rate">—</dd><dt>Angle error</dt><dd id="vel-error">—</dd><dt>Limits</dt><dd id="vel-clamp">—</dd></dl></div>
+</div></div></aside>
+<section class="charts">
+<div class="chart"><h2>PAN ANGLE · deg · last 15 s</h2><canvas id="angle-chart" aria-label="Pan angle samples"></canvas><div class="legend"><span><i style="background:var(--raw)"></i>target raw (t_c)</span><span><i style="background:var(--accent)"></i>target smoothed (t_c)</span><span><i style="background:var(--warn)"></i>POSITION command</span><span><i style="background:var(--text)"></i>motor pan (observe/serial)</span></div></div>
+<div class="chart"><h2>PAN RATE · deg/s · last 15 s</h2><canvas id="rate-chart" aria-label="Pan rate samples"></canvas><div class="legend"><span><i style="background:var(--raw)"></i>target rate raw</span><span><i style="background:var(--accent)"></i>target rate smoothed</span><span><i style="background:var(--cyan)"></i>VELOCITY command ω</span><span><i style="background:var(--bad)"></i>ω stop</span></div></div>
+</section>
+<section class="latency"><h2>LATEST FRAME · HOST-SIDE STAGES · ms <span id="lat-total"></span></h2><div id="bar"></div><div class="legend" id="bar-legend"></div></section>
+</main>
 <script>
-let current=null,receivedAt=0,lastSequence=-1;const el=id=>document.getElementById(id);function render(){if(!current)return;const r=current,age=r.host_frame_age_ms+performance.now()-receivedAt,fresh=r.fresh&&age<=r.max_age_ms;el('status').textContent=fresh?(r.target_found?'Tracking B1':'No ball'):'Stale';el('status').style.color=fresh?'#b5d968':'#f29b8d';el('age').textContent=age.toFixed(0)+' ms';el('rate').textContent=fresh&&r.result_rate_hz!==null?r.result_rate_hz.toFixed(2):'—';el('score').textContent=fresh&&r.selected?r.selected.confidence.toFixed(2):'—';el('raw-score').textContent=fresh&&r.detector_diagnostics?r.detector_diagnostics.raw_max_ball_score.toFixed(3):'—';el('speed').textContent=fresh&&r.target_found&&r.motion.status==='observed'?r.motion.speed_px_s.toFixed(1)+' px/s':'—';el('yaw').textContent=fresh&&r.angular_motion.status==='available'?r.angular_motion.yaw_rate_deg_s.toFixed(2):'—';el('notice').textContent=fresh?((r.angular_motion.approximate?'Approximate photo calibration · ':'')+r.angular_motion.reason):'Latest result exceeded the freshness limit.';}
-async function poll(){const requestStartedAt=performance.now();try{const response=await fetch('/api/latest?after='+String(lastSequence),{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();if(data.result){const row=data.result;if(row.sequence!==lastSequence){const decoded=new Image();await new Promise((resolve,reject)=>{decoded.onload=resolve;decoded.onerror=reject;decoded.src='data:image/jpeg;base64,'+data.image_base64;});const canvas=el('frame');canvas.width=decoded.naturalWidth;canvas.height=decoded.naturalHeight;canvas.getContext('2d').drawImage(decoded,0,0);lastSequence=row.sequence;}current=row;receivedAt=requestStartedAt+(data.server_wait_ms||0);el('mode').textContent=current.simulation?'PACED VIDEO SIMULATION · Nano inference':'LIVE CAPTURE · Nano inference';el('model').textContent=current.engine_name+' · '+(current.tracker_name||'botsort')+(current.optical_flow_roi&&current.optical_flow_roi.enabled?' · target flow ROI':'')+' · B1 ≥'+current.selection_threshold.toFixed(2)+(current.detector_blur_sigma?' · Screen smoothing σ='+current.detector_blur_sigma.toFixed(1)+' px':'');el('seq').textContent=current.sequence;el('dropped').textContent=current.skipped_frames;el('cost').textContent=current.timings_ms.total.toFixed(1)+' ms';render();}}catch(e){el('notice').textContent='Connection unavailable';}finally{setTimeout(poll,10);}}setInterval(render,100);poll();
+const el=id=>document.getElementById(id),DEG=180/Math.PI,WINDOW_S=15,samples=[];
+let current=null,receivedAt=0,lastSequence=-1;
+const css=name=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const num=(v,d=1,unit='')=>typeof v==='number'&&isFinite(v)?v.toFixed(d)+unit:'—';
+const deg=(v,d=2,unit='°')=>typeof v==='number'&&isFinite(v)?(v*DEG>=0?'+':'')+(v*DEG).toFixed(d)+unit:'—';
+function set(id,text){el(id).textContent=text;}
+function blank(ids){ids.forEach(id=>set(id,'—'));}
+function remember(r){
+  const g=r.gimbal,t=r.capture_monotonic_s;if(typeof t!=='number')return;
+  const p={t,raw:null,smooth:null,pos:null,rraw:null,rsmooth:null,vel:null,stop:false,motor:null};
+  if(g&&g.motor&&g.mode!=='dry_run'&&typeof g.motor.position_rad==='number')p.motor=g.motor.position_rad*DEG;
+  if(g&&g.target){p.raw=g.target.raw_angle_rad*DEG;p.smooth=g.target.smooth_angle_rad*DEG;p.rraw=g.target.raw_rate_rad_s*DEG;p.rsmooth=g.target.smooth_rate_rad_s*DEG;}
+  if(g&&g.position&&g.position.action==='send')p.pos=g.position.angle_rad*DEG;
+  if(g&&g.velocity&&g.velocity.action==='send'){p.vel=g.velocity.rate_rad_s*DEG;p.stop=g.velocity.reason==='stop';}
+  samples.push(p);while(samples.length&&samples[0].t<t-WINDOW_S-5)samples.shift();
+}
+function niceSpan(values,minimum){let m=minimum;values.forEach(v=>{if(v!==null&&isFinite(v))m=Math.max(m,Math.abs(v));});const steps=[1,2,5];let s=1;while(true){for(const k of steps){if(k*s>=m*1.1)return k*s;}s*=10;}}
+function drawChart(id,series,minimum){
+  const canvas=el(id),ratio=window.devicePixelRatio||1,w=canvas.clientWidth,h=canvas.clientHeight;
+  if(canvas.width!==Math.round(w*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);}
+  const c=canvas.getContext('2d');c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,w,h);
+  const left=44,right=8,top=8,bottom=20,pw=w-left-right,ph=h-top-bottom;
+  const latest=samples.length?samples[samples.length-1].t:0,drift=current?(performance.now()-receivedAt)/1000:0;
+  const xs=t=>left+pw*(1+((t-latest)-drift)/WINDOW_S);
+  const span=niceSpan(samples.flatMap(p=>series.map(s=>p[s.key])),minimum),ys=v=>top+ph*(.5-v/(2*span));
+  c.font='11px ui-monospace,monospace';c.fillStyle=css('--muted');c.strokeStyle=css('--line');c.lineWidth=1;
+  [-span,-span/2,0,span/2,span].forEach(v=>{const y=ys(v);c.beginPath();c.moveTo(left,y);c.lineTo(w-right,y);c.stroke();c.fillText((v>0?'+':'')+v,2,y+4);});
+  for(let s=0;s<=WINDOW_S;s+=5){const x=left+pw*(1-s/WINDOW_S);c.fillText(s?'-'+s+'s':'now',x-12,h-4);}
+  c.save();c.beginPath();c.rect(left,top,pw,ph);c.clip();
+  series.forEach(s=>{c.strokeStyle=css(s.color);c.lineWidth=s.width;c.setLineDash(s.dash||[]);c.beginPath();let open=false;
+    let lastT=null;samples.forEach(p=>{const v=p[s.key];if(v===null||!isFinite(v)){open=false;return;}const x=xs(p.t),y=ys(v);if(open&&p.t-lastT<=1)c.lineTo(x,y);else c.moveTo(x,y);open=true;lastT=p.t;});c.stroke();
+    if(s.dots){c.fillStyle=css(s.color);samples.forEach(p=>{const v=p[s.key];if(v!==null&&isFinite(v)&&!(s.skip&&s.skip(p))){c.fillRect(xs(p.t)-1.5,ys(v)-1.5,3,3);}});}
+    if(s.stops){c.fillStyle=css('--bad');samples.forEach(p=>{if(p.stop){c.beginPath();c.arc(xs(p.t),ys(0),4,0,7);c.fill();}});}});
+  c.restore();c.setLineDash([]);
+}
+function drawCharts(){
+  drawChart('angle-chart',[{key:'raw',color:'--raw',width:1},{key:'smooth',color:'--accent',width:2},{key:'pos',color:'--warn',width:1.5,dash:[5,3],dots:true},{key:'motor',color:'--text',width:1.5}],5);
+  drawChart('rate-chart',[{key:'rraw',color:'--raw',width:1},{key:'rsmooth',color:'--accent',width:2},{key:'vel',color:'--cyan',width:1.5,dots:true,stops:true,skip:p=>p.stop}],20);
+}
+const STAGES=[['capture read (before t_c)','capture_read_ms','#4a5747'],['queue wait','queue_wait_ms','#6f7d68'],['preprocess','preprocess','#7cc6d8'],['inference','inference_with_copies','#b5d968'],['decode','decode','#8fb35a'],['tracker','tracker','#ebba75'],['motion + angle','motion_geometry','#d39a5e'],['preview encode','preview_encode_publish_ms','#9b8fd8']];
+function drawLatency(r){
+  const values=STAGES.map(([label,key,color])=>[label,(r.timings_ms&&key in r.timings_ms)?r.timings_ms[key]:r[key],color]).filter(v=>typeof v[1]==='number'&&isFinite(v[1]));
+  const total=values.reduce((a,v)=>a+v[1],0)||1;
+  el('bar').innerHTML='';el('bar-legend').innerHTML='';
+  values.forEach(([label,ms,color])=>{const d=document.createElement('div');d.style.width=(100*ms/total)+'%';d.style.background=color;d.title=label+' '+ms.toFixed(1)+' ms';el('bar').appendChild(d);
+    const s=document.createElement('span');s.innerHTML='<i style="background:'+color+'"></i>';s.appendChild(document.createTextNode(label+' '+ms.toFixed(1)));el('bar-legend').appendChild(s);});
+  const g=r.gimbal,h=g&&g.input&&g.input.horizon_s;
+  set('lat-total','· sum '+total.toFixed(0)+' ms'+(typeof h==='number'?' · planner horizon '+(h*1000).toFixed(0)+' ms (+ capture lead)':''));
+}
+const MODE_LABEL={dry_run:'dry-run',observe:'observe',serial:'SENDING'};
+function renderPath(prefix,result,active,fresh,mode){
+  el(prefix+'-badge').textContent=active?'ACTIVE · '+(MODE_LABEL[mode]||mode):'compare';el(prefix+'-badge').className='badge'+(active?' active':'');
+  const cmd=el(prefix+'-command');
+  if(!fresh||!result){cmd.textContent='—';cmd.className='cmd hold';return false;}
+  if(result.action==='send'){cmd.textContent=result.command;cmd.className='cmd'+(result.reason==='stop'?' stop':'');}
+  else{cmd.textContent='hold · '+result.reason;cmd.className='cmd hold';}
+  set(prefix+'-clamp',result.reason==='stop'?'stop: '+result.cause:(result.clamped&&result.clamped.length?result.clamped.join(' + '):(result.action==='send'?'none':'—')));
+  return true;
+}
+function render(){
+  if(!current)return;const r=current,age=r.host_frame_age_ms+performance.now()-receivedAt,fresh=r.fresh&&age<=r.max_age_ms;
+  set('status',fresh?(r.target_found?'Tracking B1':'No ball'):'Stale');el('status').style.color=fresh?css('--accent'):css('--bad');
+  set('age',age.toFixed(0)+' ms');set('rate',fresh&&r.result_rate_hz!==null?r.result_rate_hz.toFixed(2):'—');
+  set('read',num(r.capture_read_ms)+' · '+num(r.queue_wait_ms,1,' ms'));
+  set('region',r.detector_region?r.detector_region.mode:'—');
+  const dets=r.detector_diagnostics;set('raw-score',fresh&&dets?dets.raw_max_ball_score.toFixed(3):'—');set('dets',fresh&&dets&&dets.before_tracker?String(dets.before_tracker.length):'—');
+  const s=fresh?r.selected:null;set('score',s?s.confidence.toFixed(2):'—');set('ident',s?(s.logical_target_id||'?')+' · T'+(s.track_id===null?'—':s.track_id):'—');set('state',fresh?r.state:'stale');
+  const m=r.motion||{},observed=fresh&&r.target_found&&m.status==='observed';
+  set('speed',observed?m.speed_px_s.toFixed(1)+' px/s':'—');set('vxy',observed&&m.velocity_px_s?m.velocity_px_s.map(v=>v.toFixed(1)).join(', '):'—');set('mstatus',fresh?m.status||'—':'—');
+  const a=r.angular_motion||{},available=fresh&&a.status==='available';
+  set('yaw',available?a.yaw_rate_deg_s.toFixed(2):'—');set('bearing',available?deg(a.bearing_yaw_rad_filtered):'—');set('areason',fresh?a.reason||'—':'stale');
+  set('calq',a.calibration_quality?(a.approximate?'approx · ':'')+a.calibration_quality:'—');
+  const g=r.gimbal;
+  const banner=el('banner');
+  if(!g){banner.textContent='Gimbal planner off';banner.className='off';banner.style.cssText='';}
+  else if(g.mode==='serial'){const failed=g.link&&g.link.failure;banner.textContent=(failed?'SERIAL STOPPED · ':'SERIAL · SENDING TO MOTOR · ')+g.active_path+' path · axis '+g.axis;banner.className='';banner.style.cssText='border-color:var(--bad);color:var(--bad)';}
+  else if(g.mode==='observe'){banner.textContent='OBSERVE · motor read-only, ESTOP latched · '+g.active_path+' path planned, not sent';banner.className='';banner.style.cssText='border-color:var(--cyan);color:var(--cyan)';}
+  else{banner.textContent='DRY-RUN · '+g.active_path+' path active · axis '+g.axis+' · commands planned, not sent';banner.className='';banner.style.cssText='';}
+  const gfresh=fresh&&!!g;
+  blank(['horizon','feedback','motor-state','sign-check','link','tangle','trate','tnow','pos-angle','pos-rate','pos-clamp','vel-rate','vel-error','vel-clamp']);
+  set('preason',g?(gfresh?g.reason:'stale'):'off');
+  if(gfresh&&g.input&&typeof g.input.horizon_s==='number')set('horizon',(g.input.horizon_s*1000).toFixed(0)+' ms');
+  const mo=g&&g.motor;
+  if(gfresh&&mo){
+    set('feedback',mo.position_rad===null?'—':deg(mo.position_rad)+(mo.age_s===null?' · fixed':' · '+(mo.age_s*1000).toFixed(0)+' ms old'));
+    set('motor-state',mo.failure?'FAILED: '+mo.failure:(g.mode==='dry_run'?'dry-run fixed 0':(mo.enabled?'enabled':'disabled')+' · fault '+mo.fault+' · POS '+num(mo.poll_ms)+' ms'));
+  }
+  const sc=g&&g.sign_check;
+  if(gfresh&&sc)set('sign-check',sc.slope===null?'turn by hand · '+sc.pairs+' pairs':num(sc.slope,2)+' → sign '+(sc.suggested_sign===null?'unclear':(sc.suggested_sign>0?'+1':'-1'))+' · '+sc.pairs+' pairs');
+  const lk=g&&g.link;
+  if(gfresh&&lk)set('link',lk.failure?'STOPPED: '+lk.failure:'acked '+lk.acked+' · replaced '+lk.replaced+' · ack '+num(lk.ack_ms,1,' ms'));
+  else if(gfresh)set('link',g.mode==='serial'?'—':'not sending');
+  if(gfresh&&g.target){const t=g.target;set('tangle',deg(t.raw_angle_rad)+' → '+deg(t.smooth_angle_rad));set('trate',deg(t.raw_rate_rad_s,1,'')+' → '+deg(t.smooth_rate_rad_s,1,'/s'));set('tnow',deg(t.predicted_angle_rad));}
+  if(renderPath('pos',g&&g.position,g&&g.active_path==='position',gfresh,g&&g.mode)&&g.position.action==='send'){set('pos-angle',deg(g.position.angle_rad));set('pos-rate',deg(g.position.rate_rad_s,1,'°/s'));}
+  if(renderPath('vel',g&&g.velocity,g&&g.active_path==='velocity',gfresh,g&&g.mode)&&g.velocity.action==='send'){set('vel-rate',deg(g.velocity.rate_rad_s,1,'°/s'));set('vel-error',deg(g.velocity.error_rad));}
+  set('notice',fresh?((a.approximate?'Approximate photo calibration · ':'')+(a.reason||'')):'Latest result exceeded the freshness limit.');
+  drawCharts();
+}
+async function poll(){const requestStartedAt=performance.now();try{const response=await fetch('/api/latest?after='+String(lastSequence),{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();if(data.result){const row=data.result;if(row.sequence!==lastSequence){const decoded=new Image();await new Promise((resolve,reject)=>{decoded.onload=resolve;decoded.onerror=reject;decoded.src='data:image/jpeg;base64,'+data.image_base64;});const canvas=el('frame');canvas.width=decoded.naturalWidth;canvas.height=decoded.naturalHeight;canvas.getContext('2d').drawImage(decoded,0,0);lastSequence=row.sequence;remember(row);drawLatency(row);}current=row;receivedAt=requestStartedAt+(data.server_wait_ms||0);
+  el('mode').textContent=current.replay?'RECORD REPLAY · planner recomputed on this computer':(current.simulation?'PACED VIDEO SIMULATION · ':'LIVE CAPTURE · ')+(current.processor==='desktop'?'desktop inference':'Nano inference');
+  el('model').textContent=current.engine_name+' · '+(current.tracker_name||'botsort')+(current.optical_flow_roi&&current.optical_flow_roi.enabled?' · target flow ROI':'')+' · B1 ≥'+current.selection_threshold.toFixed(2)+(current.detector_blur_sigma?' · Screen smoothing σ='+current.detector_blur_sigma.toFixed(1)+' px':'');
+  set('seq',current.sequence);set('dropped',current.skipped_frames);set('cost',current.timings_ms.total.toFixed(1)+' ms');render();}}catch(e){set('notice','Connection unavailable');}finally{setTimeout(poll,10);}}
+setInterval(render,100);poll();
 </script></html>

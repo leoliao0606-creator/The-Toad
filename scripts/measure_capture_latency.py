@@ -12,6 +12,8 @@ by the capture frame period (16.7 ms at 60 FPS).
 
 Example:
   python scripts/measure_capture_latency.py --device /dev/video4 --trials 20
+  # iPhone DroidCam MJPEG over USB (after `iproxy 4747:4747`):
+  python scripts/measure_capture_latency.py --device http://127.0.0.1:4747/video --trials 20
 Press Esc in the flashing window to abort.
 """
 
@@ -87,15 +89,23 @@ def main() -> int:
     args = parser.parse_args()
     width, height = (int(v) for v in args.size.lower().split("x"))
 
+    # A URL (e.g. a phone app's MJPEG stream) is read with FFmpeg; the sender fixes its
+    # size and rate, so --size/--fps/--fourcc apply only to V4L2 devices.
+    is_stream = "://" in args.device
     source = int(args.device) if args.device.isdigit() else args.device
-    capture = cv2.VideoCapture(source, cv2.CAP_V4L2 if platform.system() == "Linux" else cv2.CAP_ANY)
+    if is_stream:
+        backend = cv2.CAP_FFMPEG
+    else:
+        backend = cv2.CAP_V4L2 if platform.system() == "Linux" else cv2.CAP_ANY
+    capture = cv2.VideoCapture(source, backend)
     if not capture.isOpened():
         print(f"Cannot open {args.device}; close other programs using it", file=sys.stderr)
         return 1
-    capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*args.fourcc.upper()))
-    capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-    capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
-    capture.set(cv2.CAP_PROP_FPS, args.fps)
+    if not is_stream:
+        capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*args.fourcc.upper()))
+        capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+        capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+        capture.set(cv2.CAP_PROP_FPS, args.fps)
     grabber = Grabber(capture)
     grabber.start()
 
@@ -147,6 +157,7 @@ def main() -> int:
     finally:
         grabber.running = False
         grabber.join(timeout=2)
+        frame_size = f"{int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))}x{int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))}"
         capture.release()
         cv2.destroyAllWindows()
 
@@ -154,7 +165,9 @@ def main() -> int:
     arrivals = [a for a, _ in grabber.frames]
     receive_fps = (len(arrivals) - 1) / (arrivals[-1] - arrivals[0]) if len(arrivals) > 1 else None
     report = {
-        "device": args.device, "requested": {"size": args.size, "fps": args.fps, "fourcc": args.fourcc},
+        "device": args.device,
+        "requested": None if is_stream else {"size": args.size, "fps": args.fps, "fourcc": args.fourcc},
+        "frame_size": frame_size,
         "receive_fps": receive_fps and round(receive_fps, 2),
         "screen_roi_fraction": round(float(roi.mean()), 3),
         "levels": {"black": round(level_black, 1), "white": round(level_white, 1)},
@@ -162,7 +175,9 @@ def main() -> int:
             "median": round(statistics.median(values), 1), "min": min(values), "max": max(values),
             "n": len(values), "missed": len(trials) - len(values)},
         "trials": trials,
-        "includes": "display + camera + HDMI + capture card + USB + decode; display latency not removed",
+        "includes": ("display + phone camera + app JPEG encode + stream transport + decode; display latency not removed"
+                     if is_stream else
+                     "display + camera + HDMI + capture card + USB + decode; display latency not removed"),
     }
     args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / f"latency_{datetime.now():%Y%m%d_%H%M%S}.json"
