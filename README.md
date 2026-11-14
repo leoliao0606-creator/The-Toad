@@ -2,7 +2,7 @@
 
 A smart camera gimbal that helps keep a chosen subject in frame. The first hardware goal is a camera that turns left and right to follow a face.
 
-**Available now:** a local video demo that shows the original recording beside face, person or ball detections.
+**Available now:** a local video demo that shows the original recording beside face, person or ball detections, and a live single-axis pan gimbal that follows a hand-held basketball from the GH5 II camera, on the Jetson Nano or on a laptop ([live gimbal tracking](#live-gimbal-tracking-camera-to-motor)).
 
 **New to the project?** Start with the [visual system guide](docs/visual-guide.md): rendered architecture, frame flow, model alternatives, target states, motion, browser synchronization and experiment evidence. For the measured 12/60 mm photo calibration and its video integration limits, read [distortion and calibration integration](docs/calibration-integration.md).
 
@@ -60,7 +60,124 @@ Both sports-ball configurations now use **single-ball mode at confidence ≥0.50
 
 The **Angular velocity** panel and right-hand overlay show signed camera-relative yaw rate in **deg/s** and **rad/s**. All 19 existing compatible recordings automatically select photo-derived geometry by source hash and their file-level focal snapshot: 12/60 mm use the measured endpoints, while interior settings such as **27 mm** use an explicitly unvalidated endpoint interpolation. Outputs stay **Approximate**, with actual 8/5 endpoint provenance and zero directly measured views at interior settings. These estimates assume constant focal length and a centered crop; they do not compensate zoom or establish video accuracy. Strict video-calibration upload remains available. Three actual observations are required for velocity; missing targets clear rates. See [photo-estimate operation](docs/photo-calibration-estimates.md) and [formulas](docs/angular-velocity.md).
 
+## Live gimbal tracking (camera to motor)
+
+The live chain turns the pan axis so that a hand-held basketball stays in frame. Colours mark the status of each part:
+**green** runs by default in the start scripts, **yellow** is opt-in through a `TOAD_*` variable and has been tested live on the rig, **grey** is implemented but not recommended, and **dashed red** is planned only.
+
+```mermaid
+flowchart TD
+    accTitle: Live Pan Gimbal Chain
+    accDescr: The GH5 II feeds a capture card. The Nano or a laptop detects the ball, the host planner turns it into a base-frame angle, filters it with a Kalman filter and sends ramp set points over serial to the STM32H7, whose position and velocity loops drive the pan motor. The measured motor angle feeds back into the target angle.
+
+    subgraph S1["1 Camera and capture"]
+        cam["GH5 II, 12 mm, lens O.I.S. off<br/>HDMI to UGREEN 15389 capture card"]
+        v4l["V4L2 MJPG read, 2 driver buffers<br/>frozen-frame check: 3 identical frames hold the pan"]
+        cam --> v4l
+    end
+
+    subgraph S2["2 Detect and track"]
+        nano["Nano: TensorRT YOLO26s<br/>640x384 engine, sequential"]
+        fast["Nano fast path: 720p capture, driver timestamps,<br/>448x256 engine, GPU/CPU pipeline, ByteTrack"]
+        lap["Laptop: PyTorch YOLO26s + BoT-SORT"]
+        trk["Single-ball rule: highest confidence<br/>at or above 0.50 becomes target B1"]
+        nano --> trk
+        fast --> trk
+        lap --> trk
+    end
+    v4l --> nano
+    v4l --> fast
+    v4l --> lap
+
+    subgraph S3["3 Pan planner on the host, gimbal_bridge.py"]
+        geo["Undistort the ball centre to a bearing<br/>times the measured bearing scale"]
+        z["Base-frame target angle z =<br/>motor angle at exposure time + bearing"]
+        kf["Constant-velocity Kalman filter on z<br/>innovation gate, decaying rate prediction"]
+        cut["Deceleration cut: a frame behind the<br/>prediction by more than 3 sigma keeps 30% of the rate"]
+        corr["Correction: gain times the remaining error"]
+        dead["Soft deadband 1.5 deg, gain 0.7"]
+        ramp["Ramp set point: catch up over one frame,<br/>then follow the Kalman rate, hold after 250 ms"]
+        geo --> z --> kf --> corr --> ramp
+        cut -.-> kf
+        dead -.-> corr
+    end
+    trk --> geo
+
+    subgraph S4["4 Serial link, gimbal_link.py"]
+        send["TARGET angle + rate, re-sent every 40 ms<br/>ESTOP on every exit path"]
+        poll["POS poll 30-50 Hz,<br/>timestamped motor angle"]
+    end
+    ramp --> send
+
+    subgraph S5["5 STM32H7 firmware, SimpleFOC"]
+        ext["Extrapolate each TARGET with its rate for at most 100 ms<br/>PING watchdog disables the axis"]
+        pos["Position loop P = 20<br/>+ velocity feed-forward"]
+        vel["Velocity PI 1.0 / 1 to voltage<br/>FOC with SVPWM"]
+        mot["Pan motor + AS5600 encoder"]
+        ext --> pos --> vel --> mot
+    end
+    send --> ext
+    mot --> poll --> z
+
+    planA["Planned: pause the predicted rate<br/>for about 0.3 s after a sudden stop"] -.-> kf
+    usbcam["Planned: low-latency camera directly<br/>on the Nano, no HDMI capture"] -.-> v4l
+    notrec["Implemented, not recommended:<br/>still window, feed-forward deadband"] -.-> corr
+
+    classDef live fill:#d9f2d0,stroke:#2e7d32,color:#111
+    classDef optin fill:#fff1bf,stroke:#b8860b,color:#111
+    classDef grey fill:#e6e6e6,stroke:#777,color:#111,stroke-dasharray: 4 3
+    classDef planned fill:#ffffff,stroke:#c62828,color:#111,stroke-dasharray: 6 4
+    class cam,v4l,nano,lap,trk,geo,z,kf,corr,ramp,send,poll,ext,pos,vel,mot live
+    class fast,cut,dead optin
+    class notrec grey
+    class planA,usbcam planned
+```
+
+**Why the loop is built this way.** The camera turns with the motor, so the planner adds the motor angle at the moment of exposure to the ball's bearing. That gives an angle `z` in the fixed base frame, which does not move when the camera turns. The capture lead (time from exposure to frame arrival) and the bearing scale were both measured: a static ball, the pan turned by hand in `observe` mode, and a regression of bearing against motor angle. The Kalman filter estimates the ball's angular rate from `z`. The ramp set point gives the board a continuous trajectory instead of one jump per frame. The firmware extrapolates that trajectory between commands.
+
+| Part | Status | Switch | Measured on this rig |
+| --- | --- | --- | --- |
+| Two V4L2 capture buffers | Default | `TOAD_CAPTURE_BUFFERS` | 1080p screen-to-arrival median 169.9 ms with 2 buffers, 234.6 ms with the driver's 4 |
+| Frozen-frame hold | Default | always on | Added after a frozen capture card drove the pan to its 85 deg limit |
+| TensorRT YOLO26s 640x384 on the Nano | Default | `TOAD_ENGINE_SIZE` | 9.75 results/s sequential, 12.8 pipelined |
+| 720p + 448x256 engine + GPU/CPU pipeline | Opt-in, live-tested | `TOAD_CAPTURE_SIZE=1280x720 TOAD_ENGINE_SIZE=448x256 TOAD_PIPELINE=1` | 15.1 results/s sequential, 24.4 pipelined (about 23.4 in live runs); 95% detection, median score 0.94 |
+| ByteTrack on the Nano | Opt-in, live-tested | `TOAD_TRACKER=bytetrack` | Same 94% detection as BoT-SORT; tracking time 13.7 ms to about 1-5 ms |
+| YOLO26n for the basketball | Rejected | `TOAD_MODEL` | Median ball score 0.09 |
+| Capture lead and bearing scale | Default | `TOAD_PAN_CAPTURE_LEAD_MS`, `TOAD_PAN_BEARING_SCALE` | Nano 1080p 130 ms / 0.84; laptop 80 ms / 0.81; residuals 0.52 / 0.36 deg |
+| Driver capture timestamps | Opt-in, live-tested | `TOAD_PAN_CAPTURE_TIME=driver` | Nano 720p fast path 85 ms / 0.80, residual 0.47 deg |
+| Base-frame Kalman filter, current-rate feed-forward | Default | `TOAD_PAN_RATE_MODE=kalman`, `TOAD_PAN_KALMAN_FEED_FORWARD=current` | Replaced camera-relative rates, which swung the pan +-80 deg |
+| Ramp set point with 40 ms re-send | Default | `TOAD_PAN_SETPOINT_MODE=ramp` | Still-ball wobble 0.77 to 0.28 deg RMS, no set-point jumps between frames |
+| Correction gain 0.5 | Default | `TOAD_PAN_CORRECTION_GAIN` | Gain 1.0 oscillated at about 3 Hz |
+| Soft deadband 1.5 deg with gain 0.7 | Opt-in, live-tested | `TOAD_PAN_CORRECTION_DEADBAND_DEG=1.5 TOAD_PAN_CORRECTION_GAIN=0.7` | Fast path still-ball reversals 8.4 to 4.8 per second |
+| Deceleration cut | Opt-in, live-tested | `TOAD_PAN_KALMAN_STOP_SIGMA=3` | Replay of 19 stops: overshoot 0.73 to 0.39 deg, reversals 3.1 to 1.8 per stop; replaying one live run with and without it gave a smaller gain (2.9 to 2.2) |
+| Firmware PID: velocity PI 1.0 / 1, position P 20 | Default | `TOAD_MOTOR_VEL_P`, `TOAD_MOTOR_VEL_I`, `TOAD_MOTOR_POS_P` | +-10 / +-5 deg steps in about 0.2 s with at most 0.4 deg overshoot; P 12 lagged more (40 vs 30 ms) without less shaking after stops |
+| Still window, feed-forward deadband | Implemented, not recommended | `TOAD_PAN_STILL_WINDOW_MS`, `TOAD_PAN_KALMAN_FF_DEADBAND_DEG_S` | Still window caused 1.9 deg (p90 6 deg) target jumps when it switched |
+
+**Run it.** On the Nano, the fastest tested configuration is:
+
+```bash
+cd ~/toad_desktop
+TOAD_GIMBAL=serial TOAD_PAN_SIGN=1 TOAD_MOTOR_ALLOW_WEAK=1 TOAD_MODEL=yolo26s TOAD_TRACKER=bytetrack \
+TOAD_CAPTURE_SIZE=1280x720 TOAD_ENGINE_SIZE=448x256 TOAD_PIPELINE=1 \
+TOAD_PAN_CAPTURE_TIME=driver TOAD_PAN_CAPTURE_LEAD_MS=85 TOAD_PAN_BEARING_SCALE=0.80 TOAD_MOTOR_POLL_HZ=50 \
+TOAD_PAN_CORRECTION_GAIN=0.7 TOAD_PAN_CORRECTION_DEADBAND_DEG=1.5 TOAD_PAN_KALMAN_STOP_SIGMA=3 \
+bash start_gh5_live.sh auto
+```
+
+On a laptop with the capture card and the ST-LINK plugged in, run `TOAD_GIMBAL=serial TOAD_PAN_SIGN=1 TOAD_MOTOR_ALLOW_WEAK=1 bash scripts/start_desktop_live.sh auto`. The preview is at http://127.0.0.1:8878, and Ctrl+C stops the run and sends ESTOP. To check detection without moving the motor, use `TOAD_GIMBAL=off`. Measure `TOAD_PAN_SIGN` with `TOAD_GIMBAL=observe` before the first serial run.
+
+**Measured limits.**
+- On the Nano the pan still trails a fast hand. The motor is about 4-13 deg behind a ball moving at 30-55 deg/s, depending on the run.
+- Sudden stops can still swing the pan by a few degrees, because the per-frame ball angle jumps after hard stops.
+- The laptop run was smoother: 5.5 / 8.4 deg behind at the same speeds.
+- The Nano supply logs about 70 `soctherm` over-current alarms per 80 s run.
+- The capture card freezes for roughly 10-15 s after a program closes it.
+
+Details, more measurements and command options are in the [Nano deployment notes](deploy/jetson_nano/README.md), with background in [real-time deployment](docs/nano-realtime.md) and [latency optimization](docs/nano-latency-optimization.md).
+
 ## How the pipelines run
+
+These are the offline video viewer's pipelines. The live gimbal chain is described [above](#live-gimbal-tracking-camera-to-motor).
 
 **Each session runs one selected detector/tracker pipeline.** The seven options are alternatives, not seven models running together. Steps connected by `->` execute in order. YuNet and YOLO do not currently detect faces, people and balls in parallel.
 
@@ -199,7 +316,7 @@ Videos, model weights and generated results are excluded from Git. The file-by-f
 
 ## Current limits
 
-Tracking can lose a target or assign a new number after it leaves the image. Recognizing a returning face is still experimental. Real 12/60 mm photo fits now support approximate runtime angles under explicitly assumed 4:3-to-16:9 geometry and fixed focal state. Their actual 8/5 view counts, unverified video mapping and lack of per-frame zoom telemetry still prevent a validated-video accuracy claim. Matching video calibration, live camera input and motor control remain pending.
+Tracking can lose a target or assign a new number after it leaves the image. Recognizing a returning face is still experimental. Real 12/60 mm photo fits now support approximate runtime angles under explicitly assumed 4:3-to-16:9 geometry and fixed focal state. Their actual 8/5 view counts, unverified video mapping and lack of per-frame zoom telemetry still prevent a validated-video accuracy claim. Matching video calibration remains pending. The live pan works, but the rig-measured bearing scale (0.80-0.84) shows that the photo-to-video mapping is off by about 20%. Its limits are listed under [live gimbal tracking](#live-gimbal-tracking-camera-to-motor).
 
 The demo has been tested on Linux. Windows and macOS testing is still pending. See [results and next steps](docs/progress-2026-10-25-portability-and-targets.md).
 
