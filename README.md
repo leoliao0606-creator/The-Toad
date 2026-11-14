@@ -153,18 +153,70 @@ flowchart TD
 | Firmware PID: velocity PI 1.0 / 1, position P 20 | Default | `TOAD_MOTOR_VEL_P`, `TOAD_MOTOR_VEL_I`, `TOAD_MOTOR_POS_P` | +-10 / +-5 deg steps in about 0.2 s with at most 0.4 deg overshoot; P 12 lagged more (40 vs 30 ms) without less shaking after stops |
 | Still window, feed-forward deadband | Implemented, not recommended | `TOAD_PAN_STILL_WINDOW_MS`, `TOAD_PAN_KALMAN_FF_DEADBAND_DEG_S` | Still window caused 1.9 deg (p90 6 deg) target jumps when it switched |
 
-**Run it.** On the Nano, the fastest tested configuration is:
+### Before every live run
+
+- The GH5 II is on and awake, has enough battery, and has the lens O.I.S. switch set to **OFF**. The ball is in view.
+- Only one computer uses the capture card and the ST-LINK at a time. Plug both into the computer that runs the tracker.
+- After a program closes the capture card, wait about 10-15 s before the next run; the card freezes briefly. A laptop also shows a still picture for about 12 s after opening it, and the frozen-frame check holds the pan meanwhile.
+- `TOAD_PAN_SIGN=1` is the measured sign for this rig. On a new rig, measure it first with `TOAD_GIMBAL=observe` (reads the pan angle with the axis disabled).
+- To check detection without moving the motor, replace `TOAD_GIMBAL=serial TOAD_PAN_SIGN=1 TOAD_MOTOR_ALLOW_WEAK=1` with `TOAD_GIMBAL=off` in the commands below.
+
+### Run it on the Jetson Nano
+
+1. **Copy changed code to the Nano** (only after editing files on the laptop). From this repository on the laptop:
+
+   ```bash
+   bash scripts/sync_nano.sh
+   ```
+
+   It compares the runtime files, backs up and replaces the changed ones in `~/toad_desktop` on the Nano, then checks them with the Nano's Python 3.6.
+
+2. **Connect from the laptop** and forward the Nano's preview page to the laptop's port 8879:
+
+   ```bash
+   ssh -F ~/.ssh/toad_nano_config -L 8879:127.0.0.1:8878 toad-nano
+   ```
+
+   If `192.168.120.32` does not answer on the direct cable, use the Nano's IPv6 link-local address (`%%` is a literal `%` for ssh):
+
+   ```bash
+   ssh -F ~/.ssh/toad_nano_config -o HostName='fe80::9cad:f84b:6098:305e%%enp0s31f6' \
+       -o HostKeyAlias=192.168.120.32 -L 8879:127.0.0.1:8878 toad-nano
+   ```
+
+   Port 8879 keeps the laptop's own port 8878 free for `start_desktop_live.sh`. Forwarding to 8878 makes a later laptop run fail with `Address already in use`.
+
+3. **Start tracking on the Nano.** This is the fastest tested configuration:
+
+   ```bash
+   cd ~/toad_desktop
+   TOAD_GIMBAL=serial TOAD_PAN_SIGN=1 TOAD_MOTOR_ALLOW_WEAK=1 TOAD_MODEL=yolo26s TOAD_TRACKER=bytetrack \
+   TOAD_CAPTURE_SIZE=1280x720 TOAD_ENGINE_SIZE=448x256 TOAD_PIPELINE=1 \
+   TOAD_PAN_CAPTURE_TIME=driver TOAD_PAN_CAPTURE_LEAD_MS=85 TOAD_PAN_BEARING_SCALE=0.80 TOAD_MOTOR_POLL_HZ=50 \
+   TOAD_PAN_CORRECTION_GAIN=0.7 TOAD_PAN_CORRECTION_DEADBAND_DEG=1.5 TOAD_PAN_KALMAN_STOP_SIGMA=3 \
+   bash start_gh5_live.sh auto
+   ```
+
+   Without the variables after `TOAD_MOTOR_ALLOW_WEAK=1`, the script uses its default configuration: 1080p capture, 640x384 engine, sequential inference, BoT-SORT, capture lead 130 ms, bearing scale 0.84, gain 0.5.
+
+4. **Watch and stop.**
+   - Open http://127.0.0.1:8879 in the laptop's browser.
+   - Press **Ctrl+C** in the SSH terminal to stop. The program sends ESTOP on exit, and the firmware also disables the axis if the link stops sending PING for 1 s.
+   - Records are saved as `~/toad_desktop/results/gh5-live-<time>.jsonl` plus `.motor.jsonl`. The Nano clock resets on boot, so the time in the file name can be wrong.
+
+### Run it on a laptop
+
+The laptop runs PyTorch YOLO26s on its own GPU. Plug the capture card and the ST-LINK into the laptop, then run from this repository:
 
 ```bash
-cd ~/toad_desktop
-TOAD_GIMBAL=serial TOAD_PAN_SIGN=1 TOAD_MOTOR_ALLOW_WEAK=1 TOAD_MODEL=yolo26s TOAD_TRACKER=bytetrack \
-TOAD_CAPTURE_SIZE=1280x720 TOAD_ENGINE_SIZE=448x256 TOAD_PIPELINE=1 \
-TOAD_PAN_CAPTURE_TIME=driver TOAD_PAN_CAPTURE_LEAD_MS=85 TOAD_PAN_BEARING_SCALE=0.80 TOAD_MOTOR_POLL_HZ=50 \
-TOAD_PAN_CORRECTION_GAIN=0.7 TOAD_PAN_CORRECTION_DEADBAND_DEG=1.5 TOAD_PAN_KALMAN_STOP_SIGMA=3 \
-bash start_gh5_live.sh auto
+TOAD_GIMBAL=serial TOAD_PAN_SIGN=1 TOAD_MOTOR_ALLOW_WEAK=1 bash scripts/start_desktop_live.sh auto
 ```
 
-On a laptop with the capture card and the ST-LINK plugged in, run `TOAD_GIMBAL=serial TOAD_PAN_SIGN=1 TOAD_MOTOR_ALLOW_WEAK=1 bash scripts/start_desktop_live.sh auto`. The preview is at http://127.0.0.1:8878, and Ctrl+C stops the run and sends ESTOP. To check detection without moving the motor, use `TOAD_GIMBAL=off`. Measure `TOAD_PAN_SIGN` with `TOAD_GIMBAL=observe` before the first serial run.
+- The defaults are the laptop-measured values: capture lead 80 ms, bearing scale 0.81, Kalman + ramp, gain 0.5.
+- Add `TOAD_PAN_KALMAN_STOP_SIGMA=3` to try the deceleration cut, which has been tested live only on the Nano.
+- Open http://127.0.0.1:8878 to watch, and press **Ctrl+C** to stop.
+- Records go to `results/desktop-live/`.
+- Close any SSH session that forwards port 8878 first.
 
 **Measured limits.**
 - On the Nano the pan still trails a fast hand. The motor is about 4-13 deg behind a ball moving at 30-55 deg/s, depending on the run.
