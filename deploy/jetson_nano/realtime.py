@@ -14,6 +14,7 @@ import json
 from hashlib import sha256
 import math
 from pathlib import Path
+import queue
 import signal
 import sys
 import threading
@@ -55,7 +56,8 @@ def open_bridge(args, gimbal_bridge, config):
                                  supply_v=args.motor_supply_v, pole_pairs=args.motor_pole_pairs,
                                  allow_weak=args.motor_allow_weak, log_path=str(args.records) + '.motor.jsonl',
                                  gains={'velocity_pi': (args.motor_vel_p, args.motor_vel_i),
-                                        'position_p': args.motor_pos_p}, speed_rad_s=args.motor_speed_rad_s)
+                                        'position_p': args.motor_pos_p}, speed_rad_s=args.motor_speed_rad_s,
+                                 rate_hz=args.motor_poll_hz)
     try:
         bridge = gimbal_bridge.PanBridge(config, feedback=link.feedback, echo=echo, mode=args.gimbal,
                                          sender=link.sender, sign_check=gimbal_bridge.SignCheck(), link=link)
@@ -68,6 +70,20 @@ def open_bridge(args, gimbal_bridge, config):
     return bridge
 
 
+def driver_timestamp(capture, arrived):
+    """V4L2 buffer time (CLOCK_MONOTONIC, s) of the frame just read, or None.
+
+    OpenCV's V4L2 backend reports the dequeued buffer's timestamp as CAP_PROP_POS_MSEC. Unlike the
+    host read time it excludes MJPEG decode and queue waits (2026-11-11 laptop: frame-interval std
+    0.01 ms against 0.60 ms). Files and GStreamer pipelines report stream time, which fails the check.
+    """
+    try:
+        value = capture.get(cv2.CAP_PROP_POS_MSEC) / 1000.
+    except Exception:
+        return None
+    return value if math.isfinite(value) and 0. <= arrived - value <= 1. else None
+
+
 def read_timed(capture):
     """Time driver grab/wait separately from OpenCV retrieve/decode/conversion."""
     started = time.monotonic()
@@ -77,10 +93,12 @@ def read_timed(capture):
         ok, image = capture.retrieve() if grabbed else (False,None)
         arrived = time.monotonic()
         return ok, image, arrived, {'read_call_ms':(arrived-started)*1000.,
-            'grab_ms':(after_grab-started)*1000., 'decode_ms':(arrived-after_grab)*1000.}
+            'grab_ms':(after_grab-started)*1000., 'decode_ms':(arrived-after_grab)*1000.,
+            'driver_s':driver_timestamp(capture, arrived) if ok else None}
     ok, image = capture.read()
     arrived = time.monotonic()
-    return ok, image, arrived, {'read_call_ms':(arrived-started)*1000.}
+    return ok, image, arrived, {'read_call_ms':(arrived-started)*1000.,
+                                'driver_s':driver_timestamp(capture, arrived) if ok else None}
 
 
 class LatestCapture:
@@ -100,11 +118,16 @@ class LatestCapture:
     def _run(self):
         sequence = 0
         start = time.monotonic()
+        previous, repeated = None, 0
         try:
             while not self.stop.is_set():
                 ok, image, arrived, capture_metrics = read_timed(self.capture)
                 if not ok:
                     break
+                signature = frame_signature(image)
+                repeated = repeated + 1 if previous is not None and np.array_equal(signature, previous) else 0
+                previous = signature
+                capture_metrics['repeated_frames'] = repeated
                 if self.pace_fps:
                     if self.stop.wait(max(0., start + sequence / self.pace_fps - time.monotonic())):
                         break
@@ -164,17 +187,31 @@ def prepare_fitted_frame(image, input_shape, blur_sigma=0.):
     return image, tensor, (1., left, top)
 
 
-def fresh_state(row, now, max_age_ms):
-    """Never leave an old observation or angle usable after capture stalls."""
+FROZEN_REPEATS = 3  # identical sampled pixels in this many consecutive reads after the first = frozen source
+
+
+def frame_signature(image):
+    """Sparse pixel sample: a live sensor's noise changes it every frame, a frozen card repeats it."""
+    return image[::67, ::67].copy()
+
+
+def fresh_state(row, now, max_age_ms, frozen=False):
+    """Never leave an old observation or angle usable after capture stalls or the picture freezes.
+
+    frozen: the capture returned the same picture repeatedly (2026-11-11: a uvcvideo URB failure
+    left the card repeating one frame; the planner kept seeing the ball 26° right and drove the
+    pan into its 85° soft limit).
+    """
     result = deepcopy(row)
     age = max(0., (now - result['capture_monotonic_s']) * 1000.)
     result['host_frame_age_ms'] = age
     result['max_age_ms'] = max_age_ms
-    result['fresh'] = age <= max_age_ms
+    result['fresh'] = age <= max_age_ms and not frozen
     if not result['fresh']:
-        result.update(selected=None, target_found=False, state='stale')
-        result['motion'].update(status='unavailable', reason='stale_frame', velocity_px_s=None, speed_px_s=None)
-        result['angular_motion'].update(status='unavailable', reason='stale_frame',
+        reason = 'frozen_frame' if frozen else 'stale_frame'
+        result.update(selected=None, target_found=False, state='stale', stale_reason=reason)
+        result['motion'].update(status='unavailable', reason=reason, velocity_px_s=None, speed_px_s=None)
+        result['angular_motion'].update(status='unavailable', reason=reason,
             yaw_rate_deg_s=None, yaw_rate_rad_s=None, bearing_yaw_rad_filtered=None)
     return result
 
@@ -240,9 +277,91 @@ class LivePhotoBinding:
         return self.calibration, self.info
 
 
+class InferenceWorker:
+    """TensorRT engine owned by its own thread, so GPU inference overlaps CPU pre/post-processing.
+
+    trt_runtime.Engine creates its CUDA context in the constructing thread, so the engine is built,
+    warmed and used only here. One request may be in flight; results come back in order. The output
+    buffer is copied because Engine.infer returns its reusable host buffer.
+    """
+    def __init__(self, engine_path, engine_factory=None, timeout=120.):
+        self.requests, self.results = queue.Queue(maxsize=1), queue.Queue(maxsize=1)
+        self.ready, self.error, self.input_shape, self.in_flight = threading.Event(), None, None, 0
+        self.thread = threading.Thread(target=self._run, args=(engine_path, engine_factory), daemon=True)
+        self.thread.start()
+        if not self.ready.wait(timeout):
+            raise RuntimeError('TensorRT worker did not start within {} s'.format(timeout))
+        if self.error:
+            raise RuntimeError('TensorRT worker failed: ' + self.error)
+
+    def _run(self, engine_path, engine_factory):
+        engine = None
+        try:
+            if engine_factory is None:
+                from trt_runtime import Engine as engine_factory
+            engine = engine_factory(engine_path)
+            self.input_shape = engine.input_shape
+        except Exception as error:
+            self.error = str(error)
+            self.ready.set()
+            return
+        self.ready.set()
+        try:
+            while True:
+                tensor = self.requests.get()
+                if tensor is None:
+                    break
+                started = time.monotonic()
+                try:
+                    raw, failure = np.array(engine.infer(tensor), copy=True), None
+                except Exception as error:
+                    raw, failure = None, str(error)
+                self.results.put((raw, started, time.monotonic(), failure))
+        finally:
+            engine.close()
+
+    def submit(self, tensor):
+        if self.in_flight:
+            raise RuntimeError('Collect the previous inference first')
+        self.in_flight = 1
+        self.requests.put(tensor)
+
+    def collect(self, timeout=10.):
+        """(raw output, inference start, inference end) of the submitted tensor."""
+        if not self.in_flight:
+            raise RuntimeError('No inference in flight')
+        try:
+            raw, started, ended, failure = self.results.get(timeout=timeout)
+        except queue.Empty:
+            raise RuntimeError('TensorRT inference did not finish within {} s'.format(timeout))
+        self.in_flight = 0
+        if failure:
+            raise RuntimeError('TensorRT inference failed: ' + failure)
+        return raw, started, ended
+
+    def infer(self, tensor):
+        self.submit(tensor)
+        return self.collect()[0]
+
+    def close(self):
+        if self.thread.is_alive():
+            if self.in_flight:
+                try:
+                    self.collect(timeout=5.)
+                except RuntimeError:
+                    pass
+            self.requests.put(None)
+            self.thread.join(timeout=5.)
+
+
 class Processor:
-    """Reuse the desktop single-ball, motion and angular modules on Nano."""
-    def __init__(self, engine_path, tracker_path, threshold=.5, calibration=None, roi=False, photo_binding=None, detector_blur_sigma=0., flow_roi=False):
+    """Reuse the desktop single-ball, motion and angular modules on Nano.
+
+    process() = prepare() + inference + finish(). With pipeline=True the engine runs in an
+    InferenceWorker: the live loop prepares frame k+1 and finishes frame k-1 while the GPU runs
+    frame k (the ROI choice then uses the result from one frame earlier).
+    """
+    def __init__(self, engine_path, tracker_path, threshold=.5, calibration=None, roi=False, photo_binding=None, detector_blur_sigma=0., flow_roi=False, pipeline=False):
         from trt_runtime import Engine
         from tracking import create_tracker
         from nano_desktop.selection import SingleBallSelector
@@ -252,7 +371,8 @@ class Processor:
         tracker_config = json.loads(Path(tracker_path).read_text())
         self.tracker = create_tracker(tracker_config)
         self.tracker_name = tracker_config['tracker_type']
-        self.engine = Engine(engine_path)
+        self.pipeline = bool(pipeline)
+        self.engine = InferenceWorker(engine_path) if self.pipeline else Engine(engine_path)
         self.engine_name = Path(engine_path).name
         self.selector = SingleBallSelector(threshold)
         self.motion = TargetMotion()
@@ -269,22 +389,14 @@ class Processor:
         height, width = self.engine.input_shape
         self.engine.infer(np.zeros((1, 3, height, width), dtype=np.float32))
 
-    def process(self, frame, timestamp_ms):
-        from tracking import apply_tracker
-        from vision import decode_one2one
-        from nano_desktop.types import Detection
-        from nano_desktop.angular_motion import estimate_angular_motion
+    def prepare(self, frame, timestamp_ms):
+        """CPU stage before inference: geometry, ROI choice and the detector tensor."""
         from nano_desktop.geometry import assert_frame_geometry
         height, width = frame.shape[:2]
         if self.photo_binding:
             self.calibration, self.calibration_info = self.photo_binding.resolve(width, height)
         if self.calibration:
             assert_frame_geometry(self.calibration, width, height, self.calibration.capture_mode)
-        # The source timestamps may skip many captured frames. BoT-SORT uses a
-        # frame-step model; reset association across long gaps, preserve B1.
-        if self.previous_timestamp is not None and timestamp_ms - self.previous_timestamp > 500:
-            self.tracker.reset()
-        self.previous_timestamp = timestamp_ms
         start = time.monotonic()
         crop, region_mode = (0,0,width,height), 'full_frame'
         flow_image = None
@@ -313,9 +425,40 @@ class Processor:
             else:
                 image, tensor, transform = prepare_fitted_frame(flow_image,self.engine.input_shape,self.detector_blur_sigma)
             detector_size = (image.shape[1], image.shape[0])
-        prepared = time.monotonic()
-        raw = self.engine.infer(tensor)
-        inferred = time.monotonic()
+        return {'timestamp_ms': timestamp_ms, 'width': width, 'height': height, 'crop': crop,
+                'region_mode': region_mode, 'image': image, 'tensor': tensor, 'transform': transform,
+                'detector_size': detector_size, 'flow_info': flow_info,
+                'preprocess_ms': (time.monotonic()-start)*1000.}
+
+    def infer_now(self, job):
+        started = time.monotonic()
+        raw = self.engine.infer(job['tensor'])
+        return raw, started, time.monotonic()
+
+    def submit(self, job):
+        """Pipeline mode: start inference of a prepared job on the worker thread."""
+        self.engine.submit(job['tensor'])
+
+    def collect(self):
+        """Pipeline mode: (raw, inference start, inference end) of the submitted job."""
+        return self.engine.collect()
+
+    def finish(self, job, raw, infer_started, infer_ended):
+        """CPU stage after inference: decode, track, select, motion and angle; in frame order."""
+        from tracking import apply_tracker
+        from vision import decode_one2one
+        from nano_desktop.types import Detection
+        from nano_desktop.angular_motion import estimate_angular_motion
+        timestamp_ms, width, height = job['timestamp_ms'], job['width'], job['height']
+        crop, region_mode, image = job['crop'], job['region_mode'], job['image']
+        transform, detector_size, flow_info = job['transform'], job['detector_size'], job['flow_info']
+        # The source timestamps may skip many captured frames. BoT-SORT uses a
+        # frame-step model; reset association across long gaps, preserve B1.
+        # (Here, not in prepare(), so the reset stays ordered with tracker updates in pipeline mode.)
+        if self.previous_timestamp is not None and timestamp_ms - self.previous_timestamp > 500:
+            self.tracker.reset()
+        self.previous_timestamp = timestamp_ms
+        finish_start = time.monotonic()
         detections = decode_one2one(raw, transform, *detector_size, confidence=.1)
         detector_observations = [dict(d) for d in detections]
         if region_mode == 'target_region':
@@ -352,6 +495,7 @@ class Processor:
             self.flow.observe(image,timestamp_ms,box)
             flow_info['seed_ms'] = (time.monotonic()-flow_tick)*1000.
         end = time.monotonic()
+        inference_ms = (infer_ended-infer_started)*1000.
         return {'timestamp_ms': timestamp_ms, 'state': choice.state, 'selected': selected,
                 'target_found': selected is not None, 'motion': motion, 'angular_motion': angular,
                 'source_size': [width, height], 'input_shape': list(self.engine.input_shape),
@@ -364,10 +508,16 @@ class Processor:
                 'detector_diagnostics': {'raw_max_ball_score': float(raw[0,36,:].max()),
                     'before_tracker': detector_source, 'after_tracker': detections,
                     'model_observations': detector_observations},
-                'timings_ms': {'preprocess': (prepared-start)*1000., 'inference_with_copies': (inferred-prepared)*1000.,
-                    'decode': (decoded-inferred)*1000., 'tracker': (tracked-decoded)*1000.,
-                    'motion_geometry': (end-tracked)*1000., 'tracking_motion_geometry': (end-inferred)*1000., 'total': (end-start)*1000.},
+                'timings_ms': {'preprocess': job['preprocess_ms'], 'inference_with_copies': inference_ms,
+                    'decode': (decoded-finish_start)*1000., 'tracker': (tracked-decoded)*1000.,
+                    'motion_geometry': (end-tracked)*1000., 'tracking_motion_geometry': (end-finish_start)*1000.,
+                    'total': job['preprocess_ms'] + inference_ms + (end-finish_start)*1000.},
+                'pipelined': self.pipeline,
                 'control_eligible': False}, image
+
+    def process(self, frame, timestamp_ms):
+        job = self.prepare(frame, timestamp_ms)
+        return self.finish(job, *self.infer_now(job))
 
     def close(self):
         self.engine.close()
@@ -417,15 +567,23 @@ def main():
     parser.add_argument('--motor-pole-pairs', type=int, default=11)
     parser.add_argument('--motor-allow-weak', action='store_true', help='Accept a weak encoder magnet (tested rigs only)')
     parser.add_argument('--motor-pos-p', type=float, default=20., help='Serial: position P (camera-mounted step test)')
-    parser.add_argument('--motor-vel-p', type=float, default=.4, help='Serial: velocity P')
+    parser.add_argument('--motor-vel-p', type=float, default=1., help='Serial: velocity P')
     parser.add_argument('--motor-vel-i', type=float, default=1., help='Serial: velocity I (8 oscillated with the camera)')
     parser.add_argument('--motor-speed-rad-s', type=float, default=8., help='Serial: firmware LIMIT speed (rad/s)')
+    parser.add_argument('--pipeline-inference', action='store_true',
+                        help='nano: run TensorRT in a worker thread so the GPU infers frame k while the CPU '
+                             'prepares k+1 and finishes k-1 (ROI then uses the result one frame older)')
+    parser.add_argument('--motor-poll-hz', type=float, default=30.,
+                        help='observe/serial: POS polls per second (1-50); faster polls interpolate '
+                             'motor_pan(t_e) more accurately while the pan moves')
     gimbal_bridge = load_sibling('gimbal_bridge')
     gimbal_bridge.add_pan_arguments(parser)
     args = parser.parse_args()
     desktop = None
     if args.backend == 'nano' and not args.engine:
         parser.error('--backend nano requires --engine')
+    if args.pipeline_inference and args.backend != 'nano':
+        parser.error('--pipeline-inference applies to the TensorRT (nano) backend only')
     if args.backend == 'desktop':
         if args.roi or args.flow_roi or args.probe_image:
             parser.error('--backend desktop processes the full frame; --roi, --flow-roi and --probe-image are Nano-only')
@@ -492,6 +650,8 @@ def main():
                                         pan_config.max_rate_rad_s > args.motor_speed_rad_s):
             parser.error('--pan-max-rate-deg-s must not exceed --motor-speed-rad-s (<= 8): '
                          'the board rejects faster rates and the link would ESTOP')
+        if not 1 <= args.motor_poll_hz <= 50:
+            parser.error('--motor-poll-hz must be 1-50')
         if args.gimbal != 'dry-run' and Path(str(args.records) + '.motor.jsonl').exists():
             parser.error('Choose a new records file; its .motor.jsonl sidecar already exists')
         # Run finally blocks (ESTOP, records summary) on SIGTERM as well.
@@ -504,7 +664,8 @@ def main():
         args.engine, args.tracker_config = str(processor.model_path), str(processor.config_path)  # hashed in metadata
     else:
         print('Loading TensorRT engine...', flush=True)
-        processor = Processor(args.engine, args.tracker_config, args.threshold, calibration, roi=args.roi, photo_binding=photo_binding,detector_blur_sigma=args.detector_blur_sigma,flow_roi=args.flow_roi)
+        processor = Processor(args.engine, args.tracker_config, args.threshold, calibration, roi=args.roi, photo_binding=photo_binding,detector_blur_sigma=args.detector_blur_sigma,flow_roi=args.flow_roi,
+                              pipeline=args.pipeline_inference)
     reader = None
     capture = None
     preview = None
@@ -573,7 +734,8 @@ def main():
                 'command_options': {k:str(v) if isinstance(v,Path) else v for k,v in vars(args).items()},
                 'capture_reported_properties': {'fourcc': ''.join(chr((int(capture.get(cv2.CAP_PROP_FOURCC)) >> (8*i)) & 255) for i in range(4)),
                     'width': capture.get(cv2.CAP_PROP_FRAME_WIDTH),
-                    'height': capture.get(cv2.CAP_PROP_FRAME_HEIGHT), 'fps': capture.get(cv2.CAP_PROP_FPS)},
+                    'height': capture.get(cv2.CAP_PROP_FRAME_HEIGHT), 'fps': capture.get(cv2.CAP_PROP_FPS),
+                    'buffers': capture.get(cv2.CAP_PROP_BUFFERSIZE)},
                 'capture_mode': args.capture_mode, 'focal_mm': args.focal_mm,
                 'capture_device': args.device, 'simulation_source': str(args.simulate_video) if args.simulate_video else None,
                 'calibration_sha256': file_sha256(args.calibration) if args.calibration else None,
@@ -587,29 +749,18 @@ def main():
                 'gimbal': bridge.metadata if bridge else {'mode': 'off'}}) + '\n')
             if bridge:
                 bridge.start()  # observe: begin POS polling; serial: ENABLE, then poll and send
-            while not args.seconds or time.monotonic()-start < args.seconds:
-                packet = reader.get(after)
-                if packet is None:
-                    if reader.ended:
-                        if reader.error:
-                            raise RuntimeError(reader.error)
-                        break
-                    if bridge:
-                        bridge.tick(time.monotonic())  # velocity path: stop when frames stop
-                    continue
-                sequence, arrived, frame, capture_metrics = packet
-                if size and (frame.shape[1],frame.shape[0]) != size:
-                    raise ValueError('Actual source dimensions differ from requested --size')
-                dropped += sequence - after - 1
-                after = sequence
-                processing_started = time.monotonic()
-                row, image = processor.process(frame, (arrived-start)*1000.)
+            def emit(row, image, frame, sequence, arrived, capture_metrics, processing_started, dropped):
+                """Freshness, planner, records and preview for one finished frame (both loop modes)."""
+                nonlocal count
                 row.update(sequence=sequence, capture_monotonic_s=arrived, skipped_frames=dropped,
                            simulation=pace is not None)
                 completed = time.monotonic()
                 completions.append(completed)
                 row['result_rate_hz'] = (len(completions)-1)/(completions[-1]-completions[0]) if len(completions)>1 else None
-                row = fresh_state(row, completed, args.max_age_ms)
+                repeated = capture_metrics.get('repeated_frames', 0)
+                row = fresh_state(row, completed, args.max_age_ms, frozen=repeated >= FROZEN_REPEATS)
+                row['capture_repeated_frames'] = repeated
+                row['capture_driver_monotonic_s'] = capture_metrics.get('driver_s')
                 if bridge:
                     row['gimbal'] = bridge.update(row, time.monotonic())
                 row['capture_read_ms'] = capture_metrics['read_call_ms']
@@ -638,6 +789,58 @@ def main():
                 if count % 10 == 0:
                     print('Processed {}, skipped {}, {:.2f} results/s, p50 {:.1f}ms, host age {:.1f}ms'.format(
                         count, dropped, count/(time.monotonic()-start), float(np.median(costs)), row['host_frame_age_ms']), flush=True)
+            pending = None  # pipeline mode: (job, frame, sequence, arrived, capture_metrics, processing_started, dropped)
+            infer_ema = prep_ema = 0.  # pipeline mode: smoothed inference and prepare durations, s
+            def finish_pending():
+                job, frame_, *meta = pending
+                row_, image_ = processor.finish(job, *processor.collect())
+                emit(row_, image_, frame_, *meta)
+            while not args.seconds or time.monotonic()-start < args.seconds:
+                packet = reader.get(after)
+                if packet is None:
+                    if pending is not None:  # no newer frame: finish the frame in flight now
+                        finish_pending()
+                        pending = None
+                    if reader.ended:
+                        if reader.error:
+                            raise RuntimeError(reader.error)
+                        break
+                    if bridge:
+                        bridge.tick(time.monotonic())  # velocity path: stop when frames stop
+                    continue
+                sequence, arrived, frame, capture_metrics = packet
+                if size and (frame.shape[1],frame.shape[0]) != size:
+                    raise ValueError('Actual source dimensions differ from requested --size')
+                dropped += sequence - after - 1
+                after = sequence
+                processing_started = time.monotonic()
+                if args.pipeline_inference:
+                    # CPU: prepare frame k; GPU: frame k runs while the CPU finishes frame k-1.
+                    job = processor.prepare(frame, (arrived-start)*1000.)
+                    previous, result = pending, None
+                    if previous is not None:
+                        result = processor.collect()
+                        infer_ema = .8*infer_ema + .2*(result[2]-result[1]) if infer_ema else result[2]-result[1]
+                    prep_ema = .8*prep_ema + .2*job['preprocess_ms']/1000. if prep_ema else job['preprocess_ms']/1000.
+                    processor.submit(job)
+                    submitted = time.monotonic()
+                    pending = (job, frame, sequence, arrived, capture_metrics, processing_started, dropped)
+                    if previous is not None:
+                        pjob, pframe, *pmeta = previous
+                        row, image = processor.finish(pjob, *result)
+                        emit(row, image, pframe, *pmeta)
+                    # Just-in-time grab: read the next frame only when the GPU is about to be free, so the
+                    # frame does not age while waiting for it (prepare takes prep_ema before submit).
+                    if infer_ema:
+                        wait = submitted + infer_ema - prep_ema - .003 - time.monotonic()
+                        if wait > 0:
+                            time.sleep(min(wait, .2))
+                else:
+                    row, image = processor.process(frame, (arrived-start)*1000.)
+                    emit(row, image, frame, sequence, arrived, capture_metrics, processing_started, dropped)
+            if pending is not None:
+                finish_pending()
+                pending = None
             elapsed = time.monotonic()-start
             summary = {'type': 'summary', 'processed': count, 'skipped_frames': dropped, 'wall_seconds': elapsed,
                 'results_per_second': count/elapsed, 'simulation': pace is not None,

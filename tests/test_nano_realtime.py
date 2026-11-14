@@ -126,6 +126,183 @@ def test_stall_removes_observation_velocity_and_angle_without_mutating_record():
     assert row['angular_motion']['status'] == 'available'
 
 
+def test_reader_counts_repeated_pictures_and_resets_when_the_picture_changes():
+    pictures = [1, 2, 2, 2, 2, 2, 3, 3]
+    done = threading.Event()
+    seen = []
+    class Capture:
+        index = 0
+        def read(self):
+            if self.index == len(pictures):
+                done.set()
+                return False, None
+            image = np.full((200, 300, 3), pictures[self.index], np.uint8)
+            self.index += 1
+            return True, image
+        def release(self):
+            pass
+    reader = realtime.LatestCapture(Capture())
+    try:
+        after = -1
+        while True:
+            packet = reader.get(after, timeout=2)
+            if packet is None:
+                break
+            after = packet[0]
+            seen.append((packet[0], packet[3]['repeated_frames']))
+            if packet[0] == len(pictures) - 1:
+                break
+    finally:
+        reader.close()
+    counts = dict(seen)
+    expected = [0, 0, 1, 2, 3, 4, 0, 1]
+    assert all(counts[i] == expected[i] for i in counts)
+    assert counts[len(pictures) - 1] == 1
+
+
+def test_frozen_picture_is_not_fresh_and_removes_the_observation():
+    row = {'capture_monotonic_s': 100., 'selected': {'logical_target_id': 'B1'},
+           'target_found': True, 'state': 'tracking',
+           'motion': {'status': 'observed', 'velocity_px_s': [10., 0.], 'speed_px_s': 10.},
+           'angular_motion': {'status': 'available', 'yaw_rate_deg_s': 2., 'yaw_rate_rad_s': .03,
+                              'bearing_yaw_rad_filtered': .1}}
+    frozen = realtime.fresh_state(row, 100.1, 500, frozen=True)
+    assert not frozen['fresh'] and frozen['stale_reason'] == 'frozen_frame' and frozen['selected'] is None
+    assert frozen['angular_motion']['reason'] == 'frozen_frame'
+    assert frozen['angular_motion']['bearing_yaw_rad_filtered'] is None
+    assert realtime.fresh_state(row, 100.1, 500)['fresh'] is True
+    signature = realtime.frame_signature(np.zeros((1080, 1920, 3), np.uint8))
+    assert signature.shape == (17, 29, 3)
+
+
+def test_driver_timestamp_is_used_only_when_it_is_a_plausible_monotonic_time():
+    class Capture:
+        def __init__(self, msec):
+            self.msec = msec
+        def get(self, prop):
+            assert prop == realtime.cv2.CAP_PROP_POS_MSEC
+            if self.msec is None:
+                raise RuntimeError('no property')
+            return self.msec
+    assert realtime.driver_timestamp(Capture(99950.), 100.) == 99.95      # 50 ms before the read completed
+    assert realtime.driver_timestamp(Capture(12345.), 100.) is None       # a file position, not a clock time
+    assert realtime.driver_timestamp(Capture(100500.), 100.) is None      # later than the read
+    assert realtime.driver_timestamp(Capture(None), 100.) is None
+
+
+def test_read_timed_reports_the_driver_timestamp():
+    class Capture:
+        def grab(self):
+            return True
+        def retrieve(self):
+            return True, np.zeros((2, 2, 3), np.uint8)
+        def get(self, prop):
+            return (realtime.time.monotonic() - .03) * 1000.
+    ok, image, arrived, metrics = realtime.read_timed(Capture())
+    assert ok and 0. < arrived - metrics['driver_s'] < .1
+
+
+def test_inference_worker_owns_the_engine_thread_copies_outputs_and_reports_errors():
+    built_in = []
+    class FakeEngine:
+        input_shape = (4, 4)
+        def __init__(self, path):
+            built_in.append(threading.get_ident())
+            self.buffer = np.zeros((1, 2), np.float32)
+            self.closed = False
+        def infer(self, tensor):
+            if tensor is None or np.isnan(tensor).any():
+                raise ValueError('bad tensor')
+            self.buffer[:] = tensor.sum()   # reusable output buffer, like trt_runtime.Engine
+            return self.buffer
+        def close(self):
+            self.closed = True
+    worker = realtime.InferenceWorker('fake.engine', engine_factory=FakeEngine)
+    try:
+        assert built_in and built_in[0] != threading.get_ident() and worker.input_shape == (4, 4)
+        worker.submit(np.ones(3, np.float32))
+        first, started, ended = worker.collect()
+        second = worker.infer(np.full(3, 2., np.float32))
+        assert first[0, 0] == 3. and second[0, 0] == 6. and ended >= started   # first was not overwritten
+        worker.submit(np.array([np.nan], np.float32))
+        try:
+            worker.collect()
+            raise AssertionError('error not reported')
+        except RuntimeError as error:
+            assert 'bad tensor' in str(error)
+    finally:
+        worker.close()
+    assert not worker.thread.is_alive()
+
+
+def test_pipelined_live_loop_finishes_every_frame_in_order(monkeypatch, tmp_path):
+    import json
+    import sys
+    import time
+    cv2 = realtime.cv2
+
+    class Capture:
+        def __init__(self, *args):
+            self.count, self.lock = 0, threading.Lock()
+        def isOpened(self):
+            return True
+        def read(self):
+            time.sleep(.02)
+            with self.lock:
+                self.count += 1
+                return (True, np.full((4, 4, 3), self.count % 250, np.uint8)) if self.count <= 8 else (False, None)
+        def get(self, prop):
+            return 0.
+        def release(self):
+            pass
+
+    class Processor:
+        class engine:
+            input_shape = (4, 4)
+        def __init__(self, *args, **kwargs):
+            assert kwargs.get('pipeline') is True
+            self.flight, self.finished = None, []
+        def warmup(self):
+            pass
+        def prepare(self, frame, timestamp_ms):
+            return {'timestamp_ms': timestamp_ms, 'value': int(frame[0, 0, 0]), 'preprocess_ms': 1.}
+        def submit(self, job):
+            assert self.flight is None
+            self.flight = job
+        def collect(self):
+            job, self.flight = self.flight, None
+            return job['value'], 0., .001
+        def finish(self, job, raw, started, ended):
+            assert raw == job['value']        # the collected result belongs to this job
+            self.finished.append(job['value'])
+            return {'timestamp_ms': job['timestamp_ms'], 'angular_motion': {'status': 'unavailable'}, 'motion': {},
+                    'timings_ms': {'total': 1.}, 'value': job['value']}, None
+        def close(self):
+            pass
+
+    engine = tmp_path / 'fake.engine'
+    engine.write_bytes(b'engine')
+    tracker = tmp_path / 'tracker.json'
+    tracker.write_text('{}')
+    records = tmp_path / 'live.jsonl'
+    previous = cv2.getNumThreads()
+    monkeypatch.setattr(realtime, 'Processor', Processor)
+    monkeypatch.setattr(cv2, 'VideoCapture', Capture)
+    monkeypatch.setattr(sys, 'argv', ['realtime.py', '--engine', str(engine), '--tracker-config', str(tracker),
+        '--pipeline', 'fake', '--port', '0', '--records', str(records), '--pipeline-inference'])
+    try:
+        realtime.main()
+    finally:
+        cv2.setNumThreads(previous)
+    lines = [json.loads(line) for line in records.read_text().splitlines()]
+    frames = [line for line in lines[1:] if line.get('type') != 'summary']
+    values = [f['value'] for f in frames]
+    sequences = [f['sequence'] for f in frames]
+    assert values and values == sorted(values) and sequences == sorted(sequences)
+    assert lines[-1]['type'] == 'summary' and lines[-1]['processed'] == len(frames)
+    assert lines[0]['command_options']['pipeline_inference'] is True
+
+
 def test_runtime_files_keep_python36_syntax():
     for name in ('realtime.py','benchmark_realtime.py','live_preview.py','capture_devices.py','latency_probe.py'):
         ast.parse((ROOT/'deploy/jetson_nano'/name).read_text(),feature_version=(3,6))

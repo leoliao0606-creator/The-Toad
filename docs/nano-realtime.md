@@ -160,8 +160,17 @@ The old Nano has GStreamer 1.14.5, so the example uses its `drop` property rathe
 than newer `leaky-type`. OpenCV 4.1.1 on this board was verified to include both
 GStreamer and V4L2 support. The default V4L2 path preserves the driver's buffer setting. The separate
 `preview_capture.py` experiment reports that one V4L2 buffer halves receive FPS
-on a UGREEN 15389 at 1080p60 MJPG; this is not yet a Nano measurement.
-`--capture-buffers` is an explicit optional request, not a queue-age guarantee. The explicit appsink bounds
+on a UGREEN 15389 at 1080p60 MJPG on the laptop. On the Nano 2GB (2026-11-11),
+the card delivers 60 FPS but OpenCV's CPU MJPEG decode takes a median 35.6 ms at
+1080p, so reads run at about 28 FPS and the driver's default four buffers stay
+full. `scripts/measure_timer_latency.py` (laptop screen timer, Nano read path of
+`realtime.py`, minimum-RTT clock offset; laptop display latency included) measured
+screen-to-arrival medians of 234.6 ms with the default buffers (29.4 FPS),
+169.9 ms with 2 (28.9 FPS), 160.9 ms with 1 (20.1 FPS) and 135.3 ms at 1280x720
+with 2 (60.1 FPS). `start_gh5_live.sh` therefore requests two buffers
+(`TOAD_CAPTURE_BUFFERS`, 0 restores the driver default). 720p is not adopted:
+the angular calibration and ROI scale assume 1920x1080.
+`--capture-buffers` is an explicit request; the metadata records the value the driver reports. The explicit appsink bounds
 its own queue; other capture/decoder buffering still requires physical testing.
 NVIDIA's hardware decoding/conversion can be evaluated after the card's exact
 format is known; these examples use the compatible software JPEG decoder and

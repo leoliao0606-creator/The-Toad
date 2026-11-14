@@ -10,8 +10,10 @@ within --tolerance-deg for three consecutive reads inside --settle-s, then stay
 within --hold-tolerance-deg for --hold-s (drift or late oscillation fails).
 --velocity adds a short +v / -v / 0 pulse in VEL mode and compares the measured
 rate with the command. Every exit path sends ESTOP. Default gains are the
-camera-mounted values that passed on 2026-11-05 (velocity PI 0.4/1, position P
-20); the driver's bare-rotor defaults (0.4/8, 60) oscillated with the camera.
+camera-mounted values from the 2026-11-11 step tests (velocity PI 1.0/1, position
+P 20; gimbal_link.TUNED_GAINS); 0.4/1 had passed on 2026-11-05 but later took up
+to 1.1 s with 3.7 deg overshoot. The driver's bare-rotor defaults (0.4/8, 60)
+oscillated with the camera.
 
 Uses the same gimbal_link.py preparation and teammate stm32h7_driver.py as
 realtime.py --gimbal serial. First run: keep the whole +/-A range free.

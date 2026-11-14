@@ -169,8 +169,21 @@ class MotorFeedback(object):
             self.log.close()
 
 
+def _target_line(axis, value, rate):
+    """Same text as gimbal_bridge.format_target (and the teammate driver's TARGET)."""
+    return 'TARGET {} {} {}'.format(axis, format(float(value), '.7g'), format(float(rate), '.7g'))
+
+
 class CommandSender(object):
-    """Send only the newest submitted line; older pending lines are replaced."""
+    """Send only the newest submitted line; older pending lines are replaced.
+
+    A line may carry a ramp (gimbal_bridge setpoint_mode ramp): {'axis', 'angle', 'rate', 't0', 't1',
+    'follow_rate', 'until', 'limit', 'period'} in host monotonic seconds/radians: 'rate' from t0 to
+    t1, then 'follow_rate' (gimbal_bridge.ramp_angle). Until a newer line arrives the sender re-sends
+    the current set point and segment rate every period, because the board extrapolates one TARGET
+    for at most 100 ms; at 'until' it sends the end point with rate 0 once, so a stalled vision loop
+    leaves the pan holding instead of moving on.
+    """
 
     def __init__(self, driver, on_failure=None, clock=time.monotonic):
         self.driver, self.on_failure, self.clock = driver, on_failure, clock
@@ -178,31 +191,67 @@ class CommandSender(object):
         self.pending = None
         self.closed = False
         self.failure = None
-        self.counts = {'submitted': 0, 'replaced': 0, 'acked': 0}
+        self.counts = {'submitted': 0, 'replaced': 0, 'acked': 0, 'refreshed': 0}
         self.last = {'line': None, 'ack_ms': None, 'acked_monotonic_s': None}
         self.thread = threading.Thread(target=self._run, name='pan-sender', daemon=True)
 
     def start(self):
         self.thread.start()
 
-    def submit(self, line):
+    def submit(self, line, ramp=None):
         with self.condition:
             if self.failure is not None or self.closed:
                 return False
             if self.pending is not None:
                 self.counts['replaced'] += 1
-            self.pending = line
+            self.pending = (line, ramp)
             self.counts['submitted'] += 1
             self.condition.notify()
             return True
 
+    @staticmethod
+    def _ramp_angle(ramp, time_s):
+        t = min(time_s, ramp['until'])
+        t1 = ramp.get('t1', ramp['until'])
+        angle = ramp['angle'] + ramp['rate'] * (min(t, t1) - ramp['t0']) + ramp.get('follow_rate', 0.) * max(0., t - t1)
+        return max(-ramp['limit'], min(ramp['limit'], angle))
+
+    @staticmethod
+    def _ramp_rate(ramp, time_s):
+        return ramp['rate'] if time_s < ramp.get('t1', ramp['until']) else ramp.get('follow_rate', 0.)
+
+    def _next_line(self, active):
+        """(line, refreshed, active) to send now, or (None, False, active) when nothing is due."""
+        if self.pending is not None:
+            (line, ramp), self.pending = self.pending, None
+            if ramp is not None:
+                ramp = dict(ramp)
+                ramp['next'] = self.clock() + ramp['period']
+            return line, False, ramp
+        if active is None:
+            return None, False, None
+        now = self.clock()
+        if now < active['next']:
+            return None, False, active
+        if now >= active['until']:
+            return _target_line(active['axis'], self._ramp_angle(active, active['until']), 0.), True, None
+        active['next'] = now + active['period']
+        return _target_line(active['axis'], self._ramp_angle(active, now), self._ramp_rate(active, now)), True, active
+
     def _run(self):
+        active = None
         while True:
             with self.condition:
-                self.condition.wait_for(lambda: self.pending is not None or self.closed)
+                if active is None:
+                    self.condition.wait_for(lambda: self.pending is not None or self.closed)
+                else:
+                    self.condition.wait_for(lambda: self.pending is not None or self.closed,
+                                            timeout=max(0., active['next'] - self.clock()))
                 if self.closed:
                     return
-                line, self.pending = self.pending, None
+                line, refreshed, active = self._next_line(active)
+            if line is None:
+                continue
             started = self.clock()
             try:
                 self.driver.command(line)  # waits for OK TARGET; sends ESTOP itself on error
@@ -218,6 +267,7 @@ class CommandSender(object):
             finished = self.clock()
             with self.condition:
                 self.counts['acked'] += 1
+                self.counts['refreshed'] += refreshed
                 self.last = {'line': line, 'ack_ms': (finished - started) * 1000., 'acked_monotonic_s': finished}
 
     def snapshot(self):
@@ -235,7 +285,9 @@ class CommandSender(object):
             self.thread.join(timeout=4.)
 
 
-TUNED_GAINS = {'velocity_pi': (.4, 1.), 'position_p': 20.}  # 2026-11-05 step test, camera mounted, 3 V
+# 2026-11-11 step tests, camera mounted, 3 V, 3 rad/s: velocity P 1.0 settled +/-5 and +/-10 deg steps in about
+# 0.2 s with <=0.4 deg overshoot; 0.4 (the 2026-11-05 value) now took up to 1.1 s with up to 3.7 deg overshoot.
+TUNED_GAINS = {'velocity_pi': (1., 1.), 'position_p': 20.}
 
 
 def connect(driver_factory, port, attempts=2, pause_s=.5, sleep=time.sleep):

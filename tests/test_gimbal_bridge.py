@@ -324,3 +324,253 @@ def test_correction_gain_moves_part_of_the_way_toward_the_target():
 def test_rate_mode_and_correction_gain_are_validated(kwargs):
     with pytest.raises(ValueError):
         bridge.PanConfig(**kwargs)
+
+
+def test_base_kalman_tracks_constant_speed_and_extrapolates_with_a_decaying_rate():
+    kf = bridge.BaseKalman(tau_s=.12, sigma_rad=math.radians(.2), accel=10.)
+    for index in range(60):
+        t = 100. + index / 60.
+        angle, rate, info = kf.update(t, .5 * (t - 100.))
+    assert info['reset'] is None and 0 < info['gain'] < 1
+    assert angle == pytest.approx(.5 * (t - 100.), abs=1e-4) and rate == pytest.approx(.5, abs=1e-3)
+    predicted, rate_then = kf.predict(.4)
+    decay = math.exp(-.4 / .12)
+    assert predicted == pytest.approx(angle + rate * .12 * (1 - decay))
+    assert rate_then == pytest.approx(rate * decay)
+    assert kf.predict(.4, max_rate=.1)[1] == pytest.approx(.1 * decay)  # rate clipped before extrapolating
+
+
+def test_base_kalman_restarts_after_a_gap_and_rejects_a_jump_instead_of_turning_it_into_rate():
+    kf = bridge.BaseKalman(reset_s=.5)
+    assert kf.update(100., .1)[2]['reset'] == 'start'
+    for index in range(1, 30):
+        kf.update(100. + index / 60., .1)
+    jumped = kf.update(100.5, .1 + math.radians(20.))  # target switch or outlier
+    assert jumped[2]['reset'] == 'innovation_gate' and jumped[1] == 0. and jumped[0] == pytest.approx(.1 + math.radians(20.))
+    later = kf.update(101.2, .2)
+    assert later[2]['reset'] == 'gap' and later[:2] == (.2, 0.)
+
+
+def _decelerating(kf, frames=24):
+    """1 rad/s at 24 Hz for 21 frames, then half a step and hold: a hand-held ball braking hard."""
+    infos = []
+    for index in range(frames):
+        t = 100. + index / 24.
+        infos.append(kf.update(t, (index if index <= 20 else 20.5) / 24.))
+    return infos
+
+
+def test_base_kalman_stop_cut_drops_the_rate_on_a_measurement_behind_the_motion():
+    plain = _decelerating(bridge.BaseKalman(sigma_rad=math.radians(.2)))
+    cut = _decelerating(bridge.BaseKalman(sigma_rad=math.radians(.2), stop_sigma=3., stop_keep=.3))
+    assert not any(info[2]['stop_cut'] for info in plain)
+    assert not any(info[2]['stop_cut'] for info in cut[:21])  # steady motion never trips it
+    assert cut[21][2]['stop_cut'] and cut[21][2]['innovation_rad'] < -math.radians(.6)
+    assert plain[21][1] > math.radians(10.)  # the plain filter still carries a forward rate
+    assert cut[21][1] == pytest.approx(.3 * plain[21][1])
+    assert cut[21][0] == pytest.approx(plain[21][0])  # only the rate is cut, not the angle
+
+
+def test_base_kalman_stop_cut_waits_for_the_filter_when_the_rate_is_already_small():
+    kf = bridge.BaseKalman(sigma_rad=math.radians(.2), stop_sigma=3.)
+    for index in range(21):
+        kf.update(100. + index / 24., .5 * index / 24.)
+    angle, rate, info = kf.update(100. + 21 / 24., .5 * 20 / 24.)  # dead stop: the update alone drops the rate
+    assert not info['stop_cut'] and abs(rate) < math.radians(10.)
+
+
+def test_base_kalman_stop_cut_ignores_a_measurement_ahead_of_the_motion():
+    kf = bridge.BaseKalman(sigma_rad=math.radians(.2), stop_sigma=3.)
+    for index in range(20):
+        kf.update(100. + index / 24., .5 * index / 24.)
+    angle, rate, info = kf.update(100. + 20 / 24., .5 * 20 / 24. + math.radians(1.))  # jumps forward, same sign
+    assert not info['stop_cut'] and rate > .5
+
+
+def test_kalman_rate_mode_predicts_from_the_base_frame_angle_and_ignores_the_camera_rate():
+    feedback = bridge.FixedFeedback(position_rad=.3)
+    pan = planner(rate_mode='kalman', capture_lead_s=.25, feedback=feedback, max_step_rad=math.radians(40.))
+    first = pan.update(row(bearing=.1, rate=1.5, capture=100.), 100.02)
+    assert first['target']['kalman']['reset'] == 'start'
+    assert first['target']['predicted_angle_rad'] == pytest.approx(.4) and first['position']['rate_rad_s'] == 0.
+    # The target moves at 0.5 rad/s while the camera-relative rate claims 1.5 rad/s.
+    for index in range(1, 60):
+        capture = 100. + index / 60.
+        decision = pan.update(row(bearing=.1 + .5 * (capture - 100.), rate=1.5, capture=capture), capture + .02)
+        if index == 30:  # an unusable frame holds but keeps the filter state
+            held = pan.update(row(status='unavailable', capture=capture + .005), capture + .025)
+            assert held['position']['action'] == 'hold'
+    target = decision['target']
+    assert target['kalman']['reset'] is None and target['smooth_rate_rad_s'] == pytest.approx(.5, abs=.01)
+    horizon = decision['input']['horizon_s']
+    assert horizon == pytest.approx(.27)
+    decay = math.exp(-horizon / .12)
+    assert target['predicted_angle_rad'] == pytest.approx(target['smooth_angle_rad'] + target['smooth_rate_rad_s'] * .12 * (1 - decay))
+    assert target['used_rate_rad_s'] == pytest.approx(target['smooth_rate_rad_s'] * decay)
+    assert decision['position']['rate_rad_s'] == pytest.approx(target['used_rate_rad_s'])
+    assert pan.config.as_dict()['kalman_tau_s'] == pytest.approx(.12)
+
+
+def test_kalman_current_feed_forward_sends_the_filtered_rate_clipped_to_the_rate_limit():
+    feedback = bridge.FixedFeedback(position_rad=0.)
+    results = {}
+    for mode in ('decayed', 'current'):
+        pan = planner(rate_mode='kalman', kalman_feed_forward=mode, capture_lead_s=.13, feedback=feedback,
+                      max_step_rad=math.radians(40.), max_rate_rad_s=1.)
+        for index in range(60):
+            capture = 100. + index / 8.
+            decision = pan.update(row(bearing=.4 * (capture - 100.) - 2., rate=0., capture=capture), capture + .11)
+        results[mode] = decision
+    current, decayed = results['current'], results['decayed']
+    assert current['target']['smooth_rate_rad_s'] == pytest.approx(.4, abs=.01)
+    assert current['position']['rate_rad_s'] == pytest.approx(current['target']['smooth_rate_rad_s'])
+    assert decayed['position']['rate_rad_s'] == pytest.approx(.4 * math.exp(-.24 / .12), abs=.01)
+    # identical predicted angle; only the rate sent with it differs
+    assert current['target']['predicted_angle_rad'] == pytest.approx(decayed['target']['predicted_angle_rad'])
+    fast = planner(rate_mode='kalman', kalman_feed_forward='current', feedback=feedback, max_rate_rad_s=.2,
+                   max_step_rad=math.radians(40.))
+    for index in range(60):
+        capture = 100. + index / 8.
+        decision = fast.update(row(bearing=.4 * (capture - 100.) - 2., rate=0., capture=capture), capture + .11)
+    assert decision['position']['rate_rad_s'] == pytest.approx(.2)
+
+
+def test_ramp_set_point_continues_from_where_the_last_ramp_is_without_jumping():
+    feedback = bridge.FixedFeedback(position_rad=0.)
+    pan = planner(rate_mode='none', setpoint_mode='ramp', correction_gain=1., feedback=feedback)
+    first = pan.update(row(bearing=.1, capture=100.), 100.12)['position']
+    assert first['angle_rad'] == 0. and first['rate_rad_s'] == pytest.approx(.1 / .12)
+    assert first['ramp']['until'] == pytest.approx(100.12 + .25) and first['ramp']['period'] == pytest.approx(.04)
+    second = pan.update(row(bearing=.1, capture=100.12), 100.24)['position']
+    assert second['angle_rad'] == pytest.approx(.1)  # exactly where the first ramp had the set point
+    assert second['rate_rad_s'] == pytest.approx(0.)  # target reached: no further ramp
+    # A missed frame holds the command; the ramp ends at 'until' and the next ramp starts from its end point.
+    pan.update(row(status='unavailable', capture=100.24), 100.36)
+    late = pan.update(row(bearing=.3, capture=100.6), 100.8)['position']
+    assert late['angle_rad'] == pytest.approx(.1)
+    assert pan.ramp_setpoint(101.5) == pytest.approx(late['ramp']['goal_rad'])
+
+
+def test_ramp_restarts_from_the_motor_when_the_motor_did_not_follow():
+    class Feedback(bridge.FixedFeedback):
+        pass
+    feedback = Feedback(position_rad=0.)
+    pan = planner(rate_mode='none', setpoint_mode='ramp', correction_gain=1., feedback=feedback,
+                  max_step_rad=math.radians(5.))
+    pan.update(row(bearing=math.radians(4.), capture=100.), 100.12)
+    feedback.position_rad = math.radians(-20.)  # stalled far from the set point
+    decision = pan.update(row(bearing=0., capture=100.12), 100.24)['position']
+    assert decision['angle_rad'] == pytest.approx(math.radians(-20.)) and 'restart' in decision['clamped']
+
+
+def test_driver_capture_time_dates_the_exposure_from_the_buffer_timestamp_and_never_falls_back():
+    feedback = bridge.FixedFeedback(position_rad=0.)
+    pan = planner(rate_mode='none', capture_time='driver', capture_lead_s=.08, feedback=feedback)
+    frame = row(bearing=.1, capture=100.)
+    frame['capture_driver_monotonic_s'] = 99.95
+    decision = pan.update(frame, 100.1)
+    assert decision['usable'] and decision['input']['exposure_estimate_s'] == pytest.approx(99.87)
+    assert decision['input']['horizon_s'] == pytest.approx(100.1 - 99.87)
+    missing = pan.update(row(bearing=.1, capture=100.2), 100.3)
+    assert missing['reason'] == 'driver_timestamp_missing' and missing['position']['action'] == 'hold'
+    host = planner(rate_mode='none', capture_lead_s=.08, feedback=feedback).update(frame, 100.1)
+    assert host['input']['exposure_estimate_s'] == pytest.approx(99.92)
+    with pytest.raises(ValueError):
+        bridge.PanConfig(capture_time='exposure')
+
+
+@pytest.mark.parametrize('offset_deg, expected_deg', [(.8, 0.), (-.8, 0.), (3., 1.5), (-3., -1.5)])
+def test_correction_deadband_is_a_continuous_soft_zone_on_the_ramp_goal(offset_deg, expected_deg):
+    feedback = bridge.FixedFeedback(position_rad=0.)
+    pan = planner(rate_mode='none', setpoint_mode='ramp', correction_gain=1., feedback=feedback,
+                  correction_deadband_rad=math.radians(1.5))
+    first = pan.update(row(bearing=0., capture=100.), 100.12)['position']
+    assert first['ramp']['goal_rad'] == pytest.approx(0.)
+    decision = pan.update(row(bearing=math.radians(offset_deg), capture=100.12), 100.24)['position']
+    assert decision['angle_rad'] == pytest.approx(0.)                      # no jump at the frame change
+    assert decision['ramp']['goal_rad'] == pytest.approx(math.radians(expected_deg))
+    for bad in (-.1, math.radians(6.)):
+        with pytest.raises(ValueError):
+            bridge.PanConfig(correction_deadband_rad=bad)
+
+
+def test_still_window_holds_the_mean_of_a_resting_target_and_releases_on_motion():
+    feedback = bridge.FixedFeedback(position_rad=0.)
+    pan = planner(rate_mode='none', setpoint_mode='ramp', correction_gain=1., feedback=feedback,
+                  still_window_s=.3, still_band_rad=math.radians(2.))
+    jitter = [math.radians(.5) * (1 if i % 2 else -1) for i in range(12)]
+    for i, j in enumerate(jitter):
+        capture = 100. + i / 20.
+        decision = pan.update(row(bearing=.1 + j, capture=capture), capture + .05)
+    assert decision['target']['still'] is True
+    assert decision['target']['next_frame_angle_rad'] == pytest.approx(.1, abs=math.radians(.1))
+    assert decision['position']['ramp']['follow_rate'] == 0.
+    moved = pan.update(row(bearing=.1 + math.radians(5.), capture=100.6), 100.65)
+    assert moved['target']['still'] is False
+    assert moved['target']['next_frame_angle_rad'] == pytest.approx(.1 + math.radians(5.))
+    off = planner(rate_mode='none', setpoint_mode='ramp', feedback=feedback)
+    assert off.update(row(bearing=.1), 100.1)['target']['still'] is False
+    for bad in (dict(still_window_s=-1.), dict(still_window_s=3.), dict(still_band_rad=0.), dict(still_band_rad=1.)):
+        with pytest.raises(ValueError):
+            bridge.PanConfig(**bad)
+
+
+@pytest.mark.parametrize('kwargs', [dict(setpoint_mode='smooth'), dict(ramp_hold_s=.01), dict(ramp_hold_s=1.),
+                                    dict(ramp_refresh_s=.001), dict(ramp_refresh_s=.5)])
+def test_ramp_settings_are_validated(kwargs):
+    with pytest.raises(ValueError):
+        bridge.PanConfig(**kwargs)
+
+
+@pytest.mark.parametrize('sign', [1, -1])
+def test_bearing_scale_multiplies_the_bearing_before_planning(sign):
+    feedback = bridge.FixedFeedback(position_rad=.3)
+    decision = planner(rate_mode='none', sign=sign, bearing_scale=.5, feedback=feedback).update(row(bearing=.2), 100.1)
+    assert decision['target']['raw_angle_rad'] == pytest.approx(.3 + sign * .1)
+    assert decision['input']['bearing_rad'] == pytest.approx(.2)  # the record keeps the calibrated bearing
+    assert bridge.PanConfig(bearing_scale=.89).as_dict()['bearing_scale'] == pytest.approx(.89)
+    for bad in (.3, 2.5, float('nan')):
+        with pytest.raises(ValueError):
+            bridge.PanConfig(bearing_scale=bad)
+
+
+@pytest.mark.parametrize('speed, expected', [(.05, 0.), (-.05, 0.), (.4, .3), (-.4, -.3)])
+def test_kalman_feed_forward_deadband_is_a_soft_threshold_and_keeps_the_angle_prediction(speed, expected):
+    feedback = bridge.FixedFeedback(position_rad=0.)
+    decisions = {}
+    for band in (0., .1):
+        pan = planner(rate_mode='kalman', kalman_feed_forward='current', kalman_ff_deadband_rad_s=band,
+                      capture_lead_s=.13, feedback=feedback, max_step_rad=math.radians(40.))
+        for index in range(60):
+            capture = 100. + index / 8.
+            decision = pan.update(row(bearing=speed * (capture - 100.) - 1.5 * speed, rate=0., capture=capture), capture + .11)
+        decisions[band] = decision
+    assert decisions[.1]['position']['rate_rad_s'] == pytest.approx(expected, abs=.01)
+    assert decisions[.1]['target']['predicted_angle_rad'] == pytest.approx(decisions[0.]['target']['predicted_angle_rad'])
+
+
+@pytest.mark.parametrize('kwargs', [dict(kalman_tau_s=0.), dict(kalman_tau_s=3.), dict(kalman_sigma_rad=-1.),
+                                    dict(kalman_ff_deadband_rad_s=-.1), dict(kalman_ff_deadband_rad_s=3.),
+                                    dict(kalman_sigma_rad=math.radians(6.)), dict(kalman_accel=float('nan')),
+                                    dict(kalman_feed_forward='full'), dict(kalman_stop_sigma=-1.),
+                                    dict(kalman_stop_sigma=11.), dict(kalman_stop_keep=1.),
+                                    dict(kalman_stop_keep=-.1)])
+def test_kalman_settings_are_validated(kwargs):
+    with pytest.raises(ValueError):
+        bridge.PanConfig(**kwargs)
+
+
+def test_kalman_options_parse_from_the_shared_pan_arguments():
+    import argparse
+    parser = argparse.ArgumentParser()
+    bridge.add_pan_arguments(parser)
+    config = bridge.config_from_args(parser.parse_args(['--pan-rate-mode', 'kalman', '--pan-kalman-tau-ms', '80',
+                                                        '--pan-kalman-sigma-deg', '0.5', '--pan-kalman-accel', '3']))
+    assert config.rate_mode == 'kalman' and config.kalman_tau_s == pytest.approx(.08)
+    assert config.kalman_sigma_rad == pytest.approx(math.radians(.5)) and config.kalman_accel == pytest.approx(3.)
+    assert config.kalman_stop_sigma == 0.
+    stop = bridge.config_from_args(parser.parse_args(['--pan-rate-mode', 'kalman', '--pan-kalman-stop-sigma', '2',
+                                                      '--pan-kalman-stop-keep', '0.5']))
+    assert stop.kalman_stop_sigma == 2. and stop.kalman_stop_keep == .5
+    assert bridge.PanBridge(stop).kalman.stop_sigma == 2.
+    assert stop.as_dict()['kalman_stop_sigma'] == 2.

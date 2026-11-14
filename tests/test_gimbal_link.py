@@ -232,6 +232,88 @@ def test_serial_enables_at_start_and_sends_only_the_newest_line(board):
     assert board.lines[-1] == 'ESTOP' and not board.enabled
 
 
+class RecordingDriver(object):
+    def __init__(self):
+        self.sent = []
+
+    def command(self, line):
+        self.sent.append((time.monotonic(), line))
+
+
+def test_sender_refreshes_a_ramp_between_frames_then_holds_its_end_point_once():
+    driver = RecordingDriver()
+    sender = link_module.CommandSender(driver)
+    sender.start()
+    try:
+        t0 = time.monotonic()
+        ramp = {'axis': 1, 'angle': .1, 'rate': .5, 't0': t0, 'until': t0 + .12, 'limit': 1.5, 'period': .02}
+        assert sender.submit('TARGET 1 0.1 0.5', ramp)
+        assert wait_until(lambda: driver.sent and driver.sent[-1][1].endswith(' 0'))
+        time.sleep(.1)  # nothing more after the end point
+    finally:
+        sender.close()
+    lines = [line for _, line in driver.sent]
+    assert lines[0] == 'TARGET 1 0.1 0.5'
+    refresh = lines[1:]
+    angles = [float(line.split()[2]) for line in refresh]
+    assert len(refresh) >= 3 and all(b >= a for a, b in zip(angles, angles[1:]))
+    assert all(line.split()[3] == '0.5' for line in refresh[:-1])
+    assert refresh[-1] == link_module._target_line(1, .1 + .5 * .12, 0.)
+    assert sender.snapshot()['refreshed'] == len(refresh)
+    assert link_module._target_line(1, .123456789, -.5) == bridge.format_target(1, .123456789, -.5)
+
+
+def test_two_segment_ramp_switches_to_the_follow_rate_and_matches_the_planner_formula():
+    driver = RecordingDriver()
+    sender = link_module.CommandSender(driver)
+    sender.start()
+    try:
+        t0 = time.monotonic()
+        ramp = {'axis': 1, 'angle': 0., 'rate': 1., 't0': t0, 't1': t0 + .06, 'follow_rate': .2,
+                'until': t0 + .16, 'limit': 1.5, 'period': .015}
+        sender.submit('TARGET 1 0 1', ramp)
+        assert wait_until(lambda: driver.sent and driver.sent[-1][1].endswith(' 0'))
+    finally:
+        sender.close()
+    rates = [(t - t0, line.split()[3]) for t, line in driver.sent[1:-1]]
+    assert any(r == '1' for dt, r in rates if dt < .05) and any(r == '0.2' for dt, r in rates if dt > .07)
+    assert driver.sent[-1][1] == link_module._target_line(1, .06 + .1 * .2, 0.)
+    for when in (t0 - 1., t0 + .03, t0 + .1, t0 + 1.):
+        assert link_module.CommandSender._ramp_angle(ramp, when) == pytest.approx(bridge.ramp_angle(ramp, when))
+
+
+def test_a_new_line_replaces_the_ramp_and_a_plain_line_stops_refreshing():
+    driver = RecordingDriver()
+    sender = link_module.CommandSender(driver)
+    sender.start()
+    try:
+        t0 = time.monotonic()
+        sender.submit('TARGET 1 0 1', {'axis': 1, 'angle': 0., 'rate': 1., 't0': t0, 'until': t0 + 5.,
+                                       'limit': 1.5, 'period': .02})
+        assert wait_until(lambda: len(driver.sent) >= 3)
+        sender.submit('TARGET 1 0.2 0')
+        assert wait_until(lambda: driver.sent[-1][1] == 'TARGET 1 0.2 0')
+        count = len(driver.sent)
+        time.sleep(.1)
+        assert len(driver.sent) == count
+    finally:
+        sender.close()
+
+
+def test_ramp_limit_clamps_refreshed_angles():
+    driver = RecordingDriver()
+    sender = link_module.CommandSender(driver)
+    sender.start()
+    try:
+        t0 = time.monotonic()
+        sender.submit('TARGET 1 0.29 2', {'axis': 1, 'angle': .29, 'rate': 2., 't0': t0, 'until': t0 + .2,
+                                          'limit': .3, 'period': .02})
+        assert wait_until(lambda: driver.sent and driver.sent[-1][1].endswith(' 0'))
+    finally:
+        sender.close()
+    assert max(float(line.split()[2]) for _, line in driver.sent) <= .3
+
+
 def test_board_error_stops_sending_and_latches_estop(board):
     link = link_module.open_link('serial', '/dev/fake', driver_factory=board.factory, rate_hz=50)
     try:
@@ -451,7 +533,7 @@ def test_smoke_move_steps_and_velocity_pulse_pass_then_estop(board, monkeypatch,
                         driver_factory=board.factory)
     assert report['outcome'] == 'pass', report
     assert all(step['hold']['ok'] and step['hold']['max_abs_error_deg'] < .01 for step in report['steps'])
-    assert any(l.startswith('PID 1 VEL 0.4 1.0 ') for l in board.lines)  # tuned camera-mounted defaults
+    assert any(l.startswith('PID 1 VEL 1.0 1.0 ') for l in board.lines)  # tuned camera-mounted defaults (2026-11-11)
     assert any(l.startswith('PID 1 POS 20.0 ') for l in board.lines)
     assert [round(s['target_deg']) for s in report['steps']] == [5, 0, -5, 0]
     assert 'LIMIT 1 2 2.0 1' in board.lines or any(l.startswith('LIMIT 1 2') for l in board.lines)

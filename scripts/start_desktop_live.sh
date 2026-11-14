@@ -25,6 +25,11 @@ if [ -n "${TOAD_SIMULATE_VIDEO:-}" ]; then
 else
   source_args=(--device "${1:-auto}" --fourcc MJPG --size 1920x1080 --fps 60)
 fi
+# Pan defaults measured with this laptop on 2026-11-11 (GH5 II 12 mm video mode, lens O.I.S. off,
+# capture card on this computer, driver-default buffers, about 58 results/s): capture lead 80 ms and
+# bearing scale 0.81 from a static ball and a hand-turned pan in observe mode; kalman + current
+# feed-forward + ramp set point + gain 0.5 tracked without the Nano's stepwise motion. Re-measure lead and
+# scale if the camera, lens, mode or computer change. TOAD_PAN_SIGN and TOAD_MOTOR_ALLOW_WEAK stay explicit.
 gimbal_args=()
 case "${TOAD_GIMBAL:-off}" in
   off) ;;
@@ -33,16 +38,23 @@ case "${TOAD_GIMBAL:-off}" in
       echo "TOAD_GIMBAL=serial requires TOAD_PAN_SIGN=1 or -1 (measure it with TOAD_GIMBAL=observe)" >&2; exit 2
     fi
     gimbal_args=(--gimbal "$TOAD_GIMBAL" --pan-path "${TOAD_PAN_PATH:-position}" --pan-axis "${TOAD_PAN_AXIS:-1}"
-                 --pan-capture-lead-ms "${TOAD_PAN_CAPTURE_LEAD_MS:-0}"
+                 --pan-capture-lead-ms "${TOAD_PAN_CAPTURE_LEAD_MS:-80}" --pan-capture-time "${TOAD_PAN_CAPTURE_TIME:-host}"
                  --pan-smooth-ms "${TOAD_PAN_SMOOTH_MS:-0}" --pan-velocity-gain "${TOAD_PAN_VELOCITY_GAIN:-2}"
-                 --pan-max-step-deg "${TOAD_PAN_MAX_STEP_DEG:-20}" --pan-max-rate-deg-s "${TOAD_PAN_MAX_RATE_DEG_S:-343}"
-                 --pan-rate-mode "${TOAD_PAN_RATE_MODE:-full}" --pan-correction-gain "${TOAD_PAN_CORRECTION_GAIN:-1}"
+                 --pan-max-step-deg "${TOAD_PAN_MAX_STEP_DEG:-10}" --pan-max-rate-deg-s "${TOAD_PAN_MAX_RATE_DEG_S:-120}"
+                 --pan-rate-mode "${TOAD_PAN_RATE_MODE:-kalman}" --pan-correction-gain "${TOAD_PAN_CORRECTION_GAIN:-0.5}"
+                 --pan-kalman-tau-ms "${TOAD_PAN_KALMAN_TAU_MS:-120}" --pan-kalman-sigma-deg "${TOAD_PAN_KALMAN_SIGMA_DEG:-0.2}"
+                 --pan-kalman-accel "${TOAD_PAN_KALMAN_ACCEL:-10}" --pan-kalman-feed-forward "${TOAD_PAN_KALMAN_FEED_FORWARD:-current}"
+                 --pan-kalman-ff-deadband-deg-s "${TOAD_PAN_KALMAN_FF_DEADBAND_DEG_S:-0}" --pan-bearing-scale "${TOAD_PAN_BEARING_SCALE:-0.81}"
+                 --pan-kalman-stop-sigma "${TOAD_PAN_KALMAN_STOP_SIGMA:-0}" --pan-kalman-stop-keep "${TOAD_PAN_KALMAN_STOP_KEEP:-0.3}"
+                 --pan-setpoint-mode "${TOAD_PAN_SETPOINT_MODE:-ramp}" --pan-ramp-hold-ms "${TOAD_PAN_RAMP_HOLD_MS:-250}" --pan-ramp-refresh-ms "${TOAD_PAN_RAMP_REFRESH_MS:-40}"
+                 --pan-still-window-ms "${TOAD_PAN_STILL_WINDOW_MS:-0}" --pan-still-band-deg "${TOAD_PAN_STILL_BAND_DEG:-2}" --pan-correction-deadband-deg "${TOAD_PAN_CORRECTION_DEADBAND_DEG:-0}"
                  --pan-limit-deg "${TOAD_PAN_LIMIT_DEG:-85}")
     if [ -n "${TOAD_PAN_SIGN:-}" ]; then gimbal_args+=(--pan-sign "$TOAD_PAN_SIGN"); fi
     if [ "$TOAD_GIMBAL" != dry-run ]; then
       gimbal_args+=(--gimbal-port "${TOAD_GIMBAL_PORT:-auto}" --motor-supply-v "${TOAD_MOTOR_SUPPLY_V:-12}"
-                    --motor-pos-p "${TOAD_MOTOR_POS_P:-20}" --motor-vel-p "${TOAD_MOTOR_VEL_P:-0.4}"
-                    --motor-vel-i "${TOAD_MOTOR_VEL_I:-1}" --motor-speed-rad-s "${TOAD_MOTOR_SPEED_RAD_S:-8}")
+                    --motor-pos-p "${TOAD_MOTOR_POS_P:-20}" --motor-vel-p "${TOAD_MOTOR_VEL_P:-1.0}"
+                    --motor-vel-i "${TOAD_MOTOR_VEL_I:-1}" --motor-speed-rad-s "${TOAD_MOTOR_SPEED_RAD_S:-3}"
+                    --motor-poll-hz "${TOAD_MOTOR_POLL_HZ:-30}")
       if [ "${TOAD_MOTOR_ALLOW_WEAK:-0}" = 1 ]; then gimbal_args+=(--motor-allow-weak); fi
     fi
     if [ "${TOAD_GIMBAL_PRINT:-0}" = 1 ]; then gimbal_args+=(--gimbal-print); fi ;;

@@ -85,6 +85,12 @@ cd ~/toad_desktop
 TOAD_OPENCV_THREADS=3 TOAD_DETECTOR_BLUR_SIGMA=2 bash start_gh5_live.sh
 ```
 
+Since 2026-11-11 the launcher requests two V4L2 capture buffers (`TOAD_CAPTURE_BUFFERS=2`; `0` keeps the driver's four). The Nano decodes 1080p MJPG at about 28 FPS, so four buffers stay full and add about 65 ms of queue age: the screen-timer measurement gave a 234.6 ms screen-to-arrival median with four buffers and 169.9 ms with two (see `docs/nano-realtime.md`). Reproduce with the camera facing the laptop screen and no live process running:
+
+```bash
+.venv/bin/python scripts/measure_timer_latency.py --buffers 2
+```
+
 For ordinary scenes, the launcher's existing smoothing default is zero. Do not start a second live process while the first owns the camera. Keep GH5 focal length fixed at the declared 12 mm; the existing angular calibration remains the explicit photo-derived approximation.
 
 Read-only resource sampling is included in the deployment bundle:
