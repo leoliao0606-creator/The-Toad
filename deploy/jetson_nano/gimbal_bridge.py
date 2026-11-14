@@ -83,7 +83,8 @@ class PanConfig(object):
                  kalman_feed_forward='decayed', kalman_ff_deadband_rad_s=0., bearing_scale=1.,
                  setpoint_mode='motor', ramp_hold_s=.25, ramp_refresh_s=.04, capture_time='host',
                  still_window_s=0., still_band_rad=math.radians(2.), correction_deadband_rad=0.,
-                 kalman_stop_sigma=0., kalman_stop_keep=.3):
+                 kalman_stop_sigma=0., kalman_stop_keep=.3, kalman_min_updates=0, correction_deadband_gain=0.,
+                 ramp_hold_on_loss=False, lead_detect='off'):
         if isinstance(axis, bool) or axis not in (1, 2, 3):
             raise ValueError('Pan axis must be 1, 2 or 3')
         if isinstance(sign, bool) or sign not in (1, -1):
@@ -108,6 +109,9 @@ class PanConfig(object):
                 and 0 <= kalman_stop_keep < 1):
             raise ValueError('Kalman stop threshold must be in [0, 10] sigma and stop keep in [0, 1)')
         self.kalman_stop_sigma, self.kalman_stop_keep = float(kalman_stop_sigma), float(kalman_stop_keep)
+        if isinstance(kalman_min_updates, bool) or not isinstance(kalman_min_updates, int) or not 0 <= kalman_min_updates <= 50:
+            raise ValueError('Kalman minimum updates must be an integer in [0, 50]')
+        self.kalman_min_updates = kalman_min_updates
         if not _finite(bearing_scale) or not .5 <= bearing_scale <= 2.:
             raise ValueError('Bearing scale must be in [0.5, 2]')
         self.bearing_scale = float(bearing_scale)
@@ -127,6 +131,15 @@ class PanConfig(object):
         if not _finite(correction_deadband_rad) or not 0 <= correction_deadband_rad <= math.radians(5.):
             raise ValueError('Correction deadband must be in [0, 5] deg')
         self.correction_deadband_rad = float(correction_deadband_rad)
+        if not _finite(correction_deadband_gain) or not 0 <= correction_deadband_gain <= correction_gain:
+            raise ValueError('Dead-zone gain must be in [0, correction gain]')
+        self.correction_deadband_gain = float(correction_deadband_gain)
+        if not isinstance(ramp_hold_on_loss, bool):
+            raise ValueError('Ramp hold on loss must be True or False')
+        self.ramp_hold_on_loss = ramp_hold_on_loss
+        if lead_detect not in LEAD_DETECT_MODES:
+            raise ValueError('Lead detection must be off, report or on')
+        self.lead_detect = lead_detect
         self.rate_mode, self.correction_gain = rate_mode, float(correction_gain)
         self.kalman_tau_s, self.kalman_sigma_rad, self.kalman_accel = (float(v) for v in kalman)
         self.kalman_feed_forward = kalman_feed_forward
@@ -155,16 +168,19 @@ class PanConfig(object):
                   'firmware_mode_required': FIRMWARE_MODE[self.path], 'capture_lead_measured': False,
                   'rate_mode': self.rate_mode, 'correction_gain': self.correction_gain,
                   'bearing_scale': self.bearing_scale, 'setpoint_mode': self.setpoint_mode,
-                  'capture_time': self.capture_time}
+                  'capture_time': self.capture_time, 'lead_detect': self.lead_detect}
         if self.setpoint_mode == 'ramp':
             result.update(ramp_hold_s=self.ramp_hold_s, ramp_refresh_s=self.ramp_refresh_s,
                           still_window_s=self.still_window_s, still_band_rad=self.still_band_rad,
-                          correction_deadband_rad=self.correction_deadband_rad)
+                          correction_deadband_rad=self.correction_deadband_rad,
+                          correction_deadband_gain=self.correction_deadband_gain,
+                          ramp_hold_on_loss=self.ramp_hold_on_loss)
         if self.rate_mode == 'kalman':
             result.update(kalman_tau_s=self.kalman_tau_s, kalman_sigma_rad=self.kalman_sigma_rad,
                           kalman_accel=self.kalman_accel, kalman_feed_forward=self.kalman_feed_forward,
                           kalman_ff_deadband_rad_s=self.kalman_ff_deadband_rad_s,
-                          kalman_stop_sigma=self.kalman_stop_sigma, kalman_stop_keep=self.kalman_stop_keep)
+                          kalman_stop_sigma=self.kalman_stop_sigma, kalman_stop_keep=self.kalman_stop_keep,
+                          kalman_min_updates=self.kalman_min_updates)
         for name in ('capture_lead_s', 'max_horizon_s', 'deadband_rad', 'max_rate_rad_s', 'max_step_rad',
                      'limit_rad', 'smooth_tau_s', 'smooth_reset_s', 'velocity_gain', 'velocity_hold_s'):
             result[name] = getattr(self, name)
@@ -284,30 +300,45 @@ class BaseKalman(object):
     motor, 19 sudden stops), 3 sigma with keep 0.3 cut overshoot past the stopped
     ball 0.73 -> 0.39 deg (median) and reversals 3.1 -> 1.8 per stop, for +0.9%
     tracking RMS error.
+
+    Minimum updates (min_updates > 0): after a restart the rate rests on a few
+    noisy frames; until this many updates predict() extrapolates no rate and
+    rate_trusted is False, so the planner neither coasts nor feeds it forward.
+    On the 2026-11-14 still-ball record a push restarted the filter, and four
+    frames taken while the camera swung gave -42 deg/s for a ball that never
+    moved; the ramp coasted the set point 10 deg off the ball.
     """
 
     def __init__(self, tau_s=.12, sigma_rad=math.radians(.2), accel=10., reset_s=.5, initial_rate_sigma=1.,
                  gate_sigma=5., gate_min_rad=math.radians(3.), stop_sigma=0., stop_keep=.3,
-                 stop_min_rate=math.radians(10.), stop_rate_sigma=math.radians(30.)):
+                 stop_min_rate=math.radians(10.), stop_rate_sigma=math.radians(30.), min_updates=0):
         self.tau_s, self.r, self.q, self.reset_s = float(tau_s), float(sigma_rad) ** 2, float(accel), float(reset_s)
         self.initial_rate_var = float(initial_rate_sigma) ** 2
         self.gate_sigma, self.gate_min_rad = float(gate_sigma), float(gate_min_rad)
         self.stop_sigma, self.stop_keep = float(stop_sigma), float(stop_keep)
         self.stop_min_rate, self.stop_rate_var = float(stop_min_rate), float(stop_rate_sigma) ** 2
+        self.min_updates = int(min_updates)
         self.reset()
 
+    @property
+    def rate_trusted(self):
+        return self.updates >= self.min_updates
+
     def _restart(self, time_s, angle, reason):
-        self.time_s, self.angle, self.rate = time_s, angle, 0.
+        self.time_s, self.angle, self.rate, self.updates = time_s, angle, 0., 0
         self.p00, self.p01, self.p11 = self.r, 0., self.initial_rate_var
-        return self.angle, self.rate, {'reset': reason, 'gain': 1., 'innovation_rad': 0., 'stop_cut': False}
+        return self.angle, self.rate, {'reset': reason, 'gain': 1., 'innovation_rad': 0., 'stop_cut': False,
+                                       'updates': 0}
 
     def reset(self):
         self.time_s = None
         self.angle = self.rate = 0.
         self.p00 = self.p01 = self.p11 = 0.
+        self.updates = 0
 
     def update(self, time_s, angle):
         """Add one measurement; returns (angle, rate, info)."""
+        r = self.r
         dt = None if self.time_s is None else time_s - self.time_s
         if dt is None:
             return self._restart(time_s, angle, 'start')
@@ -319,7 +350,7 @@ class BaseKalman(object):
         p00 = self.p00 + 2. * dt * self.p01 + dt * dt * self.p11 + q * dt ** 3 / 3.
         p01 = self.p01 + dt * self.p11 + q * dt * dt / 2.
         p11 = self.p11 + q * dt
-        s = p00 + self.r
+        s = p00 + r
         innovation = angle - predicted
         if abs(innovation) > max(self.gate_sigma * math.sqrt(s), self.gate_min_rad):
             return self._restart(time_s, angle, 'innovation_gate')
@@ -330,18 +361,136 @@ class BaseKalman(object):
         self.rate += k1 * innovation
         self.p00, self.p01, self.p11 = (1. - k0) * p00, (1. - k0) * p01, p11 - k1 * p01
         self.time_s = time_s
+        self.updates += 1
         cut = (self.stop_sigma > 0 and rate_before * innovation < 0 and abs(self.rate) > self.stop_min_rate
-               and abs(innovation) > self.stop_sigma * math.sqrt(self.r))
+               and abs(innovation) > self.stop_sigma * math.sqrt(r))
         if cut:
             self.rate *= self.stop_keep
             self.p01, self.p11 = 0., max(self.p11, self.stop_rate_var)
-        return self.angle, self.rate, {'reset': None, 'gain': k0, 'innovation_rad': innovation, 'stop_cut': cut}
+        return self.angle, self.rate, {'reset': None, 'gain': k0, 'innovation_rad': innovation, 'stop_cut': cut,
+                                       'updates': self.updates}
 
     def predict(self, horizon_s, max_rate=None):
-        """(angle, rate) after horizon_s with the rate decaying by exp(-t/tau); rate clipped to max_rate."""
-        rate = self.rate if max_rate is None else max(-max_rate, min(max_rate, self.rate))
+        """(angle, rate) after horizon_s with the rate decaying by exp(-t/tau); rate clipped to max_rate.
+
+        Before min_updates updates since a restart the rate is not trusted and counts as 0.
+        """
+        rate = self.rate if self.rate_trusted else 0.
+        rate = rate if max_rate is None else max(-max_rate, min(max_rate, rate))
         decay = math.exp(-max(horizon_s, 0.) / self.tau_s)
         return self.angle + rate * self.tau_s * (1. - decay), rate * decay
+
+
+LEAD_DETECT_MODES = ('off', 'report', 'on')
+
+
+class LeadEstimator(object):
+    """Detect the capture lead (exposure to frame reference time) from the run's own frames.
+
+    With the right lead, z = motor(t_ref - lead) + sign*kb*bearing is the target's angle in the base
+    frame and changes only when the target moves. With a wrong lead every camera movement leaks into
+    z as about motor_rate * lead_error, so z gets rougher. For every candidate lead this keeps an
+    exponentially forgotten (memory_s) sum of squared second-difference residuals of z over three
+    consecutive usable frames; the detected lead is the smoothest candidate (parabolic refinement).
+
+    The estimate is used only when it is clear: at least min_evidence_s seconds (forgotten) of
+    consecutive usable frames, the minimum at least 30 ms inside the candidate range, and the roughness 30 ms either side at least
+    min_sharpness times the minimum. A still camera carries no information (a flat curve), so until
+    then the configured lead stays in use. Once clear, the lead in use moves toward each new estimate
+    by at most max_step_s and stays within max_offset_s of the configured lead (the estimate itself
+    is reported unclamped). Replayed on Nano records from 2026-11-05/14 with detection on: three 720p
+    runs with driver timestamps switched after 20-22 s to 87-100 ms (configured 85, still-ball fit
+    98); two 1080p runs with host timestamps to 133 and 161 ms (configured and observe-mode fit 130);
+    a still-ball run with the ball found 26% of the time and one run without a clear minimum kept 85.
+    """
+
+    def __init__(self, fallback_s, low_s=.02, high_s=.30, step_s=.005, memory_s=60., min_evidence_s=15.,
+                 min_sharpness=1.15, max_step_s=.01, max_offset_s=.08, every=25):
+        count = int(round((high_s - low_s) / step_s)) + 1
+        self.leads = [low_s + index * step_s for index in range(count)]
+        self.step_s, self.memory_s, self.every = float(step_s), float(memory_s), int(every)
+        self.min_evidence_s, self.min_sharpness, self.max_step_s = float(min_evidence_s), float(min_sharpness), float(max_step_s)
+        self.max_offset_s = float(max_offset_s)
+        self.fallback_s = self.lead_s = float(fallback_s)
+        self.score = [0.] * count
+        self.evidence_s = 0.  # forgotten seconds covered by frame triplets
+        self.recent = deque(maxlen=3)
+        self.gaps = deque(maxlen=60)
+        self.estimate_s = self.sharpness = None
+        self.clear = self.detected = False
+        self.pending = 0
+
+    def interrupt(self):
+        """An unusable frame: the next residual needs three new consecutive frames."""
+        self.recent.clear()
+
+    def query_times(self, time_s):
+        return [time_s - lead for lead in self.leads]
+
+    def add(self, time_s, offset_rad, motor_angles):
+        """One usable frame: reference time, sign*kb*bearing, motor angle at time_s - lead for every lead."""
+        if not all(_finite(angle) for angle in motor_angles) or not _finite(offset_rad):
+            self.recent.clear()
+            return
+        if self.recent:
+            gap = time_s - self.recent[-1][0]
+            if gap <= 0:
+                return
+            self.gaps.append(gap)
+        self.recent.append((time_s, [angle + offset_rad for angle in motor_angles]))
+        if len(self.recent) < 3:
+            return
+        (t0, z0), (t1, z1), (t2, z2) = self.recent
+        dt0, dt1 = t1 - t0, t2 - t1
+        limit = min(.3, max(.05, 2.5 * _median(self.gaps)))
+        if dt0 > limit or dt1 > limit:
+            return
+        w0, w2 = dt1 / (dt0 + dt1), dt0 / (dt0 + dt1)
+        decay = math.exp(-dt1 / self.memory_s)
+        score = self.score
+        for index in range(len(score)):
+            residual = z1[index] - w0 * z0[index] - w2 * z2[index]
+            score[index] = score[index] * decay + residual * residual
+        self.evidence_s = self.evidence_s * decay + dt1
+        self.pending += 1
+        if self.pending >= self.every:
+            self._estimate()
+
+    def _estimate(self):
+        self.pending = 0
+        score, count = self.score, len(self.score)
+        best = min(range(count), key=score.__getitem__)
+        if score[best] <= 0:
+            return
+        shift = 0.
+        if 0 < best < count - 1:
+            curvature = score[best - 1] - 2. * score[best] + score[best + 1]
+            if curvature > 0:
+                shift = .5 * (score[best - 1] - score[best + 1]) / curvature
+        self.estimate_s = self.leads[best] + shift * self.step_s
+        side = int(round(.03 / self.step_s))
+        self.sharpness = min(score[max(0, best - side)], score[min(count - 1, best + side)]) / score[best]
+        self.clear = (self.evidence_s >= self.min_evidence_s and side <= best <= count - 1 - side
+                      and self.sharpness >= self.min_sharpness)
+        if self.clear:
+            self.detected = True
+            target = max(self.fallback_s - self.max_offset_s, min(self.fallback_s + self.max_offset_s, self.estimate_s))
+            self.lead_s += max(-self.max_step_s, min(self.max_step_s, target - self.lead_s))
+
+    def used_s(self, applied):
+        """The lead the planner uses: the detected one once clear when applied, else the configured one."""
+        return self.lead_s if applied else self.fallback_s
+
+    def snapshot(self, applied):
+        return {'used_ms': self.used_s(applied) * 1000., 'fallback_ms': self.fallback_s * 1000.,
+                'source': 'detected' if applied and self.detected else 'configured',
+                'estimate_ms': None if self.estimate_s is None else self.estimate_s * 1000.,
+                'sharpness': self.sharpness, 'clear': self.clear,
+                'progress': self.progress}
+
+    @property
+    def progress(self):
+        return min(1., self.evidence_s / self.min_evidence_s)
 
 
 def ramp_angle(ramp, time_s):
@@ -361,8 +510,9 @@ def format_target(axis, value, rate=None):
     return 'TARGET {} {}{}'.format(axis, format(float(value), '.7g'), suffix)
 
 
-def read_input(row, config, now_s):
-    """(reason, values): reason None means the frame can drive the pan."""
+def read_input(row, config, now_s, lead_s=None):
+    """(reason, values): reason None means the frame can drive the pan. lead_s overrides the configured lead."""
+    lead_s = config.capture_lead_s if lead_s is None else lead_s
     angular = row.get('angular_motion') or {}
     if row.get('fresh') is False:
         return 'stale_frame', {}
@@ -380,9 +530,9 @@ def read_input(row, config, now_s):
         return 'invalid_numbers', {}
     if angular.get('timestamp_ms') != row.get('timestamp_ms'):
         return 'angular_timestamp_mismatch', {}
-    horizon = (now_s - capture) + config.capture_lead_s
+    horizon = (now_s - capture) + lead_s
     values = {'bearing_rad': bearing, 'camera_rate_rad_s': camera_rate, 'capture_monotonic_s': capture,
-              'exposure_estimate_s': capture - config.capture_lead_s,
+              'exposure_estimate_s': capture - lead_s, 'capture_lead_s': lead_s,
               'horizon_s': horizon, 'deadband': abs(bearing) < config.deadband_rad,
               'calibration_quality': angular.get('calibration_quality')}
     if now_s < capture:
@@ -458,11 +608,14 @@ class PanBridge(object):
         self.smoother = TargetSmoother(config.smooth_tau_s, config.smooth_reset_s)
         self.kalman = BaseKalman(config.kalman_tau_s, config.kalman_sigma_rad, config.kalman_accel,
                                  config.smooth_reset_s, stop_sigma=config.kalman_stop_sigma,
-                                 stop_keep=config.kalman_stop_keep)
+                                 stop_keep=config.kalman_stop_keep, min_updates=config.kalman_min_updates)
         self.velocity_last = None  # (host monotonic s, rad/s) of the last velocity line
         self.ramp = None  # setpoint_mode ramp: {'t0', 'angle', 'rate', 'until'} of the last ramp
         self.ramp_last_s, self.ramp_interval_s = None, .12
         self.still_history = deque()  # (exposure time, filtered base-frame angle) for the still test
+        # Lead detection needs a motor history (observe/serial); dry-run's fixed angle carries no information.
+        self.lead = (LeadEstimator(config.capture_lead_s)
+                     if config.lead_detect != 'off' and hasattr(self.feedback, 'positions_at') else None)
         self.stats = dict((path, {'planned': 0, 'reasons': Counter(), 'clamps': Counter()}) for path in PATHS)
         self.submitted = 0
 
@@ -505,6 +658,20 @@ class PanBridge(object):
         return {'action': 'send', 'reason': 'stop', 'cause': cause,
                 'command': format_target(self.config.axis, 0.), 'rate_rad_s': 0., 'clamped': []}
 
+    def _position_without_target(self, now_s, cause):
+        """A frame without a usable target. By default the current ramp plays out until its hold time;
+        ramp_hold_on_loss stops it where it is now, so a rate the filter got wrong (for example during a
+        push of the camera) does not coast the set point away while the target cannot be seen."""
+        ramp = self.ramp
+        if not (self.config.setpoint_mode == 'ramp' and self.config.ramp_hold_on_loss and ramp is not None
+                and now_s < ramp['until']):
+            return _hold(cause)
+        here = ramp_angle(ramp, now_s)
+        self.ramp = dict(ramp, angle=here, rate=0., follow_rate=0., t0=now_s, t1=now_s, until=now_s)
+        return {'action': 'send', 'reason': 'hold_on_loss', 'cause': cause,
+                'command': format_target(self.config.axis, here, 0.), 'angle_rad': here, 'rate_rad_s': 0.,
+                'clamped': []}
+
     def _still_angle(self, time_s, angle):
         """Mean of the recent filtered angles if they span less than still_band over still_window, else None."""
         window = self.config.still_window_s
@@ -539,10 +706,11 @@ class PanBridge(object):
             start = motor_now
         start = max(-config.limit_rad, min(config.limit_rad, start))
         error = target_next - start
-        # Soft dead zone: the first correction_deadband of every per-frame correction is ignored, continuously
-        # (no mode switch, so no jump); a resting ball's frame-to-frame jitter then moves nothing.
-        error = math.copysign(max(0., abs(error) - config.correction_deadband_rad), error)
-        goal = start + config.correction_gain * error
+        # Soft dead zone: the first correction_deadband of every per-frame correction gets only the small
+        # correction_deadband_gain (0: ignored), continuously (no mode switch, so no jump). A resting ball's
+        # frame-to-frame jitter then moves almost nothing, while a steady offset inside the zone still closes.
+        outside = math.copysign(max(0., abs(error) - config.correction_deadband_rad), error)
+        goal = start + config.correction_gain * outside + config.correction_deadband_gain * (error - outside)
         if abs(goal - start) > config.max_step_rad:
             goal = start + math.copysign(config.max_step_rad, goal - start)
             clamped.append('step')
@@ -579,12 +747,34 @@ class PanBridge(object):
             stats['planned'] += result['action'] == 'send'
             stats['reasons'][result['reason']] += 1
             stats['clamps'].update(result.get('clamped', ()))
-        if self.echo and any(decision[path]['action'] == 'send' for path in PATHS):
+        if self.echo:
             self.echo(decision)
         return decision
 
+    @property
+    def lead_s(self):
+        """Capture lead in use: detected (lead_detect on, once clear) or the configured fallback."""
+        if self.lead is None:
+            return self.config.capture_lead_s
+        return self.lead.used_s(self.config.lead_detect == 'on')
+
+    def lead_snapshot(self):
+        if self.lead is None:
+            return {'used_ms': self.config.capture_lead_s * 1000., 'source': 'configured',
+                    'detect': self.config.lead_detect}
+        result = self.lead.snapshot(self.config.lead_detect == 'on')
+        result['detect'] = self.config.lead_detect
+        return result
+
+    def _feed_lead(self, values):
+        if self.lead is None:
+            return
+        times = self.lead.query_times(values['capture_monotonic_s'])
+        offset = self.config.sign * self.config.bearing_scale * values['bearing_rad']
+        self.lead.add(values['capture_monotonic_s'], offset, self.feedback.positions_at(times))
+
     def update(self, row, now_s):
-        reason, values = read_input(row, self.config, now_s)
+        reason, values = read_input(row, self.config, now_s, self.lead_s)
         if reason is None:
             exposure = values['exposure_estimate_s']
             motor_capture, motor_rate = self.feedback.at(exposure)
@@ -598,9 +788,16 @@ class PanBridge(object):
                 self.sign_check.interrupt()
         decision = self._base(reason, row.get('sequence'), row.get('timestamp_ms'), now_s)
         decision['input'] = values
+        decision['ball'] = ball_info(row)
+        if reason is None:
+            decision['ball']['offset_rad'] = self.config.sign * self.config.bearing_scale * values['bearing_rad']
+            self._feed_lead(values)
+        elif self.lead is not None:
+            self.lead.interrupt()
+        decision['lead'] = self.lead_snapshot()
         if reason is not None:
             self.smoother.reset()
-            decision['position'] = _hold(reason)
+            decision['position'] = self._position_without_target(now_s, reason)
             decision['velocity'] = self._velocity_without_target(now_s, reason)
             return self._finish(decision)
         # bearing_scale corrects the photo-derived calibration on the rig (2026-11-11: a static ball and
@@ -614,10 +811,11 @@ class PanBridge(object):
             # smooth_reset_s and gated jumps do. The camera-relative rate is not used.
             angle, smooth_rate, kalman = self.kalman.update(exposure, raw_angle)
             alpha = kalman['gain']
+            kalman['rate_trusted'] = self.kalman.rate_trusted
             target_now, rate = self.kalman.predict(values['horizon_s'], self.config.max_rate_rad_s)
             if self.config.kalman_feed_forward == 'current':
                 limit = self.config.max_rate_rad_s
-                rate = max(-limit, min(limit, smooth_rate))
+                rate = max(-limit, min(limit, smooth_rate if self.kalman.rate_trusted else 0.))
             # Soft threshold: a still target's rate noise (about 9 deg/s std on the Nano) is not fed
             # forward; faster rates lose the deadband, continuously. The angle prediction is unchanged.
             band = self.config.kalman_ff_deadband_rad_s
@@ -678,7 +876,19 @@ class PanBridge(object):
         if self.sign_check is not None:
             result['sign_check'] = self.sign_check.result()
         result['motor'] = self.feedback.snapshot()
+        result['lead'] = self.lead_snapshot()
         return result
+
+
+def ball_info(row):
+    """Detection summary of a realtime row: selected confidence, best ball score and selection threshold."""
+    selected = row.get('selected') or {}
+    diagnostics = row.get('detector_diagnostics') or {}
+    scores = [o.get('confidence') for o in diagnostics.get('model_observations') or ()
+              if _finite(o.get('confidence'))]
+    best = max(scores) if scores else diagnostics.get('raw_max_ball_score')
+    return {'confidence': selected.get('confidence'), 'best_score': best if _finite(best) else None,
+            'threshold': row.get('selection_threshold')}
 
 
 def add_pan_arguments(parser):
@@ -690,7 +900,11 @@ def add_pan_arguments(parser):
                         help='+1 if a target right of centre needs motor-positive motion; '
                              'default +1 for dry-run/observe, required explicitly for serial')
     parser.add_argument('--pan-capture-lead-ms', type=float, default=0.,
-                        help='Unmeasured exposure-to-host-read delay added to the prediction horizon')
+                        help='Exposure-to-frame-time delay added to the prediction horizon; with '
+                             '--pan-lead-detect it is the fallback until a detected lead is clear')
+    parser.add_argument('--pan-lead-detect', choices=LEAD_DETECT_MODES, default='off',
+                        help='Detect the capture lead from the run itself (observe/serial): report only prints '
+                             'and records it, on also uses it once the evidence is clear')
     parser.add_argument('--pan-max-horizon-ms', type=float, default=500.)
     parser.add_argument('--pan-smooth-ms', type=float, default=0.,
                         help='Predict-then-blend smoothing time constant; 0 disables')
@@ -719,6 +933,9 @@ def add_pan_arguments(parser):
                              'the rate, cuts the rate at once (sudden stop or deceleration); 0 disables')
     parser.add_argument('--pan-kalman-stop-keep', type=float, default=.3,
                         help='rate_mode kalman: fraction of the rate kept by a stop cut, [0, 1)')
+    parser.add_argument('--pan-kalman-min-updates', type=int, default=0,
+                        help='rate_mode kalman: after a filter restart, predict and feed forward no rate until '
+                             'this many updates (a few noisy frames must not make the set point coast); 0 disables')
     parser.add_argument('--pan-bearing-scale', type=float, default=1.,
                         help='Multiply the calibrated bearing by this rig-measured factor before planning '
                              '(observe mode, static ball, hand-turned pan: -1/slope of bearing vs pan)')
@@ -731,12 +948,18 @@ def add_pan_arguments(parser):
     parser.add_argument('--pan-correction-deadband-deg', type=float, default=0.,
                         help='setpoint_mode ramp: subtract this from |target - set point| before the correction gain '
                              '(soft dead zone against detector jitter of a resting ball)')
+    parser.add_argument('--pan-correction-deadband-gain', type=float, default=0.,
+                        help='setpoint_mode ramp: gain for the part of the error inside the dead zone, so a steady '
+                             'offset still closes slowly; 0 leaves the set point up to one dead zone off the target')
     parser.add_argument('--pan-still-window-ms', type=float, default=0.,
                         help='setpoint_mode ramp: if the filtered target angle stays within --pan-still-band-deg '
                              'for this long, aim at its mean without feed-forward (0 disables)')
     parser.add_argument('--pan-still-band-deg', type=float, default=2.)
     parser.add_argument('--pan-ramp-hold-ms', type=float, default=250.,
                         help='setpoint_mode ramp: keep ramping this long after the last frame, then hold')
+    parser.add_argument('--pan-ramp-hold-on-loss', action='store_true',
+                        help='setpoint_mode ramp: a frame without a usable target stops the ramp where it is '
+                             'instead of letting it run on for the hold time')
     parser.add_argument('--pan-ramp-refresh-ms', type=float, default=40.,
                         help='setpoint_mode ramp: re-send period (the board extrapolates one TARGET <=100 ms)')
     parser.add_argument('--pan-kalman-ff-deadband-deg-s', type=float, default=0.,
@@ -761,6 +984,9 @@ def config_from_args(args):
                      kalman_feed_forward=args.pan_kalman_feed_forward,
                      kalman_ff_deadband_rad_s=math.radians(args.pan_kalman_ff_deadband_deg_s),
                      kalman_stop_sigma=args.pan_kalman_stop_sigma, kalman_stop_keep=args.pan_kalman_stop_keep,
+                     kalman_min_updates=args.pan_kalman_min_updates,
+                     correction_deadband_gain=args.pan_correction_deadband_gain,
+                     ramp_hold_on_loss=args.pan_ramp_hold_on_loss, lead_detect=args.pan_lead_detect,
                      bearing_scale=args.pan_bearing_scale, setpoint_mode=args.pan_setpoint_mode,
                      ramp_hold_s=args.pan_ramp_hold_ms / 1000., ramp_refresh_s=args.pan_ramp_refresh_ms / 1000.,
                      capture_time=args.pan_capture_time, still_window_s=args.pan_still_window_ms / 1000.,
@@ -768,18 +994,50 @@ def config_from_args(args):
                      correction_deadband_rad=math.radians(args.pan_correction_deadband_deg))
 
 
-def echo_decision(decision):
-    active = decision['active_path']
-    parts = []
-    for path in PATHS:
-        result = decision[path]
-        text = result['command'] or 'hold ' + result['reason']
-        parts.append(('*' if path == active else '') + FIRMWARE_MODE[path] + ' ' + text)
-    values = decision.get('input') or {}
-    detail = '' if 'bearing_rad' not in values else '  (bearing {:+.2f} deg, camera rate {:+.1f} deg/s, horizon {:.0f} ms)'.format(
-        math.degrees(values['bearing_rad']), math.degrees(values['camera_rate_rad_s']), values['horizon_s'] * 1000.)
+def _deg(value, places=2, signed=True):
+    if not _finite(value):
+        return '-'
+    return ('{:+.%df}' % places if signed else '{:.%df}' % places).format(math.degrees(value)) + 'deg'
+
+
+def format_decision(decision):
+    """One readable line per planned frame: ball, error, angles, lead and the active command."""
     label = {'dry_run': 'pan dry-run', 'observe': 'pan observe', 'serial': 'pan SERIAL'}[decision['mode']]
-    print('[{}] seq {}  {}{}'.format(label, decision['sequence'], ' | '.join(parts), detail), flush=True)
+    ball = decision.get('ball') or {}
+    motor = (decision.get('feedback') or {}).get('now_position_rad', (decision.get('motor') or {}).get('position_rad'))
+    lead = decision.get('lead') or {}
+    lead_text = 'lead {:.0f}ms {}'.format(lead['used_ms'], lead.get('source', '')) if 'used_ms' in lead else ''
+    active = decision[decision['active_path']]
+    command = active['command'] or 'hold'
+    if not decision['usable']:
+        best, threshold = ball.get('best_score'), ball.get('threshold')
+        seen = ('best {:.2f} < {:.2f}'.format(best, threshold) if _finite(best) and _finite(threshold) and best < threshold
+                else 'best {:.2f}'.format(best) if _finite(best) else 'no detection')
+        parts = ['NO TARGET {} ({})'.format(decision['reason'], seen), 'motor ' + _deg(motor),
+                 '{}{}'.format(command, ' at ' + _deg(active['angle_rad']) if 'angle_rad' in active else ''), lead_text]
+    else:
+        target = decision['target']
+        error = target['smooth_angle_rad'] - motor if _finite(motor) else None
+        events = []
+        kalman = target.get('kalman') or {}
+        if kalman.get('reset'):
+            events.append('filter restart: ' + kalman['reset'])
+        if kalman.get('stop_cut'):
+            events.append('stop cut')
+        if kalman and not kalman.get('rate_trusted', True):
+            events.append('rate withheld')
+        events.extend('clamp ' + name for name in active.get('clamped', ()))
+        parts = ['ball conf {:.2f} off-centre {}'.format(ball['confidence'], _deg(ball.get('offset_rad')))
+                 if _finite(ball.get('confidence')) else 'off-centre ' + _deg(ball.get('offset_rad')),
+                 'ball at {} moving {:+.1f}deg/s'.format(_deg(target['smooth_angle_rad']),
+                                                       math.degrees(target['smooth_rate_rad_s'])),
+                 'set {} motor {} error {}'.format(_deg(active.get('angle_rad')), _deg(motor), _deg(error)),
+                 lead_text, ('*' + FIRMWARE_MODE[decision['active_path']] + ' ' + command)] + events
+    return '[{}] #{} {}'.format(label, decision['sequence'], ' | '.join(part for part in parts if part))
+
+
+def echo_decision(decision):
+    print(format_decision(decision), flush=True)
 
 
 def _median(values):

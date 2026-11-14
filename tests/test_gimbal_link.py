@@ -588,3 +588,14 @@ def test_serial_link_sends_the_tuned_gains_and_records_them(board):
         assert link.metadata['gains'] == {'velocity_pi': [.3, .5], 'position_p': 15.}
     finally:
         link.close()
+
+
+def test_position_history_looks_up_many_times_like_single_lookups():
+    history = link_module.PositionHistory()
+    for index in range(20):
+        history.add(100. + index * .02, .1 * index, .5)
+    times = [99.9, 100.005, 100.13, 100.38, 100.45, 100.52]
+    many = history.positions_at(times)
+    for t, value in zip(times, many):
+        single = history.at(t)[0]
+        assert (math.isnan(value) and math.isnan(single)) or value == pytest.approx(single)

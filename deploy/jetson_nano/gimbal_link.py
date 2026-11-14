@@ -65,6 +65,37 @@ class PositionHistory(object):
         """(position, rate) at a host time, or NaNs outside trustworthy coverage."""
         with self.lock:
             samples = list(self.samples)
+        return self._at(samples, time_s)
+
+    def positions_at(self, times):
+        """Positions at several host times from one copy of the samples (NaN outside coverage).
+
+        Times in ascending order share one bisection and walk forward (the lead detector asks for 57)."""
+        with self.lock:
+            samples = list(self.samples)
+        if not samples or any(b < a for a, b in zip(times, times[1:])):
+            return [self._at(samples, t)[0] for t in times]
+        result, index, last = [], None, samples[-1][0]
+        for t in times:
+            if t < samples[0][0] or t >= last:
+                result.append(self._at(samples, t)[0])
+                continue
+            if index is None:  # first sample later than t, by bisection
+                low, high = 0, len(samples) - 1
+                while high - low > 1:
+                    middle = (low + high) // 2
+                    if samples[middle][0] <= t:
+                        low = middle
+                    else:
+                        high = middle
+                index = high
+            while samples[index][0] <= t:
+                index += 1
+            (t0, p0, _), (t1, p1, _) = samples[index - 1], samples[index]
+            result.append(NAN if t1 - t0 > self.max_gap_s else p0 + (t - t0) / (t1 - t0) * (p1 - p0))
+        return result
+
+    def _at(self, samples, time_s):
         if not samples or time_s < samples[0][0]:
             return NAN, NAN
         last = samples[-1]
@@ -151,6 +182,11 @@ class MotorFeedback(object):
         if self.failure is not None:
             return NAN, NAN
         return self.history.at(time_s)
+
+    def positions_at(self, times):
+        if self.failure is not None:
+            return [NAN] * len(times)
+        return self.history.positions_at(times)
 
     def snapshot(self, now_s=None):
         latest = self.history.latest()

@@ -139,19 +139,27 @@ flowchart TD
 | --- | --- | --- | --- |
 | Two V4L2 capture buffers | Default | `TOAD_CAPTURE_BUFFERS` | 1080p screen-to-arrival median 169.9 ms with 2 buffers, 234.6 ms with the driver's 4 |
 | Frozen-frame hold | Default | always on | Added after a frozen capture card drove the pan to its 85 deg limit |
-| TensorRT YOLO26s 640x384 on the Nano | Default | `TOAD_ENGINE_SIZE` | 9.75 results/s sequential, 12.8 pipelined |
-| 720p + 448x256 engine + GPU/CPU pipeline | Opt-in, live-tested | `TOAD_CAPTURE_SIZE=1280x720 TOAD_ENGINE_SIZE=448x256 TOAD_PIPELINE=1` | 15.1 results/s sequential, 24.4 pipelined (about 23.4 in live runs); 95% detection, median score 0.94 |
-| ByteTrack on the Nano | Opt-in, live-tested | `TOAD_TRACKER=bytetrack` | Same 94% detection as BoT-SORT; tracking time 13.7 ms to about 1-5 ms |
+| TensorRT YOLO26s 640x384 on the Nano | Opt-in (default before 2026-11-14) | `TOAD_ENGINE_SIZE=640x384` | 9.75 results/s sequential, 12.8 pipelined |
+| 720p + 448x256 engine + GPU/CPU pipeline | Default since 2026-11-14, live-tested | `TOAD_CAPTURE_SIZE`, `TOAD_ENGINE_SIZE`, `TOAD_PIPELINE` | 15.1 results/s sequential, 24.4 pipelined (about 23.4 in live runs); 95% detection, median score 0.94 |
+| ByteTrack on the Nano | Default since 2026-11-14, live-tested | `TOAD_TRACKER` | Same 94% detection as BoT-SORT; tracking time 13.7 ms to about 1-5 ms |
 | YOLO26n for the basketball | Rejected | `TOAD_MODEL` | Median ball score 0.09 |
-| Capture lead and bearing scale | Default | `TOAD_PAN_CAPTURE_LEAD_MS`, `TOAD_PAN_BEARING_SCALE` | Nano 1080p 130 ms / 0.84; laptop 80 ms / 0.81; residuals 0.52 / 0.36 deg |
-| Driver capture timestamps | Opt-in, live-tested | `TOAD_PAN_CAPTURE_TIME=driver` | Nano 720p fast path 85 ms / 0.80, residual 0.47 deg |
+| GPU letterbox (`gpu_preprocess.py`) | Default in `start_gh5_live.sh`; `run_live.sh` presets pin it off | `TOAD_GPU_PREPROCESS` | Same pixels as the CPU path within one grey level (ball score within 0.004); 720p letterbox + inference 36.5 ms vs 50.3 ms. See [tracking between detections](docs/nano-tracking-between-detections.md) |
+| Tracking between detections (`ball_tracker.py`) | Opt-in | `TOAD_TRACK_BETWEEN=1` | Rig 2026-11-14: rows 26 to 50/s, frame read to ball position 61 to 6 ms median; still-ball pan with the motor RMS 0.56 to 0.24 deg, reversals 2.2 to 0.6/s; 60 fps clip with camera swings: tracker error p95 1.8-2.7 px vs 16.6-28.6 px for the newest detection. Not yet tested with a ball moved by hand |
+| Crop detector around the tracked ball | Opt-in | `TOAD_CROP_ENGINE_SIZE=256x256` | 256x256 engine on a crop of 2.5x the ball: found 100% on the rig clip, 23 ms vs 36.5 ms per detection; detections 18.8 to 25.3/s with tracking. One scene only |
+| Capture lead and bearing scale | Default, per capture size | `TOAD_PAN_CAPTURE_LEAD_MS`, `TOAD_PAN_BEARING_SCALE` | Nano 720p 85 ms / 0.80 (driver time stamps), 1080p 130 ms / 0.84; laptop 80 ms / 0.81; residuals 0.52 / 0.36 deg |
+| Driver capture timestamps | Default at 720p, live-tested | `TOAD_PAN_CAPTURE_TIME=driver\|host` | Nano 720p fast path 85 ms / 0.80, residual 0.47 deg |
 | Base-frame Kalman filter, current-rate feed-forward | Default | `TOAD_PAN_RATE_MODE=kalman`, `TOAD_PAN_KALMAN_FEED_FORWARD=current` | Replaced camera-relative rates, which swung the pan +-80 deg |
 | Ramp set point with 40 ms re-send | Default | `TOAD_PAN_SETPOINT_MODE=ramp` | Still-ball wobble 0.77 to 0.28 deg RMS, no set-point jumps between frames |
 | Correction gain 0.5 | Default | `TOAD_PAN_CORRECTION_GAIN` | Gain 1.0 oscillated at about 3 Hz |
 | Soft deadband 1.5 deg with gain 0.7 | Opt-in, live-tested | `TOAD_PAN_CORRECTION_DEADBAND_DEG=1.5 TOAD_PAN_CORRECTION_GAIN=0.7` | Fast path still-ball reversals 8.4 to 4.8 per second |
 | Deceleration cut | Opt-in, live-tested | `TOAD_PAN_KALMAN_STOP_SIGMA=3` | Replay of 19 stops: overshoot 0.73 to 0.39 deg, reversals 3.1 to 1.8 per stop; replaying one live run with and without it gave a smaller gain (2.9 to 2.2) |
 | Firmware PID: velocity PI 1.0 / 1, position P 20 | Default | `TOAD_MOTOR_VEL_P`, `TOAD_MOTOR_VEL_I`, `TOAD_MOTOR_POS_P` | +-10 / +-5 deg steps in about 0.2 s with at most 0.4 deg overshoot; P 12 lagged more (40 vs 30 ms) without less shaking after stops |
+| Damped motor PID: velocity P 1.3, I 0.3, position P 20 | Rejected | `TOAD_MOTOR_VEL_P`, `TOAD_MOTOR_VEL_I`, `TOAD_MOTOR_POS_P` | 2026-11-14: push overshoot unchanged (3.1 vs 3.0 deg), centring worse (median 1.37 vs 0.42 deg off). The pan is friction-dominated: camera-mounted steps stop 0.3-1.3 deg short and never overshoot at any gain. The ringing after pushes comes from the planner chasing frames taken while the camera snaps back |
+| PID calibration with the camera mounted | Opt-in | `bash run_live.sh tuned --calibrate`, then `--saved-pid` | Steps of 6 and 12 deg at the live 3 rad/s and 3 V limits; picks velocity P, I and position P for the lowest settling time plus overshoot, ring, jitter and shortfall penalties. First hardware run (2026-11-14): no overshoot at any gain, stiffest set (velocity P 2.0, position P 26) stopped closest |
 | Still window, feed-forward deadband | Implemented, not recommended | `TOAD_PAN_STILL_WINDOW_MS`, `TOAD_PAN_KALMAN_FF_DEADBAND_DEG_S` | Still window caused 1.9 deg (p90 6 deg) target jumps when it switched |
+| Capture lead detected from the run | Default in the start scripts | `TOAD_PAN_LEAD_DETECT=on\|report\|off`; `TOAD_PAN_CAPTURE_LEAD_MS` is the fallback | Replayed records: 720p runs switched after 20-22 s to 87-100 ms, 1080p runs to 133 and 161 ms; runs without a clear minimum keep the fallback |
+| Withhold the rate after a filter restart, dead-zone gain, hold on loss | Opt-in, replay-tested only | `TOAD_PAN_KALMAN_MIN_UPDATES=5`, `TOAD_PAN_CORRECTION_DEADBAND_GAIN=0.05`, `TOAD_PAN_RAMP_HOLD_ON_LOSS=1` | Still-ball push test: set point more than 1 deg off the ball 65% to 10% of the time; moving-ball replays within 1% |
+| Selection threshold | Default 0.50 | `TOAD_THRESHOLD` | 2026-11-14 still-ball run scored the ball at a median 0.40 (earlier runs 0.93); 0.35 would double the usable frames |
 
 ### Before every live run
 
@@ -186,7 +194,14 @@ flowchart TD
 
    Port 8879 keeps the laptop's own port 8878 free for `start_desktop_live.sh`. Forwarding to 8878 makes a later laptop run fail with `Address already in use`.
 
-3. **Start tracking on the Nano.** This is the fastest tested configuration:
+3. **Start tracking on the Nano.** The short way is one preset name:
+
+   ```bash
+   cd ~/toad_desktop
+   bash run_live.sh tuned          # or: fast, 1080p, observe, detect; add --print to see the settings
+   ```
+
+   `tuned` is the fast path below plus the 2026-11-14 fixes and a more damped motor PID. `fast` is the fast path alone, for A/B comparisons. Add `--calibrate` to tune the motor PID with the camera mounted before the run: the pan steps by up to 12 deg for about a minute (keep hands and cables clear), the result is saved to `calibrations/pid_axis1.json`, and the run uses it. `--saved-pid` reuses the last calibration without moving. `python3 pid_calibrate.py --simulate` shows the search on a simulated pan. A variable you set yourself overrides the preset, for example `TOAD_THRESHOLD=0.5 bash run_live.sh tuned`. The full command for the fastest tested configuration is:
 
    ```bash
    cd ~/toad_desktop
@@ -197,7 +212,7 @@ flowchart TD
    bash start_gh5_live.sh auto
    ```
 
-   Without the variables after `TOAD_MOTOR_ALLOW_WEAK=1`, the script uses its default configuration: 1080p capture, 640x384 engine, sequential inference, BoT-SORT, capture lead 130 ms, bearing scale 0.84, gain 0.5.
+   Since 2026-11-14 the script's defaults are this fast path (720p, 448x256 engine, pipelined, ByteTrack, driver time stamps, lead 85 ms, bearing scale 0.80, motor poll 50 Hz) with the GPU letterbox on; the planner defaults stay gain 0.5 without the dead zone or deceleration cut. `TOAD_CAPTURE_SIZE=1920x1080 TOAD_ENGINE_SIZE=640x384 TOAD_PIPELINE=0 TOAD_TRACKER=botsort` restores the 1080p chain (its lead 130 ms, host time stamps and scale 0.84 follow from the capture size).
 
 4. **Watch and stop.**
    - Open http://127.0.0.1:8879 in the laptop's browser.
@@ -217,6 +232,24 @@ TOAD_GIMBAL=serial TOAD_PAN_SIGN=1 TOAD_MOTOR_ALLOW_WEAK=1 bash scripts/start_de
 - Open http://127.0.0.1:8878 to watch, and press **Ctrl+C** to stop.
 - Records go to `results/desktop-live/`.
 - Close any SSH session that forwards port 8878 first.
+
+### Read a run: status line and tracking report
+
+While a run is going, one status line per second (`TOAD_STATUS_S`) shows the ball's confidence and how often it was found, how far it is off centre, the ball, set point and motor angles, the error between them, the capture lead in use, events such as filter restarts and stop cuts, and the frame rate:
+
+```text
+[  12.0s] ball found 96% conf 0.62 | off-centre +1.4deg (rms 0.8deg) | ball at -3.0deg moving +0.0deg/s | set -2.6deg motor -2.7deg error -0.3deg | lead 98ms detected | 23.4 frames/s, age 41ms
+[  13.0s] ball LOST (best 0.31 < 0.50, no_selected_observation) | motor -2.7deg | lead 98ms detected | 23.1 frames/s, age 40ms
+```
+
+`TOAD_GIMBAL_PRINT=1` adds the same information for every frame, with the command sent.
+
+When the run ends, including after **Ctrl+C**, a tracking report is printed and saved as `<records>.metrics.json`. Its headline is **on target**: the share of the run in which the ball was found and within 2 deg of centre. Below it are the detection rate and losses, the off-centre error (median, rms, p90) for a still and a moving ball, how far a moving ball is trailed (in degrees and milliseconds), recentring times after the ball was more than 3 deg off, motor reversals with a still ball, and the capture lead the run points to. To compare runs while tuning, give several records; the table shows one row per run and the settings that differ:
+
+```bash
+python3 pan_metrics.py results/gh5-live-*.jsonl          # on the Nano, in ~/toad_desktop
+.venv/bin/python deploy/jetson_nano/pan_metrics.py results/desktop-live/gh5-live-*.jsonl   # laptop
+```
 
 **Measured limits.**
 - On the Nano the pan still trails a fast hand. The motor is about 4-13 deg behind a ball moving at 30-55 deg/s, depending on the run.

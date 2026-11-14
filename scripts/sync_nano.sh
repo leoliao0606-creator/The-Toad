@@ -22,9 +22,10 @@ esac
 
 local_paths=() remote_paths=()
 add() { local_paths+=("$1"); remote_paths+=("$2"); }
-for name in realtime.py gimbal_bridge.py gimbal_link.py pan_smoke_test.py live_preview.py \
-            live_preview.html replay_preview.py start_gh5_live.sh capture_devices.py latency_probe.py \
-            flow_roi.py tracking.py vision.py trt_runtime.py botsort_realtime.json bytetrack_realtime.json; do
+for name in realtime.py gimbal_bridge.py gimbal_link.py pan_metrics.py pid_calibrate.py pan_smoke_test.py live_preview.py \
+            live_preview.html replay_preview.py start_gh5_live.sh run_live.sh capture_devices.py latency_probe.py \
+            flow_roi.py tracking.py vision.py trt_runtime.py gpu_preprocess.py verify_gpu_preprocess.py \
+            ball_tracker.py benchmark_ball_tracker.py benchmark_crop_engine.py record_capture.sh botsort_realtime.json bytetrack_realtime.json; do
   add "deploy/jetson_nano/$name" "$name"
 done
 for path in deploy/jetson_nano/nano_botsort/*.py; do add "$path" "nano_botsort/$(basename "$path")"; done
@@ -75,7 +76,8 @@ if [ "$mode" = sync ] && [ "${#changed[@]}" -gt 0 ]; then
   backup="sync-backups/before-$(date -u +%Y%m%dT%H%M%SZ).tgz"
   nano "cd ~/toad_desktop && mkdir -p sync-backups && existing=\$(ls -d ${changed[*]} 2>/dev/null || true) &&
         if [ -n \"\$existing\" ]; then tar -czf $backup \$existing && echo \"Backed up the replaced files to ~/toad_desktop/$backup\"; fi"
-  tar -C "$stage" -cf - "${changed[@]}" | nano "cd ~/toad_desktop && tar -xf -"
+  # COPYFILE_DISABLE: macOS tar would otherwise add ._name AppleDouble files for extended attributes.
+  COPYFILE_DISABLE=1 tar -C "$stage" -cf - "${changed[@]}" | nano "cd ~/toad_desktop && tar -xf -"
   echo "Copied ${#changed[@]} files to ~/toad_desktop"
 fi
 

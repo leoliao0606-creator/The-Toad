@@ -5,7 +5,9 @@ import numpy as np
 
 
 class Engine:
-    def __init__(self, path):
+    """share=another Engine: use its CUDA context (a second engine in the same thread, e.g. the crop
+    detector); that engine must stay open longer and owns the context."""
+    def __init__(self, path, share=None):
         import tensorrt as trt
         self.cuda = ct.CDLL('libcuda.so.1')
         signatures = {
@@ -22,10 +24,15 @@ class Engine:
             function.argtypes, function.restype = args, ct.c_int
         self.context = ct.c_void_p()
         self.pointers = []
-        self.call('cuInit', 0)
-        device = ct.c_int()
-        self.call('cuDeviceGet', ct.byref(device), 0)
-        self.call('cuCtxCreate_v2', ct.byref(self.context), 0, device.value)
+        self.letterbox = None
+        self.owns_context = share is None
+        if share is not None:
+            self.context = share.context  # already current in this thread
+        else:
+            self.call('cuInit', 0)
+            device = ct.c_int()
+            self.call('cuDeviceGet', ct.byref(device), 0)
+            self.call('cuCtxCreate_v2', ct.byref(self.context), 0, device.value)
         try:
             self.logger = trt.Logger(trt.Logger.WARNING)
             trt.init_libnvinfer_plugins(self.logger, '')
@@ -72,20 +79,43 @@ class Engine:
             raise RuntimeError('{} failed with CUDA error {}'.format(name, result))
 
     def infer(self, tensor):
-        i, o = self.input_index, self.output_index
+        i = self.input_index
         np.copyto(self.host[i], tensor)
         self.call('cuMemcpyHtoD_v2', self.pointers[i], self.host[i].ctypes.data, self.host[i].nbytes)
+        return self._execute()
+
+    def _execute(self):
+        o = self.output_index
         if not self.execution.execute_v2(self.pointers):
             raise RuntimeError('TensorRT inference failed')
         self.call('cuMemcpyDtoH_v2', self.host[o].ctypes.data, self.pointers[o], self.host[o].nbytes)
         return self.host[o].astype(np.float32, copy=True)
 
+    def infer_frame(self, frame, crop, tracker_image=True, tracker_shape=None):
+        """Letterbox frame[crop] on the GPU into the input binding, then infer.
+
+        Returns (raw output, tracker image of the full frame or None, detector size, transform);
+        the geometry matches realtime.prepare_frame. The tracker image is fitted to tracker_shape
+        (default: this engine's input). The kernel is compiled on first use.
+        """
+        if self.letterbox is None:
+            if self.host[self.input_index].dtype != np.float32:
+                raise ValueError('GPU preprocessing needs a float32 input binding')
+            from gpu_preprocess import GpuLetterbox
+            self.letterbox = GpuLetterbox(self.cuda, self.call)
+        image, size, transform = self.letterbox.letterbox(
+            frame, crop, self.input_shape, self.pointers[self.input_index], tracker_image, tracker_shape)
+        return self._execute(), image, size, transform
+
     def close(self):
         # Release TensorRT allocations while the CUDA context is still current.
+        if getattr(self, 'letterbox', None) is not None:
+            self.letterbox.close()
+            self.letterbox = None
         self.execution = self.engine = self.runtime = None
         for pointer in self.pointers:
             self.cuda.cuMemFree_v2(pointer)
         self.pointers = []
-        if self.context.value:
+        if self.context.value and getattr(self, 'owns_context', True):
             self.cuda.cuCtxDestroy_v2(self.context)
-            self.context = ct.c_void_p()
+        self.context = ct.c_void_p()
