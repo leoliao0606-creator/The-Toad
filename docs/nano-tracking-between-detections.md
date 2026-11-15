@@ -137,7 +137,7 @@ engine a crop only changes resolution, not cost; it pays only with a smaller eng
 on the Nano is almost exactly proportional to input pixels (448x256: 32.7 ms; 640x384: 69.4 ms;
 about 0.28 us per pixel plus 0.6 ms), so a 256x256 engine needs about 19 ms and 192x192 about 11 ms.
 
-`CropPolicy` (`--crop-engine`) places a square crop of `--crop-scale` (default 2) x the ball size
+`CropPolicy` (`--crop-engine`) places a square crop of `--crop-scale` (default 2.5) x the ball size
 around the newest estimate (detector or tracker) moved by its velocity, clamped inside the frame,
 and runs the crop engine on it; detections are restored to source pixels like any target region.
 The main engine scans the whole frame at least every `--crop-full-scan-ms` (750 ms), whenever the

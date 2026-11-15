@@ -78,7 +78,12 @@ def frame_sample(row):
         return None
     decision = row.get('gimbal') or {}
     ball = dict(decision.get('ball') or bridge.ball_info(row))
-    sample = {'t': row['capture_monotonic_s'], 'fresh': row.get('fresh') is not False,
+    source = row.get('observation_source') or 'detector'
+    if source == 'tracker':
+        # --track-between: no detector ran on this frame; the selected confidence is a copy of the last
+        # detection's, so it would count one detector score once per tracked frame.
+        ball['confidence'] = ball['best_score'] = None
+    sample = {'t': row['capture_monotonic_s'], 'fresh': row.get('fresh') is not False, 'source': source,
               'confidence': ball.get('confidence'), 'best': ball.get('best_score'), 'threshold': ball.get('threshold'),
               'rate_hz': row.get('result_rate_hz'), 'age_ms': row.get('host_frame_age_ms'),
               'planner': bool(decision), 'lead': decision.get('lead'), 'events': []}
@@ -329,9 +334,11 @@ class RunMetrics(object):
         losses = [g for g in gaps if g > LOSS_S]
         reasons = Counter(s['reason'] for s in fresh if not s['usable'])
         confidences = [s['confidence'] for s in usable if _finite(s['confidence'])]
-        best = [s['best'] for s in samples if _finite(s['best'])]
+        best = [s['best'] for s in fresh if _finite(s['best'])]  # frozen or stale frames show no real scene
         threshold = next((s['threshold'] for s in samples if _finite(s['threshold'])), options.get('threshold'))
+        tracked = sum(1 for s in samples if s.get('source') == 'tracker')
         result['detection'] = {
+            'tracker_frames_pct': _pct(tracked, len(samples)),
             'found_pct': _pct(len(usable), len(fresh)), 'median_confidence': _quantile(confidences, .5),
             'median_best_score': _quantile(best, .5), 'threshold': threshold,
             'below_threshold_pct': _pct(sum(1 for b in best if _finite(threshold) and b < threshold), len(best)),
@@ -397,6 +404,9 @@ def format_report(summary):
                  '{} threshold)'.format(_fmt(d['found_pct'], '{:.0f}'), _fmt(d['median_confidence'], '{:.2f}'),
                                         _fmt(d['median_best_score'], '{:.2f}'), _fmt(d['below_threshold_pct'], '{:.0f}'),
                                         _fmt(d['threshold'], '{:.2f}')))
+    if d.get('tracker_frames_pct'):
+        lines.append('  {:.0f}% of frames came from the tracker between detections; confidence and scores above are '
+                     'from detector frames only'.format(d['tracker_frames_pct']))
     lines.append('  lost {} times for over {:.1f} s ({:.1f} s in total, longest {:.1f} s)'.format(
         d['losses'], LOSS_S, d['lost_seconds'], d['longest_loss_s']))
     if d['reasons_pct']:

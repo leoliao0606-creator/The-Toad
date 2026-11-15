@@ -135,3 +135,28 @@ def test_command_line_reports_one_run_and_compares_several(tmp_path, capsys):
 
 def test_pan_metrics_keeps_python36_syntax():
     ast.parse((DEPLOY / 'pan_metrics.py').read_text(), feature_version=(3, 6))
+
+
+def test_tracker_frames_count_as_found_but_not_as_detector_scores():
+    rows = []
+    for i in range(40):
+        row = frame(10. + i / 40., offset_deg=.3, confidence=.9 if i % 10 == 0 else .82)
+        if i % 10:                                  # 9 of 10 frames come from the tracker between detections
+            row['observation_source'] = 'tracker'
+            row['gimbal']['ball'].update(best_score=None)
+        else:
+            row['observation_source'] = 'detector'
+        rows.append(row)
+    summary = run(rows)
+    detection = summary['detection']
+    assert detection['found_pct'] == pytest.approx(100.) and detection['tracker_frames_pct'] == pytest.approx(90.)
+    assert detection['median_confidence'] == pytest.approx(.9)      # the copied 0.82 is not counted 36 times
+    assert detection['median_best_score'] == pytest.approx(.9)
+    assert '90% of frames came from the tracker' in metrics.format_report(summary)
+
+
+def test_frozen_or_stale_frames_do_not_count_toward_detection_scores():
+    rows = [frame(10. + i / 20., offset_deg=.3, confidence=.7) for i in range(20)]
+    rows += [frame(11. + i / 20., best=1.4e-5, fresh=False, reason='stale_frame') for i in range(20)]  # frozen card
+    detection = run(rows)['detection']
+    assert detection['median_best_score'] == pytest.approx(.7) and detection['below_threshold_pct'] == 0.
