@@ -376,7 +376,7 @@ def main(argv=None):
         parser.error('--output takes one record')
     span = None if args.from_s is None and args.to_s is None else (args.from_s, args.to_s)
     for records in args.records:
-        if records.name.endswith(('.motor.jsonl', '.metrics.json')):
+        if records.name.endswith(('.motor.jsonl', '.commands.jsonl', '.metrics.json')):
             continue
         result = save(records, args.window_ms / 1000., args.velocity, args.output, span, args.zooms, args.zoom_s)
         print('{}: {}'.format(records, result or 'no motor log, skipped'))

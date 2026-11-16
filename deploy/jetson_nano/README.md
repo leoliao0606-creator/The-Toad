@@ -390,7 +390,7 @@ Order of first use:
    with the real pan angle, axis disabled and ESTOP latched. With the ball
    still, turn the gimbal by hand; the page's *Sign check slope* tends to +1 or
    −1, which is `--pan-sign`. A magnitude far from 1 points at the angular
-   calibration or the capture lead. POS samples go to `<records>.motor.jsonl`.
+   calibration or the capture lead. POS samples go to `<records>.motor.jsonl`; in serial mode the acknowledged TARGET lines also go to `<records>.commands.jsonl` (stage latencies: `pipeline_latency.py`).
 4. **Serial.** `TOAD_GIMBAL=serial TOAD_PAN_SIGN=<measured> bash start_gh5_live.sh auto`
    runs the teammate's `setup_axis` (saved calibration, ZERO at the current
    angle, default gains), ENABLEs when capture starts and sends only the newest

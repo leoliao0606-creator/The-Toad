@@ -37,7 +37,7 @@ echo "Copied $((after - before)) new files: figures in $pngs_abs, records in $re
 newest="${TOAD_FETCH_NEWEST:-}"
 if [ -z "$newest" ]; then
   newest=$(ssh -F "$config" -o BatchMode=yes "$host" 'cd ~/toad_desktop/results && h=$(sha256sum ../realtime.py | cut -c1-64)
-    for f in $(ls -i gh5-live-*.jsonl | grep -v -e motor -e metrics | sort -n | awk "{print \$2}"); do
+    for f in $(ls -i gh5-live-*.jsonl | grep -v -e motor -e metrics -e commands | sort -n | awk "{print \$2}"); do
       head -1 "$f" | grep -q "$h" && last=$f; done; echo "${last:-}"' 2>/dev/null || true)
 fi
 if [ -n "$newest" ]; then

@@ -19,7 +19,7 @@ done
 settings=$(env | grep -E '^TOAD_[A-Z0-9_]+=' | grep -v -E '^TOAD_(RUNS_DIR|NANO_)' | while IFS= read -r line; do
   printf '%q ' "$line"; done)
 arguments=$(printf '%q ' "$@")
-list='ls ~/toad_desktop/results/gh5-live-*.jsonl 2>/dev/null | grep -v -e motor -e metrics'
+list='ls ~/toad_desktop/results/gh5-live-*.jsonl 2>/dev/null | grep -v -e motor -e metrics -e commands'
 before=$(ssh -F "$config" -o BatchMode=yes "$host" "$list" 2>/dev/null)
 trap '' INT  # Ctrl+C goes to the run on the Nano; this script continues to copy the results
 ssh -F "$config" -t -o BatchMode=yes -L 8879:127.0.0.1:8878 "$host" \

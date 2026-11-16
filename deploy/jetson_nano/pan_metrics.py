@@ -8,6 +8,8 @@ RunMetrics; when the run ends, also after Ctrl+C, it prints the report and saves
     python3 pan_metrics.py results/gh5-live-*.jsonl            # one comparison row per run
     python3 pan_metrics.py --save results/gh5-live-....jsonl   # also write <records>.metrics.json
 
+The report ends with the latency of every stage, exposure to motor (pipeline_latency.py).
+
 Off-centre angle: the ball's angle from the image centre at exposure, sign * bearing_scale * bearing
 (what the camera shows, in the planner's calibration). On target: the share of fresh frames, from the
 first fresh frame on, in which the ball was found and within 2 deg of centre; frames without a usable
@@ -34,14 +36,15 @@ SETTINGS = ('size', 'engine', 'tracker_config', 'threshold', 'pipeline_inference
             'motor_pos_p', 'motor_vel_p', 'motor_vel_i', 'motor_poll_hz')
 
 
-def _bridge():
-    spec = importlib.util.spec_from_file_location('gimbal_bridge', str(Path(__file__).with_name('gimbal_bridge.py')))
+def _sibling(name):
+    spec = importlib.util.spec_from_file_location(name, str(Path(__file__).with_name(name + '.py')))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-bridge = _bridge()
+bridge = _sibling('gimbal_bridge')
+latency = _sibling('pipeline_latency')
 
 
 def _finite(value):
@@ -452,7 +455,18 @@ def format_report(summary):
         if offline['clear'] and _finite(lead.get('configured_ms')) and abs(offline['estimate_ms'] - lead['configured_ms']) >= 10:
             text += ' - consider TOAD_PAN_CAPTURE_LEAD_MS={:.0f}'.format(offline['estimate_ms'])
     lines.append(text)
+    if summary.get('latency'):
+        lines.append(latency.format_report(summary['latency']))
     return '\n'.join(lines)
+
+
+def add_latency(summary, path):
+    """summary['latency']: stage latencies of the saved record at path, with this report's capture lead."""
+    try:
+        summary['latency'] = latency.summarize(path, summary.get('lead'))
+    except Exception as error:  # the tracking report must not fail because of the latency table
+        summary['latency'] = {'error': 'failed: {}'.format(error)}
+    return summary
 
 
 def read_record(path):
@@ -489,7 +503,7 @@ def read_motor(path):
 
 def compare(summaries):
     """One row per run plus the settings that differ between runs."""
-    header = ('run', 's', 'on%', 'found%', 'conf', 'med', 'rms', 'p90', 'still', 'moving', 'lag', 'rev/s', 'lead')
+    header = ('run', 's', 'on%', 'found%', 'conf', 'med', 'rms', 'p90', 'still', 'moving', 'lag', 'rev/s', 'lead', 'e2e')
     rows = []
     for s in summaries:
         if s.get('error'):
@@ -502,13 +516,15 @@ def compare(summaries):
                      _fmt(c.get('median_deg'), '{:.2f}'), _fmt(c.get('rms_deg'), '{:.2f}'), _fmt(c.get('p90_deg'), '{:.2f}'),
                      _fmt(still.get('rms_deg'), '{:.2f}'), _fmt(moving.get('rms_deg'), '{:.2f}'),
                      _fmt(moving.get('median_lag_ms'), '{:.0f}'), _fmt(steady.get('reversals_per_s'), '{:.1f}'),
-                     (_fmt(lead.get('estimate_ms'), '{:.0f}') + ('' if lead.get('clear') else '?')) if lead else '-'))
+                     (_fmt(lead.get('estimate_ms'), '{:.0f}') + ('' if lead.get('clear') else '?')) if lead else '-',
+                     _e2e(s.get('latency'))))
     widths = [max(len(str(r[i])) for r in [header] + rows) for i in range(len(header))]
     lines = ['  '.join(str(v).rjust(w) if i else str(v).ljust(w) for i, (v, w) in enumerate(zip(r, widths)))
              for r in [header] + rows]
     lines.append('on% within {:.0f}deg of all fresh frames; med/rms/p90 off-centre deg when found; still/moving rms deg; '
-                 'lag ms behind a moving ball; rev/s motor reversals with a still ball; lead = detected ms (? not clear)'
-                 .format(ON_TARGET_DEG))
+                 'lag ms behind a moving ball; rev/s motor reversals with a still ball; lead = detected ms (? not clear); '
+                 'e2e = exposure to motor ms (>: to the board only, motor delay not measured; '
+                 'stages: pipeline_latency.py)'.format(ON_TARGET_DEG))
     keys = sorted(set(k for s in summaries for k in s.get('settings', {})))
     differing = [k for k in keys if len(set(json.dumps(s.get('settings', {}).get(k)) for s in summaries)) > 1]
     if differing:
@@ -517,6 +533,15 @@ def compare(summaries):
             lines.append('  {}: {}'.format(s['run'], ', '.join('{}={}'.format(_short_key(k), _short_value(
                 s.get('settings', {}).get(k))) for k in differing)))
     return '\n'.join(lines)
+
+
+def _e2e(summary):
+    total = (summary or {}).get('total') or {}
+    if total.get('ends_at') == 'motor':
+        return _fmt(total.get('p50'), '{:.0f}')
+    if total.get('ends_at') == 'board':
+        return '>' + _fmt(total.get('p50'), '{:.0f}')
+    return '-'
 
 
 def _short_key(key):
@@ -536,11 +561,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
     summaries, seen = [], set()
     for path in args.records:
-        if path.name.endswith(('.motor.jsonl', '.metrics.json')) or path.resolve() in seen:
+        if path.name.endswith(('.motor.jsonl', '.commands.jsonl', '.metrics.json')) or path.resolve() in seen:
             continue
         seen.add(path.resolve())
         metrics, motor = read_record(path)
-        summary = metrics.summary(motor)
+        summary = add_latency(metrics.summary(motor), path)
         summaries.append(summary)
         if args.save:
             Path(str(path) + '.metrics.json').write_text(json.dumps(summary, indent=2) + '\n')

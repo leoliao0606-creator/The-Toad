@@ -219,10 +219,15 @@ class CommandSender(object):
     the current set point and segment rate every period, because the board extrapolates one TARGET
     for at most 100 ms; at 'until' it sends the end point with rate 0 once, so a stalled vision loop
     leaves the pan holding instead of moving on.
+
+    log_path: one JSON line per line the board acknowledged, for pipeline_latency.py: 'submitted'
+    (host monotonic s the planner handed it over; None for a ramp refresh), 'write' (sent), 'ack'
+    (board's OK received), 'line', 'refresh'. Lines replaced before they were sent are not logged.
     """
 
-    def __init__(self, driver, on_failure=None, clock=time.monotonic):
+    def __init__(self, driver, on_failure=None, clock=time.monotonic, log_path=None):
         self.driver, self.on_failure, self.clock = driver, on_failure, clock
+        self.log = Path(log_path).open('x') if log_path else None
         self.condition = threading.Condition()
         self.pending = None
         self.closed = False
@@ -240,7 +245,7 @@ class CommandSender(object):
                 return False
             if self.pending is not None:
                 self.counts['replaced'] += 1
-            self.pending = (line, ramp)
+            self.pending = (line, ramp, self.clock())
             self.counts['submitted'] += 1
             self.condition.notify()
             return True
@@ -257,22 +262,23 @@ class CommandSender(object):
         return ramp['rate'] if time_s < ramp.get('t1', ramp['until']) else ramp.get('follow_rate', 0.)
 
     def _next_line(self, active):
-        """(line, refreshed, active) to send now, or (None, False, active) when nothing is due."""
+        """(line, refreshed, active, submitted_s) to send now, or (None, False, active, None) when nothing is due."""
         if self.pending is not None:
-            (line, ramp), self.pending = self.pending, None
+            (line, ramp, submitted), self.pending = self.pending, None
             if ramp is not None:
                 ramp = dict(ramp)
                 ramp['next'] = self.clock() + ramp['period']
-            return line, False, ramp
+            return line, False, ramp, submitted
         if active is None:
-            return None, False, None
+            return None, False, None, None
         now = self.clock()
         if now < active['next']:
-            return None, False, active
+            return None, False, active, None
         if now >= active['until']:
-            return _target_line(active['axis'], self._ramp_angle(active, active['until']), 0.), True, None
+            return _target_line(active['axis'], self._ramp_angle(active, active['until']), 0.), True, None, None
         active['next'] = now + active['period']
-        return _target_line(active['axis'], self._ramp_angle(active, now), self._ramp_rate(active, now)), True, active
+        return (_target_line(active['axis'], self._ramp_angle(active, now), self._ramp_rate(active, now)), True,
+                active, None)
 
     def _run(self):
         active = None
@@ -285,7 +291,7 @@ class CommandSender(object):
                                             timeout=max(0., active['next'] - self.clock()))
                 if self.closed:
                     return
-                line, refreshed, active = self._next_line(active)
+                line, refreshed, active, submitted = self._next_line(active)
             if line is None:
                 continue
             started = self.clock()
@@ -305,6 +311,9 @@ class CommandSender(object):
                 self.counts['acked'] += 1
                 self.counts['refreshed'] += refreshed
                 self.last = {'line': line, 'ack_ms': (finished - started) * 1000., 'acked_monotonic_s': finished}
+            if self.log is not None:
+                self.log.write(json.dumps({'submitted': submitted, 'write': started, 'ack': finished, 'line': line,
+                                           'refresh': refreshed}) + '\n')
 
     def snapshot(self):
         with self.condition:
@@ -319,6 +328,8 @@ class CommandSender(object):
             self.condition.notify()
         if self.thread.is_alive():
             self.thread.join(timeout=4.)
+        if self.log is not None and not self.thread.is_alive():
+            self.log.close()
 
 
 # 2026-11-11 step tests, camera mounted, 3 V, 3 rad/s: velocity P 1.0 settled +/-5 and +/-10 deg steps in about
@@ -360,14 +371,15 @@ def prepare_without_motion(driver, axis, supply_v, pole_pairs, allow_weak):
 class Link(object):
     """Owns one GimbalDriver session plus the feedback poller and optional sender."""
 
-    def __init__(self, driver, axis, mode, port, firmware_mode=None, rate_hz=30., log_path=None, gains=None):
+    def __init__(self, driver, axis, mode, port, firmware_mode=None, rate_hz=30., log_path=None, gains=None,
+                 command_log_path=None):
         self.driver, self.axis, self.mode, self.port, self.firmware_mode = driver, axis, mode, port, firmware_mode
         self.gains = gains
         serial = mode == 'serial'
         self.feedback = MotorFeedback(driver, axis, rate_hz, expected_enabled=serial,
                                       allowed_faults=('NONE',) if serial else ('ESTOP',),
                                       on_failure=self._emergency_stop if serial else None, log_path=log_path)
-        self.sender = CommandSender(driver, on_failure=self._emergency_stop) if serial else None
+        self.sender = CommandSender(driver, on_failure=self._emergency_stop, log_path=command_log_path) if serial else None
         self.started = False
         self.stopped_reason = None
 
@@ -407,8 +419,10 @@ class Link(object):
 
 
 def open_link(mode, port, axis=1, firmware_mode='POS', supply_v=12., pole_pairs=11, allow_weak=False,
-              rate_hz=30., log_path=None, driver_factory=None, gains=None, speed_rad_s=8.):
+              rate_hz=30., log_path=None, driver_factory=None, gains=None, speed_rad_s=8., command_log_path=None):
     """Open and prepare the board; the axis is enabled only by Link.start() in serial mode.
+
+    log_path: POS samples (.motor.jsonl); command_log_path: acknowledged TARGET lines (serial mode only).
 
     gains: {'velocity_pi': (p, i), 'position_p': p}; defaults to TUNED_GAINS.
     """
@@ -427,7 +441,7 @@ def open_link(mode, port, axis=1, firmware_mode='POS', supply_v=12., pole_pairs=
                               mode=firmware_mode, enable=False, recalibrate=False, speed=speed_rad_s,
                               velocity_pi=tuple(gains['velocity_pi']), position_p=gains['position_p'])
         return Link(driver, axis, mode, port, firmware_mode if mode == 'serial' else None, rate_hz, log_path,
-                    gains if mode == 'serial' else None)
+                    gains if mode == 'serial' else None, command_log_path)
     except BaseException:
         driver.close()
         raise

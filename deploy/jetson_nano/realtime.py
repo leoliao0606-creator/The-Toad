@@ -55,6 +55,7 @@ def open_bridge(args, gimbal_bridge, config):
                                  firmware_mode=gimbal_bridge.FIRMWARE_MODE[config.path],
                                  supply_v=args.motor_supply_v, pole_pairs=args.motor_pole_pairs,
                                  allow_weak=args.motor_allow_weak, log_path=str(args.records) + '.motor.jsonl',
+                                 command_log_path=str(args.records) + '.commands.jsonl',
                                  gains={'velocity_pi': (args.motor_vel_p, args.motor_vel_i),
                                         'position_p': args.motor_pos_p}, speed_rad_s=args.motor_speed_rad_s,
                                  rate_hz=args.motor_poll_hz)
@@ -966,8 +967,9 @@ def main():
                          'the board rejects faster rates and the link would ESTOP')
         if not 1 <= args.motor_poll_hz <= 50:
             parser.error('--motor-poll-hz must be 1-50')
-        if args.gimbal != 'dry-run' and Path(str(args.records) + '.motor.jsonl').exists():
-            parser.error('Choose a new records file; its .motor.jsonl sidecar already exists')
+        if args.gimbal != 'dry-run' and any(Path(str(args.records) + suffix).exists()
+                                            for suffix in ('.motor.jsonl', '.commands.jsonl')):
+            parser.error('Choose a new records file; its .motor.jsonl or .commands.jsonl sidecar already exists')
         # Run finally blocks (ESTOP, records summary) on SIGTERM as well.
         signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
     cv2.setNumThreads(args.opencv_threads)
@@ -1225,6 +1227,7 @@ def main():
         try:
             motor_log = Path(str(args.records) + '.motor.jsonl')
             report = run_metrics.summary(pan_metrics.read_motor(str(motor_log)) if motor_log.exists() else None)
+            pan_metrics.add_latency(report, args.records)
             Path(str(args.records) + '.metrics.json').write_text(json.dumps(report, indent=2) + '\n')
             print('\n' + pan_metrics.format_report(report), flush=True)
             print('Saved {}.metrics.json (compare runs: python3 pan_metrics.py results/gh5-live-*.jsonl)'.format(args.records),

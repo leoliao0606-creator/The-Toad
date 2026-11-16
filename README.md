@@ -220,7 +220,7 @@ flowchart TD
 4. **Watch and stop.**
    - Open http://127.0.0.1:8879 in the laptop's browser.
    - Press **Ctrl+C** in the SSH terminal to stop. The program sends ESTOP on exit, and the firmware also disables the axis if the link stops sending PING for 1 s.
-   - Records are saved on the Nano as `~/toad_desktop/results/gh5-live-<time>.jsonl` plus `.motor.jsonl`. The Nano clock resets on boot, so the time in the file name can be wrong.
+   - Records are saved on the Nano as `~/toad_desktop/results/gh5-live-<time>.jsonl` plus `.motor.jsonl` (motor poll) and `.commands.jsonl` (every TARGET line with its hand-over, write and OK times). The Nano clock resets on boot, so the time in the file name can be wrong.
    - `bash scripts/fetch_nano_runs.sh` copies them to the laptop, figures to `~/Downloads/gh5_runs/pngs/` and records, motor logs and reports to `~/Downloads/gh5_runs/records/`, and prints the newest run. `bash scripts/nano_live.sh` does steps 2-4 in one go with the standard `tuned` preset (or give another preset): it starts the run over SSH with the preview forwarded to 8879, and after **Ctrl+C** copies that run's files there.
 
 ### Run it on a laptop
@@ -254,6 +254,15 @@ When the run ends, including after **Ctrl+C**, a tracking report is printed and 
 python3 pan_metrics.py results/gh5-live-*.jsonl          # on the Nano, in ~/toad_desktop
 .venv/bin/python deploy/jetson_nano/pan_metrics.py results/desktop-live/gh5-live-*.jsonl   # laptop
 ```
+
+The report ends with the **latency of every stage**, from the ball in front of the camera to the motor following it (median / p90 in ms): camera (exposure to the V4L2 time stamp: the capture lead, detected from the run when its camera motion makes it clear, else the configured value), driver queue, MJPEG decode, wait for the vision loop, vision (frame to ball position), planner, serial (sender wait, write and the board's OK, from `.commands.jsonl`), and motor (the delay that best aligns the POS samples with the set point the board was given; it needs the set point to move by at least 2 deg). It gives exposure to the board's OK per frame and the total to the motor; with a still ball the total stops at the board (`>N` in the comparison's `e2e` column). `pipeline_latency.py` prints the same stages for one run, or one row per run plus all runs together:
+
+```bash
+python3 pipeline_latency.py results/gh5-live-*.jsonl     # on the Nano, in ~/toad_desktop
+python3 deploy/jetson_nano/pipeline_latency.py ~/Downloads/gh5_runs/records/gh5-live-*.jsonl   # laptop
+```
+
+Records made before 2026-11-16 have no `.commands.jsonl`: the serial stage then comes from the next rows' link snapshots or, where a ramp refresh overtook the line, from the run's median write-to-OK time (marked as estimated).
 
 Every run with a motor log also saves `<records>.accel.png` (and its numbers in `<records>.accel.json`): the commanded and actual pan acceleration over the whole run, with angle, velocity and acceleration zoomed into the three 4-s windows with the most commanded acceleration. The commanded curve is the set-point rate the host sent (the logged ramps); the actual one is the STM32 rate from the 50 Hz poll. Both are differentiated with the same 100 ms least-squares slope, and the title gives the lag at which the motor best matches the command. `TOAD_PAN_FIGURE=off` skips it. To redraw a run with other settings:
 
