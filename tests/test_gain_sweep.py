@@ -109,7 +109,8 @@ def test_report_pools_repeated_gains_and_picks_the_steady_one(tmp_path):
     assert pooled[.2]['median_off_deg'] == pytest.approx(1.)
     assert pooled[.2]['on_target_pct'] == pytest.approx(100.)
     assert pooled[.2]['osc_rms_deg'] < .05
-    assert pooled[.4]['osc_rms_deg'] == pytest.approx(2. / math.sqrt(2), rel=.15)
+    x = math.pi * 3. * sweep.SMOOTH_S  # a moving average passes sinc(f W) of a sine at f: the rest is the wobble
+    assert pooled[.4]['osc_rms_deg'] == pytest.approx(2. / math.sqrt(2) * (1 - math.sin(x) / x), rel=.1)
     assert pooled[.4]['reversals_per_s'] == pytest.approx(6., rel=.2)
     assert result['best_gain'] == .2
     assert 'best' in sweep.format_report(result)
