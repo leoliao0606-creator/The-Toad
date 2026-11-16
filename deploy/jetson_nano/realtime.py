@@ -844,6 +844,9 @@ def main():
     parser.add_argument('--status-interval-s', type=float, default=1.,
                         help='Print a tracking status line this often (ball, error, angles, lead, rate); 0 prints '
                              'the plain progress line every 10 frames instead')
+    parser.add_argument('--pan-figure', choices=('on', 'off'), default='on',
+                        help='After a run with a motor log, save <records>.accel.png: commanded and actual pan '
+                             'acceleration with angle and velocity (pan_figure.py; needs matplotlib)')
     parser.add_argument('--gimbal-port', default='auto', help='STM32 ST-LINK serial device; auto finds it')
     parser.add_argument('--motor-supply-v', type=float, default=12., help='Actual motor supply voltage for CONFIG')
     parser.add_argument('--motor-pole-pairs', type=int, default=11)
@@ -1228,6 +1231,14 @@ def main():
                   flush=True)
         except Exception as error:  # the report must never hide how the run ended
             print('Tracking report failed: {}'.format(error), flush=True)
+    if args.pan_figure == 'on' and Path(str(args.records) + '.motor.jsonl').exists():
+        try:
+            figure = load_sibling('pan_figure').save(args.records)
+            if figure:
+                print('Saved {} (commanded vs actual acceleration; python3 pan_figure.py --help)'.format(figure),
+                      flush=True)
+        except Exception as error:
+            print('Acceleration figure failed: {}'.format(error), flush=True)
 
 
 if __name__ == '__main__':

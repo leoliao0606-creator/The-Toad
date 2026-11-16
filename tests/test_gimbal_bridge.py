@@ -215,7 +215,7 @@ def test_replay_writes_every_decision_per_path_and_refuses_to_overwrite(tmp_path
 
 
 def test_nano_files_keep_python36_syntax():
-    for name in ('gimbal_bridge.py', 'realtime.py', 'replay_preview.py', 'pan_metrics.py', 'gimbal_link.py'):
+    for name in ('gimbal_bridge.py', 'realtime.py', 'replay_preview.py', 'pan_metrics.py', 'pan_figure.py', 'gimbal_link.py'):
         ast.parse((DEPLOY / name).read_text(), feature_version=(3, 6))
 
 

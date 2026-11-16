@@ -63,6 +63,7 @@ case "${TOAD_GIMBAL:-off}" in
 esac
 exec "$python" -u deploy/jetson_nano/realtime.py --backend desktop \
   --desktop-device "${TOAD_DESKTOP_DEVICE:-0}" "${source_args[@]}" --threshold "${TOAD_THRESHOLD:-0.5}" --status-interval-s "${TOAD_STATUS_S:-1}" \
+  --pan-figure "${TOAD_PAN_FIGURE:-on}" \
   --opencv-threads "${TOAD_OPENCV_THREADS:-3}" \
   --detector-blur-sigma "${TOAD_DETECTOR_BLUR_SIGMA:-0}" \
   --photo-profile calibrations/photo_estimates/photo_12mm.json \

@@ -251,6 +251,12 @@ python3 pan_metrics.py results/gh5-live-*.jsonl          # on the Nano, in ~/toa
 .venv/bin/python deploy/jetson_nano/pan_metrics.py results/desktop-live/gh5-live-*.jsonl   # laptop
 ```
 
+Every run with a motor log also saves `<records>.accel.png` (and its numbers in `<records>.accel.json`): the commanded and actual pan acceleration over the whole run, with angle, velocity and acceleration zoomed into the three 4-s windows with the most commanded acceleration. The commanded curve is the set-point rate the host sent (the logged ramps); the actual one is the STM32 rate from the 50 Hz poll. Both are differentiated with the same 100 ms least-squares slope, and the title gives the lag at which the motor best matches the command. `TOAD_PAN_FIGURE=off` skips it. To redraw a run with other settings:
+
+```bash
+python3 pan_figure.py results/gh5-live-<time>.jsonl --window-ms 60 --from-s 40 --to-s 80 --zooms 2
+```
+
 **Measured limits.**
 - On the Nano the pan still trails a fast hand. The motor is about 4-13 deg behind a ball moving at 30-55 deg/s, depending on the run.
 - Sudden stops can still swing the pan by a few degrees, because the per-frame ball angle jumps after hard stops.

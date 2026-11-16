@@ -22,7 +22,7 @@ esac
 
 local_paths=() remote_paths=()
 add() { local_paths+=("$1"); remote_paths+=("$2"); }
-for name in realtime.py gimbal_bridge.py gimbal_link.py pan_metrics.py pid_calibrate.py pan_smoke_test.py live_preview.py \
+for name in realtime.py gimbal_bridge.py gimbal_link.py pan_metrics.py pan_figure.py pid_calibrate.py pan_smoke_test.py live_preview.py \
             live_preview.html replay_preview.py start_gh5_live.sh run_live.sh capture_devices.py latency_probe.py \
             flow_roi.py tracking.py vision.py trt_runtime.py gpu_preprocess.py verify_gpu_preprocess.py \
             ball_tracker.py benchmark_ball_tracker.py benchmark_crop_engine.py record_capture.sh botsort_realtime.json bytetrack_realtime.json; do

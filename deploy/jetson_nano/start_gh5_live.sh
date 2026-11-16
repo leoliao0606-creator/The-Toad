@@ -129,6 +129,7 @@ esac
 exec python3 -u realtime.py --engine "models/${model}_${engine_size}.engine" \
   --tracker-config "${tracker}_realtime.json" --roi "${flow_args[@]}" --device "${1:-auto}" \
   --fourcc MJPG --size "$capture_size" --fps 60 "${capture_args[@]}" --threshold "${TOAD_THRESHOLD:-0.5}" --status-interval-s "${TOAD_STATUS_S:-1}" \
+  --pan-figure "${TOAD_PAN_FIGURE:-on}" \
   --opencv-threads "${TOAD_OPENCV_THREADS:-3}" \
   "${pipeline_args[@]}" "${gpu_args[@]}" "${track_args[@]}" "${crop_args[@]}" \
   --detector-blur-sigma "${TOAD_DETECTOR_BLUR_SIGMA:-0}" \
