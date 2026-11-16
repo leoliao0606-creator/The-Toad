@@ -9,6 +9,8 @@
 #            clear), motor PID 1.0 / 1.0 / 20
 #   tuned-nov14  the standard before 2026-11-16: tuned with the plain fast-path vision (CPU letterbox,
 #            no tracking between detections) and gain 0.7
+#   smooth   tuned with the smooth set-point generator instead of the per-frame ramp: one velocity hump
+#            per correction, 200 ms response, Kalman 0.4 deg / 5 (docs/smooth-setpoint-2026-11-16.md)
 #   fast     the fast path exactly as run before 2026-11-14 (threshold 0.50, no fixes, fixed 85 ms
 #            lead, motor PID 1.0 / 1.0 / 20): the baseline for A/B comparisons
 #   1080p    the original 1080p chain: 640x384 engine, sequential, BoT-SORT, host timestamps, 130 ms
@@ -24,7 +26,7 @@
 set -euo pipefail
 script="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$script")"
-usage() { sed -n '2,23p' "$script" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,25p' "$script" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 preset="${1:-}"
 [ -n "$preset" ] || usage
 shift
@@ -62,6 +64,14 @@ low_latency() {
   # The crop engine needs the GPU letterbox; without it (TOAD_GPU_PREPROCESS=0) run without crops.
   if [ "$TOAD_GPU_PREPROCESS" = 1 ]; then default TOAD_CROP_ENGINE_SIZE 256x256; fi
 }
+# The set-point generator (gimbal_bridge.SmoothSetpoint), chosen 2026-11-16 in pan_sim.py (closed-loop scenarios) and
+# replays of four Nano runs: commanded moves with one velocity hump 15-30% -> 88-96% (the ball's own velocity:
+# 92-100%), commanded acceleration p99 1200-2500 -> 280-350 deg/s^2, about 1-3 deg more rms off-centre.
+# Its play band replaces the ramp's dead zone.
+smooth_setpoint() {
+  default TOAD_PAN_SETPOINT_MODE smooth; default TOAD_PAN_SMOOTH_RESPONSE_MS 200; default TOAD_PAN_SMOOTH_PREDICT 0.7
+  default TOAD_PAN_KALMAN_SIGMA_DEG 0.4; default TOAD_PAN_KALMAN_ACCEL 5
+}
 fixes() {
   default TOAD_PAN_KALMAN_MIN_UPDATES 5; default TOAD_PAN_CORRECTION_DEADBAND_GAIN 0.05
   default TOAD_PAN_RAMP_HOLD_ON_LOSS 1; default TOAD_THRESHOLD 0.35; default TOAD_PAN_LEAD_DETECT on
@@ -89,6 +99,8 @@ case "$preset" in
   tuned)   default TOAD_GIMBAL serial; rig; low_latency; default TOAD_PAN_CORRECTION_GAIN 0.45
            fast_path; fixes; measured_pid ;;
   tuned-nov14) default TOAD_GIMBAL serial; rig; fast_path; fixes; measured_pid ;;
+  smooth)  default TOAD_GIMBAL serial; rig; low_latency; smooth_setpoint; default TOAD_PAN_CORRECTION_GAIN 0.45
+           fast_path; fixes; measured_pid ;;
   fast)    default TOAD_GIMBAL serial; rig; fast_path; measured_pid
            default TOAD_THRESHOLD 0.5; default TOAD_PAN_LEAD_DETECT off
            default TOAD_PAN_KALMAN_MIN_UPDATES 0; default TOAD_PAN_CORRECTION_DEADBAND_GAIN 0
@@ -104,7 +116,7 @@ case "$preset" in
   *) echo "Unknown preset '$preset'" >&2; usage ;;
 esac
 if [ "$pid" = calibrate ] && [ "$TOAD_GIMBAL" != serial ]; then
-  echo "--calibrate moves the motor and needs a preset with the motor on (tuned, tuned-nov14, fast or 1080p)" >&2; exit 2
+  echo "--calibrate moves the motor and needs a preset with the motor on (tuned, tuned-nov14, smooth, fast or 1080p)" >&2; exit 2
 fi
 
 show() {

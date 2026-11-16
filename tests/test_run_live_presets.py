@@ -34,3 +34,22 @@ def test_caller_variables_win_and_cpu_letterbox_drops_the_crop_engine():
     s = settings('tuned', TOAD_PAN_CORRECTION_GAIN='0.55', TOAD_GPU_PREPROCESS='0')
     assert s['TOAD_PAN_CORRECTION_GAIN'] == '0.55' and s['TOAD_GPU_PREPROCESS'] == '0'
     assert 'TOAD_CROP_ENGINE_SIZE' not in s
+
+
+def test_smooth_preset_is_tuned_with_the_set_point_generator():
+    s = settings('smooth')
+    assert (s['TOAD_GPU_PREPROCESS'], s['TOAD_TRACK_BETWEEN'], s['TOAD_CROP_ENGINE_SIZE']) == ('1', '1', '256x256')
+    assert s['TOAD_PAN_SETPOINT_MODE'] == 'smooth' and s['TOAD_GIMBAL'] == 'serial'
+    assert (s['TOAD_PAN_SMOOTH_RESPONSE_MS'], s['TOAD_PAN_SMOOTH_PREDICT']) == ('200', '0.7')
+    assert (s['TOAD_PAN_KALMAN_SIGMA_DEG'], s['TOAD_PAN_KALMAN_ACCEL']) == ('0.4', '5')
+    assert s['TOAD_PAN_RAMP_HOLD_ON_LOSS'] == '1' and s['TOAD_PAN_KALMAN_MIN_UPDATES'] == '5'
+    assert settings('smooth', TOAD_PAN_SMOOTH_RESPONSE_MS='150')['TOAD_PAN_SMOOTH_RESPONSE_MS'] == '150'
+    assert 'TOAD_PAN_SETPOINT_MODE' not in settings('tuned')  # the launcher default (ramp) stays
+
+
+def test_launcher_passes_every_smooth_setting():
+    text = (SCRIPT.parent / 'start_gh5_live.sh').read_text()
+    for option in ('response-ms', 'lead', 'play-deg', 'relax-ms', 'max-rate-deg-s', 'rate-fade', 'predict', 'refresh-ms',
+                   'loss-coast-ms', 'steady-ms'):
+        assert '--pan-smooth-' + option in text
+    assert '--pan-smooth-response-schedule "$TOAD_PAN_SMOOTH_RESPONSE_SCHEDULE"' in text

@@ -127,3 +127,37 @@ def test_realtime_and_start_scripts_offer_the_figure():
     for script in (DEPLOY / 'start_gh5_live.sh', ROOT / 'scripts/start_desktop_live.sh'):
         assert '--pan-figure "${TOAD_PAN_FIGURE:-on}"' in script.read_text()
     assert 'pan_figure.py' in (ROOT / 'scripts/sync_nano.sh').read_text()
+
+
+def test_the_command_log_is_the_commanded_set_point_and_humps_are_counted(tmp_path):
+    """With <records>.commands.jsonl (every acknowledged line, refreshes included) the figure uses it, not the ramps."""
+    records = write_run(tmp_path / 'run.jsonl', duration_s=8.)
+    lines, t = [], 100.
+    w = 2 * math.pi * .8
+    while t < 108.:  # a set point sampled every 20 ms: angle and its exact rate
+        lines.append({'submitted': None, 'write': t - .005, 'ack': t, 'refresh': True,
+                      'line': 'TARGET 1 {:.7f} {:.7f}'.format(.2 * math.sin(w * t), .2 * w * math.cos(w * t))})
+        t += .02
+    Path(str(records) + '.commands.jsonl').write_text(''.join(json.dumps(e) + '\n' for e in lines))
+    data = figure.compute(records)
+    assert data['commanded_source'] == 'acknowledged TARGET lines' and data['commands'] == len(lines)
+    inside = np.isfinite(data['cmd_rate'])
+    expected = np.degrees(.2 * w * np.cos(w * (data['t'][inside] + data['t0'])))
+    assert np.max(np.abs(data['cmd_rate'][inside] - expected)) < 6.  # within one 20 ms line of a 57 deg/s sine
+    humps = data['summary']['velocity_humps']['commanded']
+    assert humps['moves'] >= 10 and humps['unimodal_pct'] == 100.
+
+
+def test_angle_line_segments_extrapolate_for_at_most_100_ms():
+    segments = [(10., {'line_rate': 1.}, .5)]
+    angle, rate = figure.commanded_on(np.array([10., 10.05, 10.2]), segments)
+    assert angle == pytest.approx([.5, .55, .6]) and rate == pytest.approx([1., 1., 0.])
+
+
+def test_title_names_the_smooth_set_point_instead_of_the_gain():
+    data = {'settings': {'pan_setpoint_mode': 'smooth', 'pan_smooth_response_ms': 200., 'pan_correction_gain': .45,
+                         'pan_correction_deadband_deg': 1.5, 'track_between': True}}
+    title = figure._title('run.jsonl', data)
+    assert 'smooth set point, response 200 ms' in title and 'gain' not in title and 'dead zone' not in title
+    data['settings']['pan_smooth_response_schedule'] = '250,200'
+    assert 'response sweep 250,200 ms' in figure._title('run.jsonl', data)

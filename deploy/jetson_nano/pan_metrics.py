@@ -8,7 +8,8 @@ RunMetrics; when the run ends, also after Ctrl+C, it prints the report and saves
     python3 pan_metrics.py results/gh5-live-*.jsonl            # one comparison row per run
     python3 pan_metrics.py --save results/gh5-live-....jsonl   # also write <records>.metrics.json
 
-The report ends with the latency of every stage, exposure to motor (pipeline_latency.py).
+The report ends with the velocity humps per move of the commanded set point and of the motor (pan_smoothness.py:
+a smooth correction has one) and the latency of every stage, exposure to motor (pipeline_latency.py).
 
 Off-centre angle: the ball's angle from the image centre at exposure, sign * bearing_scale * bearing
 (what the camera shows, in the planner's calibration). On target: the share of fresh frames, from the
@@ -33,7 +34,9 @@ SETTINGS = ('size', 'engine', 'tracker_config', 'threshold', 'pipeline_inference
             'pan_correction_deadband_deg', 'pan_correction_deadband_gain', 'pan_kalman_min_updates',
             'pan_kalman_stop_sigma', 'pan_ramp_hold_on_loss', 'pan_ramp_hold_ms', 'pan_kalman_tau_ms',
             'pan_kalman_sigma_deg', 'pan_kalman_accel', 'pan_max_step_deg', 'pan_max_rate_deg_s',
-            'motor_pos_p', 'motor_vel_p', 'motor_vel_i', 'motor_poll_hz')
+            'motor_pos_p', 'motor_vel_p', 'motor_vel_i', 'motor_poll_hz', 'pan_setpoint_mode', 'pan_smooth_response_ms',
+            'pan_smooth_response_schedule', 'pan_smooth_predict', 'pan_smooth_lead', 'pan_smooth_play_deg',
+            'pan_gain_schedule')
 
 
 def _sibling(name):
@@ -45,6 +48,7 @@ def _sibling(name):
 
 bridge = _sibling('gimbal_bridge')
 latency = _sibling('pipeline_latency')
+smoothness = _sibling('pan_smoothness')
 
 
 def _finite(value):
@@ -455,9 +459,27 @@ def format_report(summary):
         if offline['clear'] and _finite(lead.get('configured_ms')) and abs(offline['estimate_ms'] - lead['configured_ms']) >= 10:
             text += ' - consider TOAD_PAN_CAPTURE_LEAD_MS={:.0f}'.format(offline['estimate_ms'])
     lines.append(text)
+    sm = summary.get('smoothness')
+    if sm and not sm.get('error'):
+        lines.append('Velocity humps per move (one = a smooth correction):')
+        for key in ('commanded', 'motor'):
+            lines.append('  ' + smoothness.format_line(key, sm.get(key)))
     if summary.get('latency'):
         lines.append(latency.format_report(summary['latency']))
     return '\n'.join(lines)
+
+
+def add_smoothness(summary, path):
+    """summary['smoothness']: velocity humps per move of the commanded set point and the motor of the record."""
+    try:
+        result = smoothness.run_smoothness(path)
+        for key in ('commanded', 'motor'):
+            if result.get(key):
+                result[key] = dict((k, v) for k, v in result[key].items() if k != 'worst')
+        summary['smoothness'] = result
+    except Exception as error:  # the tracking report must not fail because of this section
+        summary['smoothness'] = {'error': 'failed: {}'.format(error)}
+    return summary
 
 
 def add_latency(summary, path):
@@ -503,7 +525,8 @@ def read_motor(path):
 
 def compare(summaries):
     """One row per run plus the settings that differ between runs."""
-    header = ('run', 's', 'on%', 'found%', 'conf', 'med', 'rms', 'p90', 'still', 'moving', 'lag', 'rev/s', 'lead', 'e2e')
+    header = ('run', 's', 'on%', 'found%', 'conf', 'med', 'rms', 'p90', 'still', 'moving', 'lag', 'rev/s', 'lead', 'e2e',
+              '1hump%')
     rows = []
     for s in summaries:
         if s.get('error'):
@@ -517,14 +540,15 @@ def compare(summaries):
                      _fmt(still.get('rms_deg'), '{:.2f}'), _fmt(moving.get('rms_deg'), '{:.2f}'),
                      _fmt(moving.get('median_lag_ms'), '{:.0f}'), _fmt(steady.get('reversals_per_s'), '{:.1f}'),
                      (_fmt(lead.get('estimate_ms'), '{:.0f}') + ('' if lead.get('clear') else '?')) if lead else '-',
-                     _e2e(s.get('latency'))))
+                     _e2e(s.get('latency')),
+                     _fmt(((s.get('smoothness') or {}).get('commanded') or {}).get('unimodal_pct'), '{:.0f}')))
     widths = [max(len(str(r[i])) for r in [header] + rows) for i in range(len(header))]
     lines = ['  '.join(str(v).rjust(w) if i else str(v).ljust(w) for i, (v, w) in enumerate(zip(r, widths)))
              for r in [header] + rows]
     lines.append('on% within {:.0f}deg of all fresh frames; med/rms/p90 off-centre deg when found; still/moving rms deg; '
                  'lag ms behind a moving ball; rev/s motor reversals with a still ball; lead = detected ms (? not clear); '
                  'e2e = exposure to motor ms (>: to the board only, motor delay not measured; '
-                 'stages: pipeline_latency.py)'.format(ON_TARGET_DEG))
+                 'stages: pipeline_latency.py); 1hump% = commanded moves with one velocity hump'.format(ON_TARGET_DEG))
     keys = sorted(set(k for s in summaries for k in s.get('settings', {})))
     differing = [k for k in keys if len(set(json.dumps(s.get('settings', {}).get(k)) for s in summaries)) > 1]
     if differing:
@@ -565,7 +589,7 @@ def main(argv=None):
             continue
         seen.add(path.resolve())
         metrics, motor = read_record(path)
-        summary = add_latency(metrics.summary(motor), path)
+        summary = add_smoothness(add_latency(metrics.summary(motor), path), path)
         summaries.append(summary)
         if args.save:
             Path(str(path) + '.metrics.json').write_text(json.dumps(summary, indent=2) + '\n')

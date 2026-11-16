@@ -118,6 +118,14 @@ case "${TOAD_GIMBAL:-off}" in
     if [ "${TOAD_PAN_RAMP_HOLD_ON_LOSS:-0}" = 1 ]; then gimbal_args+=(--pan-ramp-hold-on-loss); fi
     if [ -n "${TOAD_PAN_GAIN_SCHEDULE:-}" ]; then  # gain sweep, scored by gain_sweep.py
       gimbal_args+=(--pan-gain-schedule "$TOAD_PAN_GAIN_SCHEDULE" --pan-gain-step-s "${TOAD_PAN_GAIN_STEP_S:-20}"); fi
+    # TOAD_PAN_SETPOINT_MODE=smooth: set-point generator (gimbal_bridge.SmoothSetpoint); run_live.sh smooth sets it up.
+    gimbal_args+=(--pan-smooth-response-ms "${TOAD_PAN_SMOOTH_RESPONSE_MS:-200}" --pan-smooth-lead "${TOAD_PAN_SMOOTH_LEAD:-1}"
+                  --pan-smooth-play-deg "${TOAD_PAN_SMOOTH_PLAY_DEG:-0.5}" --pan-smooth-relax-ms "${TOAD_PAN_SMOOTH_RELAX_MS:-1000}"
+                  --pan-smooth-max-rate-deg-s "${TOAD_PAN_SMOOTH_MAX_RATE_DEG_S:-90}" --pan-smooth-rate-fade "${TOAD_PAN_SMOOTH_RATE_FADE:-10}"
+                  --pan-smooth-predict "${TOAD_PAN_SMOOTH_PREDICT:-0.7}" --pan-smooth-refresh-ms "${TOAD_PAN_SMOOTH_REFRESH_MS:-20}"
+                  --pan-smooth-loss-coast-ms "${TOAD_PAN_SMOOTH_LOSS_COAST_MS:-150}" --pan-smooth-steady-ms "${TOAD_PAN_SMOOTH_STEADY_MS:-50}")
+    if [ -n "${TOAD_PAN_SMOOTH_RESPONSE_SCHEDULE:-}" ]; then  # response sweep (ms), scored by gain_sweep.py
+      gimbal_args+=(--pan-smooth-response-schedule "$TOAD_PAN_SMOOTH_RESPONSE_SCHEDULE" --pan-gain-step-s "${TOAD_PAN_GAIN_STEP_S:-20}"); fi
     if [ "$TOAD_GIMBAL" != dry-run ]; then
       gimbal_args+=(--gimbal-port "${TOAD_GIMBAL_PORT:-auto}" --motor-supply-v "${TOAD_MOTOR_SUPPLY_V:-12}"
                     --motor-pos-p "${TOAD_MOTOR_POS_P:-20}" --motor-vel-p "${TOAD_MOTOR_VEL_P:-1.0}"

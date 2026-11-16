@@ -1228,6 +1228,7 @@ def main():
             motor_log = Path(str(args.records) + '.motor.jsonl')
             report = run_metrics.summary(pan_metrics.read_motor(str(motor_log)) if motor_log.exists() else None)
             pan_metrics.add_latency(report, args.records)
+            pan_metrics.add_smoothness(report, args.records)
             Path(str(args.records) + '.metrics.json').write_text(json.dumps(report, indent=2) + '\n')
             print('\n' + pan_metrics.format_report(report), flush=True)
             print('Saved {}.metrics.json (compare runs: python3 pan_metrics.py results/gh5-live-*.jsonl)'.format(args.records),

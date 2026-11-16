@@ -220,6 +220,14 @@ class CommandSender(object):
     for at most 100 ms; at 'until' it sends the end point with rate 0 once, so a stalled vision loop
     leaves the pan holding instead of moving on.
 
+    The ramp may instead be a trajectory object (gimbal_bridge.SmoothSetpoint, setpoint_mode smooth) with
+    'period' and line(now) -> (line, idle): the sender then samples it at every send, on its own schedule
+    every period. A new submission of the same trajectory before the next send is due does not send early
+    (frames arrive about as often as the refresh, and the link carries about 100 lines/s with the POS
+    poll); the next send carries that submission's hand-over time. When the trajectory reports idle (it
+    has arrived and its target no longer moves), its last line has rate 0 and refreshing stops until the
+    next submission.
+
     log_path: one JSON line per line the board acknowledged, for pipeline_latency.py: 'submitted'
     (host monotonic s the planner handed it over; None for a ramp refresh), 'write' (sent), 'ack'
     (board's OK received), 'line', 'refresh'. Lines replaced before they were sent are not logged.
@@ -261,10 +269,21 @@ class CommandSender(object):
     def _ramp_rate(ramp, time_s):
         return ramp['rate'] if time_s < ramp.get('t1', ramp['until']) else ramp.get('follow_rate', 0.)
 
+    def _trajectory_line(self, trajectory, now, submitted):
+        line, idle = trajectory.line(now)
+        active = None if idle else {'trajectory': trajectory, 'next': now + trajectory.period}
+        return line, submitted is None, active, submitted
+
     def _next_line(self, active):
         """(line, refreshed, active, submitted_s) to send now, or (None, False, active, None) when nothing is due."""
         if self.pending is not None:
             (line, ramp, submitted), self.pending = self.pending, None
+            if ramp is not None and hasattr(ramp, 'line'):
+                now = self.clock()
+                if active is not None and active.get('trajectory') is ramp and now < active['next']:
+                    active['submitted'] = submitted  # sent at the next refresh, which is due soon
+                    return None, False, active, None
+                return self._trajectory_line(ramp, now, submitted)
             if ramp is not None:
                 ramp = dict(ramp)
                 ramp['next'] = self.clock() + ramp['period']
@@ -274,6 +293,8 @@ class CommandSender(object):
         now = self.clock()
         if now < active['next']:
             return None, False, active, None
+        if 'trajectory' in active:
+            return self._trajectory_line(active['trajectory'], now, active.get('submitted'))
         if now >= active['until']:
             return _target_line(active['axis'], self._ramp_angle(active, active['until']), 0.), True, None, None
         active['next'] = now + active['period']

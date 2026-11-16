@@ -5,11 +5,16 @@
 
 realtime.py calls save() at the end of every run that has a motor log (TOAD_PAN_FIGURE=off skips it).
 
-Commanded: the set-point trajectory the host sent the board. Each submitted ramp
-(gimbal_bridge setpoint_mode ramp) holds 'rate' from t0 to t1, then 'follow_rate' until 'until',
-then stays put; the link re-sends it every 40 ms and the board extrapolates the rate in between, so
-the commanded velocity is exactly that piecewise-constant rate. A hold_on_loss line is a set point
-with rate 0. Actual: the STM32's position and rate from the .motor.jsonl poll (50 Hz by default).
+Commanded: the set point the board was given. With <records>.commands.jsonl (every acknowledged
+TARGET line, written since 2026-11-16) each line holds from its OK, its rate extrapolated for at most
+100 ms as the board does: exact for every set-point mode, including setpoint_mode smooth, whose
+generator the sender samples between frames. Older records: each submitted ramp (setpoint_mode ramp)
+holds 'rate' from t0 to t1, then 'follow_rate' until 'until', then stays put (the link re-sends it
+every 40 ms); a hold_on_loss line is a set point with rate 0. Actual: the STM32's position and rate
+from the .motor.jsonl poll (50 Hz by default).
+
+The title counts velocity humps per move (pan_smoothness.py) for the commanded and the motor velocity:
+a smooth correction has one.
 
 Both velocities are sampled on one uniform grid and differentiated with the same filter: the slope
 of a least-squares line over a centred window (--window-ms, default 100 ms). The commanded rate
@@ -25,6 +30,16 @@ from pathlib import Path
 
 import numpy as np
 
+try:
+    from pan_smoothness import analyse as _smoothness, read_commands  # realtime.py runs next to it
+except ImportError:  # loaded by path from elsewhere (tests, the laptop)
+    import importlib.util as _util
+    _spec = _util.spec_from_file_location('pan_smoothness', str(Path(__file__).with_name('pan_smoothness.py')))
+    _module = _util.module_from_spec(_spec)
+    _spec.loader.exec_module(_module)
+    _smoothness, read_commands = _module.analyse, _module.read_commands
+
+FIRMWARE_EXTRAPOLATE_S = .1  # the board extrapolates a TARGET rate for at most 100 ms
 GRID_S = .005          # common sample period of both signals
 WINDOW_S = .10         # derivative window (centred least-squares slope)
 MAX_MOTOR_GAP_S = .1   # motor samples further apart than this leave a gap instead of a line
@@ -112,6 +127,11 @@ def commanded_on(grid, segments):
         if ramp is None:
             angle[at], rate[at] = fixed, 0.
             continue
+        if 'line_rate' in ramp:  # an acknowledged TARGET line: the board extrapolates its rate <=100 ms
+            age = t - segments[i][0]
+            angle[at] = fixed + ramp['line_rate'] * np.minimum(age, FIRMWARE_EXTRAPOLATE_S)
+            rate[at] = np.where(age < FIRMWARE_EXTRAPOLATE_S, ramp['line_rate'], 0.)
+            continue
         t1 = ramp.get('t1', ramp['until'])
         follow = ramp.get('follow_rate', 0.)
         clipped = np.minimum(t, ramp['until'])
@@ -158,6 +178,11 @@ def compute(records, window_s=WINDOW_S, velocity_source='firmware', grid_s=GRID_
     if motor is None:
         return None
     segments, ball, lost, settings = read_run(records)
+    commands = read_commands(str(records) + '.commands.jsonl')
+    source = 'planner ramps'
+    if commands:  # what the board was actually given, refreshes included
+        segments = [(ack, {'line_rate': rate}, angle) for ack, angle, rate in commands]
+        source = 'acknowledged TARGET lines'
     mt, mpos, mrate = motor
     start, end = mt[0], mt[-1]
     if span is not None:
@@ -186,7 +211,7 @@ def compute(records, window_s=WINDOW_S, velocity_source='firmware', grid_s=GRID_
         'ball': [(t - mt[0], a * deg) for t, a in ball if start <= t <= end],
         'lost': [(a - mt[0], b - mt[0]) for a, b in lost if b >= start and a <= end],
         'settings': settings, 'window_s': window_s, 'velocity_source': velocity_source,
-        'commands': len(segments),
+        'commands': len(segments), 'commanded_source': source,
     }
     result['summary'] = summarize(result, grid_s)
     return result
@@ -210,10 +235,25 @@ def best_lag(commanded, actual, grid_s, max_lag_s=.3):
 def summarize(data, grid_s):
     both = np.isfinite(data['cmd_acc']) & np.isfinite(data['act_acc'])
     lag_s, r = best_lag(data['cmd_acc'], data['act_acc'], grid_s)
+    humps = {}
+    for key, values in (('commanded', data['cmd_rate']), ('motor', _smoothed(data['act_rate'], grid_s))):
+        step = max(1, int(round(.01 / grid_s)))  # pan_smoothness works on a 10 ms grid
+        found = _smoothness(list(data['t'][::step]), [float(v) for v in values[::step]])
+        humps[key] = {k: found[k] for k in ('moves', 'unimodal_pct', 'humps_per_move', 'max_humps', 'reversals_per_s')}
     return {'window_ms': data['window_s'] * 1000., 'velocity_source': data['velocity_source'],
-            'commanded_segments': data['commands'],
+            'commanded_segments': data['commands'], 'commanded_source': data.get('commanded_source'),
             'commanded_deg_s2': _stats(data['cmd_acc'][both]), 'actual_deg_s2': _stats(data['act_acc'][both]),
-            'actual_lag_ms': None if lag_s is None else lag_s * 1000., 'correlation_at_lag': r}
+            'actual_lag_ms': None if lag_s is None else lag_s * 1000., 'correlation_at_lag': r,
+            'velocity_humps': humps}
+
+
+def _smoothed(values, grid_s, window_s=.05):
+    """Centred moving average (pan_smoothness.MOTOR_SMOOTH_S) of the motor rate against encoder noise."""
+    n = max(1, int(round(window_s / grid_s)) | 1)
+    out = np.convolve(np.nan_to_num(values), np.ones(n) / n, mode='same')
+    bad = np.convolve(np.isnan(values).astype(float), np.ones(n), mode='same') > 0
+    out[bad] = np.nan
+    return out
 
 
 def _title(path, data):
@@ -221,7 +261,13 @@ def _title(path, data):
     keys = (('pan_correction_gain', 'gain'), ('pan_correction_deadband_deg', 'dead zone'),
             ('pan_kalman_stop_sigma', 'stop cut'), ('track_between', 'track between'), ('gpu_preprocess', 'gpu letterbox'))
     parts = ['{} {}'.format(label, s[k]) for k, label in keys if k in s and s[k] not in (None, False)]
-    if s.get('pan_gain_schedule'):
+    if s.get('pan_setpoint_mode') == 'smooth':
+        parts = [part for part in parts if not part.startswith(('gain ', 'dead zone '))]
+        parts.insert(0, 'smooth set point, response {:g} ms'.format(s.get('pan_smooth_response_ms') or 0))
+        if s.get('pan_smooth_response_schedule'):
+            parts[0] = 'smooth set point, response sweep {} ms every {:g} s'.format(
+                s['pan_smooth_response_schedule'], s.get('pan_gain_step_s') or 20)
+    elif s.get('pan_gain_schedule'):
         parts[:1] = ['gain sweep {} every {:g} s'.format(s['pan_gain_schedule'], s.get('pan_gain_step_s') or 20)]
     return '{}\n{}'.format(Path(path).name, ', '.join(parts)) if parts else Path(path).name
 
@@ -296,6 +342,14 @@ def plot(records, data, output, zooms=3, zoom_s=4.):
         s['window_ms'], c.get('rms', nan), a.get('rms', nan), c.get('p99_abs', nan), a.get('p99_abs', nan))
     if s['actual_lag_ms'] is not None:
         note += ' | actual best matches commanded {:.0f} ms later (r {:.2f})'.format(s['actual_lag_ms'], s['correlation_at_lag'])
+    humps = s.get('velocity_humps') or {}
+    hump_text = []
+    for key in ('commanded', 'motor'):
+        h = humps.get(key) or {}
+        if h.get('moves'):
+            hump_text.append('{} {:.0f}% ({:.2f}/move)'.format(key, h['unimodal_pct'], h['humps_per_move']))
+    if hump_text:
+        note += '\nmoves with one velocity hump: ' + ', '.join(hump_text)
     ax_acc.set_title(note, fontsize=9, loc='left')
     ax_a.set_title(_title(records, data) + ('   (grey: ball not found)' if data['lost'] else ''), fontsize=10, loc='left')
     for ax in (ax_a, ax_acc):
@@ -333,7 +387,7 @@ def plot(records, data, output, zooms=3, zoom_s=4.):
             zc.set_ylabel('accel (deg/s$^2$)')
     if starts:
         fig.text(.06, .008, 'A-{}: the {}-s windows with the most commanded acceleration; velocity: commanded = '
-                  'set-point rate (steps at each frame), actual = {}'.format(
+                  'set-point rate (steps at each TARGET line), actual = {}'.format(
                       labels[len(starts) - 1], '{:g}'.format(zoom_s),
                       'STM32 rate' if data['velocity_source'] == 'firmware' else 'slope of the polled position'),
                  fontsize=8, color='0.35', va='bottom')

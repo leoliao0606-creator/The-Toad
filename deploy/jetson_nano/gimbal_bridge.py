@@ -37,6 +37,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import threading
 
 PATHS = ('position', 'velocity')
 MODES = ('dry_run', 'observe', 'serial')
@@ -61,7 +62,10 @@ KALMAN_FEED_FORWARD = ('decayed', 'current')
 # (the set point jumps; motor_now closes a sampled loop through the motor's own lag).
 # ramp: a host set-point trajectory; each frame starts from where it is and ramps over one frame
 # interval to start + gain*(predicted target at the next frame - start); the link re-sends it.
-SETPOINT_MODES = ('motor', 'ramp')
+# smooth: a continuous set-point generator (SmoothSetpoint) that frames only steer: the Kalman estimate
+# goes through a play band, a speed limit and three critically damped stages, and the link samples the
+# generator every smooth_refresh_s, so the commanded velocity has one hump per correction.
+SETPOINT_MODES = ('motor', 'ramp', 'smooth')
 # Time base of t_c for t_e = t_c - capture_lead: host read completion, or the V4L2 buffer timestamp
 # (row['capture_driver_monotonic_s'], realtime.driver_timestamp).
 CAPTURE_TIMES = ('host', 'driver')
@@ -84,7 +88,10 @@ class PanConfig(object):
                  setpoint_mode='motor', ramp_hold_s=.25, ramp_refresh_s=.04, capture_time='host',
                  still_window_s=0., still_band_rad=math.radians(2.), correction_deadband_rad=0.,
                  kalman_stop_sigma=0., kalman_stop_keep=.3, kalman_min_updates=0, correction_deadband_gain=0.,
-                 ramp_hold_on_loss=False, lead_detect='off', gain_schedule=(), gain_step_s=20.):
+                 ramp_hold_on_loss=False, lead_detect='off', gain_schedule=(), gain_step_s=20.,
+                 smooth_response_s=.2, smooth_lead=1., smooth_play_rad=math.radians(.5), smooth_relax_s=1.,
+                 smooth_max_rate_rad_s=math.radians(90.), smooth_rate_fade=10, smooth_predict=.7,
+                 smooth_refresh_s=.02, smooth_schedule=(), smooth_loss_coast_s=.15, smooth_steady_s=.05):
         if isinstance(axis, bool) or axis not in (1, 2, 3):
             raise ValueError('Pan axis must be 1, 2 or 3')
         if isinstance(sign, bool) or sign not in (1, -1):
@@ -149,6 +156,42 @@ class PanConfig(object):
         if not _finite(gain_step_s) or not 2. <= gain_step_s <= 600.:
             raise ValueError('Gain step must be in [2, 600] s')
         self.gain_schedule, self.gain_step_s = gain_schedule, float(gain_step_s)
+        smooth = setpoint_mode == 'smooth'
+        if smooth and (rate_mode != 'kalman' or path != 'position'):
+            raise ValueError('Set-point mode smooth needs rate mode kalman and the position path')
+        smooth_schedule = tuple(float(s) for s in smooth_schedule)
+        if smooth_schedule and not smooth:
+            raise ValueError('A response schedule needs set-point mode smooth')
+        for response in (smooth_response_s,) + smooth_schedule:
+            if not _finite(response) or not .03 <= response <= 1.:
+                raise ValueError('Smooth response must be in [0.03, 1] s')
+        if not _finite(smooth_lead) or not 0 <= smooth_lead <= 1:
+            raise ValueError('Smooth lead must be in [0, 1]')
+        if not _finite(smooth_play_rad) or not 0 <= smooth_play_rad <= math.radians(3.):
+            raise ValueError('Smooth play must be in [0, 3] deg')
+        if not _finite(smooth_relax_s) or not (smooth_relax_s == 0 or .1 <= smooth_relax_s <= 30.):
+            raise ValueError('Smooth relax must be 0 (off) or in [0.1, 30] s')
+        if not _finite(smooth_max_rate_rad_s) or smooth_max_rate_rad_s <= 0:
+            raise ValueError('Smooth speed limit must be positive')
+        if _finite(max_rate_rad_s):  # never above the rate limit the board was set up for
+            smooth_max_rate_rad_s = min(smooth_max_rate_rad_s, max_rate_rad_s)
+        if isinstance(smooth_rate_fade, bool) or not isinstance(smooth_rate_fade, int) or not 0 <= smooth_rate_fade <= 100:
+            raise ValueError('Smooth rate fade must be an integer number of updates in [0, 100]')
+        if not _finite(smooth_predict) or not 0 <= smooth_predict <= 1:
+            raise ValueError('Smooth prediction must be a fraction of the horizon in [0, 1]')
+        if not _finite(smooth_refresh_s) or not .01 <= smooth_refresh_s <= .1:
+            raise ValueError('Smooth refresh must be in [0.01, 0.1] s')
+        if not _finite(smooth_loss_coast_s) or not 0 <= smooth_loss_coast_s <= .5:
+            raise ValueError('Smooth loss coast must be in [0, 0.5] s')
+        self.smooth_loss_coast_s = float(smooth_loss_coast_s)
+        if not _finite(smooth_steady_s) or not 0 <= smooth_steady_s <= .2:
+            raise ValueError('Smooth steady time must be in [0, 0.2] s')
+        self.smooth_steady_s = float(smooth_steady_s)
+        self.smooth_response_s, self.smooth_lead = float(smooth_response_s), float(smooth_lead)
+        self.smooth_play_rad, self.smooth_relax_s = float(smooth_play_rad), float(smooth_relax_s)
+        self.smooth_max_rate_rad_s, self.smooth_rate_fade = float(smooth_max_rate_rad_s), smooth_rate_fade
+        self.smooth_predict, self.smooth_refresh_s = float(smooth_predict), float(smooth_refresh_s)
+        self.smooth_schedule = smooth_schedule
         self.rate_mode, self.correction_gain = rate_mode, float(correction_gain)
         self.kalman_tau_s, self.kalman_sigma_rad, self.kalman_accel = (float(v) for v in kalman)
         self.kalman_feed_forward = kalman_feed_forward
@@ -185,6 +228,14 @@ class PanConfig(object):
                           correction_deadband_rad=self.correction_deadband_rad,
                           correction_deadband_gain=self.correction_deadband_gain,
                           ramp_hold_on_loss=self.ramp_hold_on_loss)
+        if self.setpoint_mode == 'smooth':
+            result.update(smooth_response_s=self.smooth_response_s, smooth_lead=self.smooth_lead,
+                          smooth_play_rad=self.smooth_play_rad, smooth_relax_s=self.smooth_relax_s,
+                          smooth_max_rate_rad_s=self.smooth_max_rate_rad_s, smooth_rate_fade=self.smooth_rate_fade,
+                          smooth_predict=self.smooth_predict, smooth_refresh_s=self.smooth_refresh_s,
+                          smooth_schedule=list(self.smooth_schedule), gain_step_s=self.gain_step_s,
+                          smooth_loss_coast_s=self.smooth_loss_coast_s, smooth_steady_s=self.smooth_steady_s,
+                          ramp_hold_s=self.ramp_hold_s, ramp_hold_on_loss=self.ramp_hold_on_loss)
         if self.rate_mode == 'kalman':
             result.update(kalman_tau_s=self.kalman_tau_s, kalman_sigma_rad=self.kalman_sigma_rad,
                           kalman_accel=self.kalman_accel, kalman_feed_forward=self.kalman_feed_forward,
@@ -514,6 +565,168 @@ def ramp_angle(ramp, time_s):
     return max(-ramp['limit'], min(ramp['limit'], angle))
 
 
+SMOOTH_SUBSTEP_S = .002  # integration step of SmoothSetpoint
+SMOOTH_IDLE_RAD = 1e-5   # every stage within this of the reference: the set point has arrived
+SMOOTH_CATCH_UP_S = 2.   # after a longer pause only this much is integrated (the stages settle in about 1 s)
+
+
+class SmoothSetpoint(object):
+    """Continuous pan set point that new frames steer instead of restart (setpoint_mode smooth).
+
+    The reference r(t) starts from the newest Kalman estimate predicted to the frame's planning time t_f (the
+    planner: angle + v*tau*(1 - exp(-k*(t_f - t_e)/tau)) with v = trust*rate, the rate trust fading in after a
+    filter restart, t_e the exposure and k the smooth_predict fraction of the horizon) and keeps moving at v for
+    steady_s, then slows with time constant decay_s, until hold_until: r(t) = r_f + v*g(t - t_f) with g(d) = d up
+    to steady_s and steady_s + decay_s*(1 - exp(-(d - steady_s)/decay_s)) after it. So a late frame (two dropped
+    camera frames) does not slow the reference down, while a stalled vision loop moves it at most
+    v*(steady_s + decay_s). Then, on every 2 ms substep:
+
+      play     r_p follows r only once r leaves the band r_p +- play (backlash), and otherwise relaxes toward
+               r with time constant relax_s. Reversals of r smaller than twice the play (detector jitter of a
+               still ball, the prediction overshooting a stop) never reach the motor; a steady offset still
+               closes slowly.
+      speed    r_l follows r_p at no more than max_rate (a reacquired ball or a filter restart becomes a ramp).
+      stages   x1, x2, x3: three equal first-order lags, x_i' = w*(x_(i-1) - x_i), with x_0 = r_l.
+      output   s = x3 + lead*(x2 - x3), rate s' = w*((x2 - x3) + lead*(x1 - 2*x2 + x3)).
+
+    The output is r_l convolved with a kernel w^3 t e^(-wt) (lead/w + t(1 - lead)/2), which for lead in [0, 1]
+    is non-negative and log-concave (lead 0: gamma of order 3; lead 1: order 2). Hence (Ibragimov's strong
+    unimodality): a reference velocity with a single hump gives a set-point velocity with a single hump, a
+    monotone reference gives a monotone set point, and the set point never overshoots a reference that has
+    stopped. The mean delay behind the reference is (3 - lead)/w = response_s. The velocity is continuous; the
+    acceleration is continuous and at most max_rate * w * (0.27 to 0.37) because only the reference speed is
+    limited. Nothing inside the stages is clamped, so these properties hold at the limits too.
+
+    Thread-safe: the planner sets the reference on frames, the serial sender samples line() every refresh.
+    """
+
+    def __init__(self, axis, response_s, lead, play_rad, relax_s, max_rate_rad_s, limit_rad, rate_limit_rad_s,
+                 period_s, steady_s=.05, decay_s=.12):
+        self.axis, self.lead, self.play, self.relax_s = axis, float(lead), float(play_rad), float(relax_s)
+        self.steady_s, self.decay_s = float(steady_s), float(decay_s)
+        self.max_rate, self.limit, self.rate_limit = float(max_rate_rad_s), float(limit_rad), float(rate_limit_rad_s)
+        self.period = float(period_s)
+        self.lock = threading.Lock()
+        self.set_response(response_s)
+        self.time_s = None  # inactive until restart()
+        self.reference = None  # (frame time, angle there, rate, hold_until)
+        self.frozen_s = None
+        self.x1 = self.x2 = self.x3 = self.played = self.limited = 0.
+        self.restarts = 0
+
+    def set_response(self, response_s):
+        """Mean delay behind the reference, (3 - lead)/w; the stages keep their state."""
+        self.response_s = float(response_s)
+        self.omega = (3. - self.lead) / self.response_s
+
+    @property
+    def active(self):
+        return self.time_s is not None
+
+    def restart(self, time_s, angle):
+        """Start at rest at angle (the motor angle): every stage, the play and the speed limit."""
+        with self.lock:
+            self.time_s = float(time_s)
+            self.x1 = self.x2 = self.x3 = self.played = self.limited = float(angle)
+            self.frozen_s = None
+            self.restarts += 1
+
+    def set_reference(self, frame_s, angle, rate, hold_until_s):
+        """A new frame: the estimate predicted to frame_s and its rate (rad, rad/s), extrapolated until hold_until_s.
+
+        The generator first runs up to frame_s on the old reference, so the new one is only ever used forward."""
+        with self.lock:
+            self._advance(frame_s)
+            self.reference = (float(frame_s), float(angle), float(rate), float(hold_until_s))
+            self.frozen_s = None
+
+    def freeze(self, time_s):
+        """Stop predicting the reference forward from time_s (the target is lost): the set point eases to a stop."""
+        with self.lock:
+            if self.frozen_s is None:
+                self.frozen_s = float(time_s)
+
+    def reference_at(self, time_s):
+        ref = self.reference
+        if ref is None:
+            return None
+        frame, angle, rate, hold = ref
+        d = max(0., min(time_s, hold, self.frozen_s if self.frozen_s is not None else time_s) - frame)  # never backwards
+        if d > self.steady_s:
+            d = self.steady_s + (self.decay_s * (1. - math.exp(-(d - self.steady_s) / self.decay_s)) if self.decay_s > 0 else 0.)
+        return max(-self.limit, min(self.limit, angle + rate * d))
+
+    def _advance(self, time_s):
+        if self.time_s is None or time_s <= self.time_s:
+            return
+        if time_s - self.time_s > SMOOTH_CATCH_UP_S:  # after a long pause the reference has long been still
+            self.time_s = time_s - SMOOTH_CATCH_UP_S
+        play, relax = self.play, self.relax_s
+        while self.time_s < time_s - 1e-9:
+            h = min(SMOOTH_SUBSTEP_S, time_s - self.time_s)
+            self.time_s += h
+            r = self.reference_at(self.time_s)
+            if r is None:
+                r = self.played
+            if r > self.played + play:
+                self.played = r - play
+            elif r < self.played - play:
+                self.played = r + play
+            elif relax > 0:
+                self.played += (r - self.played) * (1. - math.exp(-h / relax))
+            step = self.max_rate * h
+            self.limited += max(-step, min(step, self.played - self.limited))
+            # exact solution of the three stages over h with the input u held (no discretisation bias:
+            # the reported rate is the true derivative of the set point)
+            u, e, wh = self.limited, math.exp(-self.omega * h), self.omega * h
+            y1, y2, y3 = self.x1 - u, self.x2 - u, self.x3 - u
+            self.x1 = u + y1 * e
+            self.x2 = u + (y2 + wh * y1) * e
+            self.x3 = u + (y3 + wh * y2 + .5 * wh * wh * y1) * e
+
+    def _output(self):
+        w, lead = self.omega, self.lead
+        x1, x2, x3, r = self.x1, self.x2, self.x3, self.limited
+        angle = x3 + lead * (x2 - x3)
+        rate = w * ((x2 - x3) + lead * (x1 - 2. * x2 + x3))
+        accel = w * w * ((x1 - 2. * x2 + x3) + lead * (r - 3. * x1 + 3. * x2 - x3))
+        return angle, rate, accel
+
+    def sample(self, time_s):
+        """(angle, rate, accel) of the set point at time_s; rate clipped to the board-safe rate limit."""
+        with self.lock:
+            self._advance(time_s)
+            angle, rate, accel = self._output()
+        angle = max(-self.limit, min(self.limit, angle))
+        return angle, max(-self.rate_limit, min(self.rate_limit, rate)), accel
+
+    @property
+    def idle(self):
+        """Arrived and nothing left to do: the reference no longer moves and every stage sits on it."""
+        if self.time_s is None:
+            return True
+        r = self.reference_at(self.time_s)
+        moving = self.reference is not None and self.reference[2] != 0 and self.frozen_s is None \
+            and self.time_s < self.reference[3]
+        settled = all(abs(v - self.limited) < SMOOTH_IDLE_RAD for v in (self.x1, self.x2, self.x3))
+        return not moving and settled and abs(self.limited - self.played) < SMOOTH_IDLE_RAD and (
+            r is None or abs(r - self.played) < SMOOTH_IDLE_RAD or self.relax_s == 0)
+
+    def line(self, time_s):
+        """(TARGET line at time_s, idle) for the serial sender's refresh."""
+        angle, rate, _ = self.sample(time_s)
+        with self.lock:
+            idle = self.idle
+        return format_target(self.axis, angle, 0. if idle else rate), idle
+
+    def snapshot(self):
+        with self.lock:
+            r = self.reference_at(self.time_s) if self.time_s is not None else None
+            return {'reference_rad': r, 'played_rad': self.played, 'limited_rad': self.limited,
+                    'response_s': self.response_s, 'omega': self.omega, 'frozen': self.frozen_s is not None,
+                    'restarts': self.restarts}
+
+
 def format_target(axis, value, rate=None):
     """Exactly the line stm32h7_driver.GimbalDriver.target sends."""
     suffix = '' if rate is None else ' ' + format(float(rate), '.7g')
@@ -623,6 +836,12 @@ class PanBridge(object):
         self.ramp = None  # setpoint_mode ramp: {'t0', 'angle', 'rate', 'until'} of the last ramp
         self.ramp_last_s, self.ramp_interval_s = None, .12
         self.schedule_start_s, self.schedule_step = None, None
+        self.smooth = (SmoothSetpoint(config.axis, config.smooth_response_s, config.smooth_lead, config.smooth_play_rad,
+                                      config.smooth_relax_s, config.smooth_max_rate_rad_s, config.limit_rad,
+                                      config.max_rate_rad_s, config.smooth_refresh_s, config.smooth_steady_s,
+                                      config.kalman_tau_s)
+                       if config.setpoint_mode == 'smooth' else None)
+        self.smooth_last_usable_s = None
         self.still_history = deque()  # (exposure time, filtered base-frame angle) for the still test
         # Lead detection needs a motor history (observe/serial); dry-run's fixed angle carries no information.
         self.lead = (LeadEstimator(config.capture_lead_s)
@@ -673,6 +892,8 @@ class PanBridge(object):
         """A frame without a usable target. By default the current ramp plays out until its hold time;
         ramp_hold_on_loss stops it where it is now, so a rate the filter got wrong (for example during a
         push of the camera) does not coast the set point away while the target cannot be seen."""
+        if self.smooth is not None:
+            return self._smooth_without_target(now_s, cause)
         ramp = self.ramp
         if not (self.config.setpoint_mode == 'ramp' and self.config.ramp_hold_on_loss and ramp is not None
                 and now_s < ramp['until']):
@@ -682,6 +903,80 @@ class PanBridge(object):
         return {'action': 'send', 'reason': 'hold_on_loss', 'cause': cause,
                 'command': format_target(self.config.axis, here, 0.), 'angle_rad': here, 'rate_rad_s': 0.,
                 'clamped': []}
+
+    def _smooth_without_target(self, now_s, cause):
+        """setpoint_mode smooth, no usable target: the generator keeps running (the sender samples it). A lost
+        target (hold on loss) freezes the reference where it is now, so the set point eases to a stop there
+        instead of stopping abruptly; a repeated (stale) frame changes nothing."""
+        gen = self.smooth
+        if not gen.active:
+            return _hold(cause)
+        lost = cause != 'stale_frame'
+        if lost and self.config.ramp_hold_on_loss:
+            # a short loss (the detector misses a fast ball for a few frames) coasts on the decaying prediction
+            # for smooth_loss_coast_s after the last usable frame, so the set point does not stop and restart
+            last = self.smooth_last_usable_s
+            gen.freeze(max(now_s, (last if last is not None else now_s) + self.config.smooth_loss_coast_s))
+        angle, rate, _ = gen.sample(now_s)
+        return {'action': 'send', 'reason': 'hold_on_loss' if lost and self.config.ramp_hold_on_loss else 'coast',
+                'cause': cause, 'command': format_target(self.config.axis, angle, rate), 'angle_rad': angle,
+                'rate_rad_s': rate, 'clamped': [], 'smooth': gen.snapshot()}
+
+    def rate_trust(self):
+        """Weight of the Kalman rate in the smooth reference: 0 until min_updates after a restart, then
+        rising linearly to 1 over smooth_rate_fade updates (0: at once), so the rate never switches on in a step."""
+        updates, start, fade = self.kalman.updates, self.config.kalman_min_updates, self.config.smooth_rate_fade
+        if updates < start:
+            return 0.
+        return 1. if fade == 0 else min(1., (updates - start + 1.) / fade)
+
+    def smooth_response_at(self, now_s):
+        """(response s, schedule step or None) at now_s; the schedule clock starts at the first planned frame."""
+        config = self.config
+        if not config.smooth_schedule:
+            return config.smooth_response_s, None
+        if self.schedule_start_s is None:
+            self.schedule_start_s = now_s
+        schedule = config.smooth_schedule
+        step = min(int(max(0., now_s - self.schedule_start_s) // config.gain_step_s), len(schedule) - 1)
+        if step != self.schedule_step:
+            self.schedule_step = step
+            print('[response sweep] step {}/{}: smooth response {:g} ms for {:g} s'.format(
+                step + 1, len(schedule), schedule[step] * 1000.,
+                config.gain_step_s if step < len(schedule) - 1 else float('inf')), flush=True)
+        return schedule[step], step
+
+    def _smooth_command(self, now_s, exposure, motor_now):
+        """setpoint_mode smooth: steer the generator with this frame's Kalman estimate, then sample it."""
+        config, gen, kalman = self.config, self.smooth, self.kalman
+        response, step = self.smooth_response_at(now_s)
+        gen.set_response(response)
+        trust = self.rate_trust()
+        rate = max(-config.max_rate_rad_s, min(config.max_rate_rad_s, kalman.rate * trust))
+        tau = config.kalman_tau_s
+        horizon = max(0., now_s - exposure) * config.smooth_predict
+        here = kalman.angle + rate * tau * (1. - math.exp(-horizon / tau))
+        gen.set_reference(now_s, here, rate, now_s + config.ramp_hold_s)
+        self.smooth_last_usable_s = now_s
+        clamped = []
+        if not gen.active:
+            gen.restart(now_s, motor_now)
+        else:
+            here = gen.sample(now_s)[0]
+            if abs(here - motor_now) > config.max_step_rad:
+                gen.restart(now_s, motor_now)  # the motor did not follow; never wind the set point up
+                clamped.append('restart')
+        angle, rate_out, accel = gen.sample(now_s)
+        if abs(angle) >= config.limit_rad:
+            clamped.append('soft_limit')
+        snapshot = gen.snapshot()
+        snapshot.update(trust=trust, accel_rad_s2=accel)
+        result = {'action': 'send', 'reason': 'tracking', 'command': format_target(config.axis, angle, rate_out),
+                  'angle_rad': angle, 'rate_rad_s': rate_out, 'clamped': clamped, 'smooth': snapshot,
+                  'response_s': response}
+        if step is not None:
+            result.update(gain_step=step, sweep_value=response)
+        return result
 
     def _still_angle(self, time_s, angle):
         """Mean of the recent filtered angles if they span less than still_band over still_window, else None."""
@@ -767,7 +1062,8 @@ class PanBridge(object):
         decision['command'] = decision[self.config.path]['command']
         if self.sender is not None:
             if decision['command'] is not None:
-                ramp = decision[self.config.path].get('ramp')
+                # smooth: the sender samples the generator itself every refresh; the line only wakes it.
+                ramp = self.smooth if self.smooth is not None else decision[self.config.path].get('ramp')
                 decision['submitted'] = (self.sender.submit(decision['command'], ramp) if ramp is not None
                                          else self.sender.submit(decision['command']))
                 self.submitted += decision['submitted']
@@ -832,7 +1128,9 @@ class PanBridge(object):
             return self._finish(decision)
         # bearing_scale corrects the photo-derived calibration on the rig (2026-11-11: a static ball and
         # a hand-turned pan gave d(bearing)/d(pan) = -1.13, i.e. bearings 12% too large in video mode).
-        bearing = 0. if values['deadband'] else self.config.bearing_scale * values['bearing_rad']
+        # The smooth generator's play band replaces the bearing deadband (whose 0.25 deg jump would reach it).
+        deadband = values['deadband'] and self.smooth is None
+        bearing = 0. if deadband else self.config.bearing_scale * values['bearing_rad']
         raw_angle = motor_capture + self.config.sign * bearing
         raw_rate = motor_rate + self.config.sign * values['camera_rate_rad_s']
         kalman = None
@@ -865,7 +1163,9 @@ class PanBridge(object):
                               'predicted_angle_rad': target_now}
         if kalman is not None:
             decision['target']['kalman'] = kalman
-        if self.config.setpoint_mode == 'ramp':
+        if self.smooth is not None:
+            decision['position'] = self._smooth_command(now_s, exposure, motor_now)
+        elif self.config.setpoint_mode == 'ramp':
             interval = min(max(self.ramp_interval_s, .05), .25)
             if kalman is not None:
                 target_next = self.kalman.predict(values['horizon_s'] + interval, self.config.max_rate_rad_s)[0]
@@ -974,7 +1274,40 @@ def add_pan_arguments(parser):
                              'buffer timestamp (excludes decode/queue jitter; needs its own lead)')
     parser.add_argument('--pan-setpoint-mode', choices=SETPOINT_MODES, default='motor',
                         help='Position path: motor restarts each TARGET from the motor angle; ramp keeps a '
-                             'continuous set point that ramps to the next-frame prediction and is re-sent')
+                             'continuous set point that ramps to the next-frame prediction and is re-sent; smooth '
+                             'runs a set-point generator that frames steer (one velocity hump per correction)')
+    parser.add_argument('--pan-smooth-response-ms', type=float, default=200.,
+                        help='setpoint_mode smooth: mean delay of the set point behind the ball estimate; longer is '
+                             'smoother and less noisy but follows later')
+    parser.add_argument('--pan-smooth-lead', type=float, default=1.,
+                        help='setpoint_mode smooth: shape in [0, 1]; 1 responds fastest for a given smoothness, 0 '
+                             'starts every correction more gently (an S-curve)')
+    parser.add_argument('--pan-smooth-play-deg', type=float, default=.5,
+                        help='setpoint_mode smooth: the estimate must move this far against the last direction '
+                             'before the set point follows (no reversals smaller than twice this)')
+    parser.add_argument('--pan-smooth-relax-ms', type=float, default=1000.,
+                        help='setpoint_mode smooth: inside the play band the set point creeps toward the estimate '
+                             'with this time constant, so a still ball ends up centred; 0 disables')
+    parser.add_argument('--pan-smooth-max-rate-deg-s', type=float, default=90.,
+                        help='setpoint_mode smooth: speed limit of the reference (also bounds the acceleration)')
+    parser.add_argument('--pan-smooth-rate-fade', type=int, default=10,
+                        help='setpoint_mode smooth: after a filter restart the Kalman rate fades in over this many '
+                             'updates (after --pan-kalman-min-updates); 0 switches it on at once')
+    parser.add_argument('--pan-smooth-predict', type=float, default=.7,
+                        help='setpoint_mode smooth: fraction of the exposure-to-now horizon the estimate is predicted '
+                             'over; less overshoots a stopping ball less but follows later')
+    parser.add_argument('--pan-smooth-refresh-ms', type=float, default=20.,
+                        help='setpoint_mode smooth: the serial sender samples the generator this often')
+    parser.add_argument('--pan-smooth-loss-coast-ms', type=float, default=150.,
+                        help='setpoint_mode smooth with --pan-ramp-hold-on-loss: a lost ball keeps the decaying '
+                             'prediction this long after the last usable frame before the set point eases to a stop')
+    parser.add_argument('--pan-smooth-steady-ms', type=float, default=50.,
+                        help='setpoint_mode smooth: between frames the reference keeps the estimated speed this long, '
+                             'then slows with the Kalman tau (a late frame does not make the set point slow down)')
+    parser.add_argument('--pan-smooth-response-schedule', default='',
+                        help='setpoint_mode smooth: comma-separated response times in ms used in turn for '
+                             '--pan-gain-step-s each (a sweep scored by gain_sweep.py); empty uses '
+                             '--pan-smooth-response-ms')
     parser.add_argument('--pan-correction-deadband-deg', type=float, default=0.,
                         help='setpoint_mode ramp: subtract this from |target - set point| before the correction gain '
                              '(soft dead zone against detector jitter of a resting ball)')
@@ -1027,7 +1360,18 @@ def config_from_args(args):
                      still_band_rad=math.radians(args.pan_still_band_deg),
                      correction_deadband_rad=math.radians(args.pan_correction_deadband_deg),
                      gain_schedule=_gain_list(getattr(args, 'pan_gain_schedule', '')),
-                     gain_step_s=getattr(args, 'pan_gain_step_s', 20.))
+                     gain_step_s=getattr(args, 'pan_gain_step_s', 20.),
+                     smooth_response_s=getattr(args, 'pan_smooth_response_ms', 200.) / 1000.,
+                     smooth_lead=getattr(args, 'pan_smooth_lead', 1.),
+                     smooth_play_rad=math.radians(getattr(args, 'pan_smooth_play_deg', .5)),
+                     smooth_relax_s=getattr(args, 'pan_smooth_relax_ms', 1000.) / 1000.,
+                     smooth_max_rate_rad_s=math.radians(getattr(args, 'pan_smooth_max_rate_deg_s', 90.)),
+                     smooth_rate_fade=getattr(args, 'pan_smooth_rate_fade', 10),
+                     smooth_predict=getattr(args, 'pan_smooth_predict', .7),
+                     smooth_refresh_s=getattr(args, 'pan_smooth_refresh_ms', 20.) / 1000.,
+                     smooth_schedule=tuple(v / 1000. for v in _gain_list(getattr(args, 'pan_smooth_response_schedule', ''))),
+                     smooth_loss_coast_s=getattr(args, 'pan_smooth_loss_coast_ms', 150.) / 1000.,
+                     smooth_steady_s=getattr(args, 'pan_smooth_steady_ms', 50.) / 1000.)
 
 
 def _gain_list(text):

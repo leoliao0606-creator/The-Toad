@@ -126,3 +126,46 @@ def test_report_needs_a_sweep(tmp_path):
 def test_launcher_passes_the_schedule():
     text = (DEPLOY / 'start_gh5_live.sh').read_text()
     assert '--pan-gain-schedule "$TOAD_PAN_GAIN_SCHEDULE"' in text and 'TOAD_PAN_GAIN_STEP_S' in text
+
+
+def write_response_sweep(path, responses=(.25, .15), step_s=10., bimodal_step=1):
+    """A smooth response sweep: rows carry sweep_value; the command log has one velocity hump per move in every
+    step except bimodal_step, whose moves have two."""
+    rows = [{'type': 'metadata', 'gimbal': {'config': {'setpoint_mode': 'smooth', 'smooth_schedule': list(responses),
+                                                       'gain_step_s': step_s}}}]
+    t = 0.
+    while t < step_s * len(responses):
+        step = int(t // step_s)
+        rows.append({'capture_monotonic_s': t, 'gimbal': {
+            'usable': True, 'ball': {'offset_rad': math.radians(2. - step)}, 'target': {'smooth_rate_rad_s': 0.},
+            'position': {'sweep_value': responses[step], 'gain_step': step, 'correction_gain': .45}}})
+        t += .04
+    lines, t = [], 0.
+    while t < step_s * len(responses):
+        step = int(t // step_s)
+        phase = t % 1.
+        speed = 30. * math.exp(-((phase - .5) / .1) ** 2)
+        if step == bimodal_step:
+            speed = 30. * (math.exp(-((phase - .4) / .07) ** 2) + math.exp(-((phase - .6) / .07) ** 2))
+        lines.append({'submitted': None, 'write': t, 'ack': t + .002, 'refresh': True,
+                      'line': 'TARGET 1 0 {:.6f}'.format(math.radians(speed))})
+        t += .02
+    motor = [{'t': i * .02, 'position_rad': 0., 'rate_rad_s': 0.} for i in range(int(step_s * len(responses) / .02))]
+    path.write_text(''.join(json.dumps(r) + '\n' for r in rows))
+    Path(str(path) + '.commands.jsonl').write_text(''.join(json.dumps(e) + '\n' for e in lines))
+    Path(str(path) + '.motor.jsonl').write_text(''.join(json.dumps(m) + '\n' for m in motor))
+    return path
+
+
+def test_response_sweep_reports_humps_and_recommends_only_smooth_steps(tmp_path):
+    result = sweep.analyse(write_response_sweep(tmp_path / 'run.jsonl'))
+    assert result['parameter'] == 'smooth response' and result['schedule'] == [.25, .15]
+    pooled = {p['gain']: p for p in result['by_gain']}
+    assert pooled[.25]['one_hump_pct'] == 100. and pooled[.25]['humps_per_move'] == 1.
+    assert pooled[.15]['one_hump_pct'] == 0. and pooled[.15]['humps_per_move'] == 2.
+    assert pooled[.15]['cost'] < pooled[.25]['cost']  # centred better, but it shook
+    assert result['best_gain'] == .25
+    report = sweep.format_report(result)
+    assert report.startswith('Smooth response sweep') and '  250 ' in report and '1hump%' in report
+    lenient = sweep.analyse(tmp_path / 'run.jsonl', min_one_hump=0.)
+    assert lenient['best_gain'] == .15
