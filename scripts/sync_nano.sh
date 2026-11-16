@@ -9,8 +9,9 @@
 #   bash scripts/sync_nano.sh --check   # compare and check only, copy nothing
 #
 # Connection: host toad-nano in ~/.ssh/toad_nano_config (192.168.120.32); if that does
-# not answer, the direct-cable IPv6 link-local address TOAD_NANO_LINK_LOCAL on
-# TOAD_NANO_IFACE. Nothing here opens the camera or the STM32 serial port.
+# not answer, the alias toad-nano-cable there, then the direct-cable IPv6 link-local
+# address TOAD_NANO_LINK_LOCAL on TOAD_NANO_IFACE. Nothing here opens the camera or the
+# STM32 serial port.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=sync
@@ -35,8 +36,12 @@ add Stm32H7Driver/usb_control.py usb_control.py
 add calibrations/photo_estimates/photo_12mm.json calibrations/photo_estimates/photo_12mm.json
 
 ssh_opts=(-F "$HOME/.ssh/toad_nano_config" -o ConnectTimeout=5 -o BatchMode=yes)
+host=toad-nano
 if ssh "${ssh_opts[@]}" toad-nano true 2>/dev/null; then
   echo "Connected to the Nano over IPv4 (192.168.120.32)"
+elif ssh "${ssh_opts[@]}" toad-nano-cable true 2>/dev/null; then
+  host=toad-nano-cable  # the direct-cable alias in ~/.ssh/toad_nano_config (the laptop's USB Ethernet adapter)
+  echo "Connected to the Nano over the direct cable (toad-nano-cable)"
 else
   address="${TOAD_NANO_LINK_LOCAL:-fe80::9cad:f84b:6098:305e}" iface="${TOAD_NANO_IFACE:-enp0s31f6}"
   # ssh expands % in HostName, so the zone separator is written %%.
@@ -48,7 +53,7 @@ else
   fi
   echo "Connected to the Nano over the direct-cable IPv6 link-local address"
 fi
-nano() { ssh "${ssh_opts[@]}" toad-nano "$@"; }
+nano() { ssh "${ssh_opts[@]}" "$host" "$@"; }
 
 remote_sums=$(nano "cd ~/toad_desktop && sha256sum ${remote_paths[*]} 2>/dev/null" || true)
 changed=()
