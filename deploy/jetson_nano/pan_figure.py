@@ -221,6 +221,8 @@ def _title(path, data):
     keys = (('pan_correction_gain', 'gain'), ('pan_correction_deadband_deg', 'dead zone'),
             ('pan_kalman_stop_sigma', 'stop cut'), ('track_between', 'track between'), ('gpu_preprocess', 'gpu letterbox'))
     parts = ['{} {}'.format(label, s[k]) for k, label in keys if k in s and s[k] not in (None, False)]
+    if s.get('pan_gain_schedule'):
+        parts[:1] = ['gain sweep {} every {:g} s'.format(s['pan_gain_schedule'], s.get('pan_gain_step_s') or 20)]
     return '{}\n{}'.format(Path(path).name, ', '.join(parts)) if parts else Path(path).name
 
 

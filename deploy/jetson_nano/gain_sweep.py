@@ -6,8 +6,8 @@ Each planned frame records the correction gain in use (gimbal.position.correctio
 Per step, after dropping the first --settle-s seconds (the change of gain):
   off-centre  |ball offset from the image centre| in degrees on frames with the ball found (median, rms)
   on target   share of frames with the ball found and within 2 deg of centre
-  oscillation the motor angle minus its own 0.6 s moving average (rms, deg): back-and-forth motion of the
-              pan that a smooth follow of the hand does not have; plus motor reversals per second
+  oscillation the motor angle minus its own 0.25 s moving average (rms, deg): fast back-and-forth of the
+              pan (ringing at 2-6 Hz) that a smooth follow of the hand does not have; plus motor reversals/s
   hand speed  median |ball rate| in the base frame, to see whether the steps saw similar motion
 Steps with the same gain (a sweep up and down) are pooled. Cost = rms off-centre + osc_weight x oscillation
 rms; the lowest cost is the recommendation. Both terms are in degrees, so weight 1 counts a degree of
@@ -24,7 +24,7 @@ import numpy as np
 DEG = math.degrees(1.)
 ON_TARGET_DEG = 2.
 REVERSAL_MIN_DEG_S = 5.
-SMOOTH_S = .6
+SMOOTH_S = .25  # short enough that a hand swing (<1 Hz) barely shows, long enough for 2-6 Hz ringing
 
 
 def read(records):
