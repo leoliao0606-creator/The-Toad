@@ -35,6 +35,7 @@ FIRMWARE_EXTRAPOLATE_S = .1  # the board extrapolates a TARGET rate for at most 
 MOTOR_LAGS_MS = (0., 300.)
 MOTOR_MIN_TRAVEL_DEG = 2.
 MOTOR_MIN_SHARPNESS = 1.15
+MATCH_BY_TIME_S = .05  # smooth mode: a frame and the line handed over after it, at most this far apart
 STAGES = (
     ('camera', 'exposure -> V4L2 time (GH5, HDMI, card, USB)'),
     ('queue', 'V4L2 time -> frame dequeued'),
@@ -251,6 +252,17 @@ def _match_commands(frames, commands):
             if candidates:
                 c = min(candidates, key=lambda c: c['submitted'])
                 matched[index] = (c['submitted'], c['write'], c['ack'], 'log')
+        # setpoint_mode smooth: the sender samples the generator when it sends, so the line differs from the frame's;
+        # each handed-over line belongs to the latest frame finished before it (within MATCH_BY_TIME_S)
+        handed = sorted((c['submitted'], c['write'], c['ack']) for lines in by_line.values() for c in lines)
+        waiting = sorted((row.get('processing_completed_monotonic_s'), index) for index, row in enumerate(frames)
+                         if index not in matched and (row.get('gimbal') or {}).get('submitted')
+                         and _finite(row.get('processing_completed_monotonic_s')))
+        dones = [d for d, _ in waiting]
+        for submitted, write, ack in handed:
+            k = bisect.bisect_right(dones, submitted + 1e-4) - 1
+            if k >= 0 and submitted - dones[k] <= MATCH_BY_TIME_S and waiting[k][1] not in matched:
+                matched[waiting[k][1]] = (submitted, write, ack, 'log')
         return matched
     acks = []
     for index, row in enumerate(frames):  # older records: a later row's link snapshot names the acked line

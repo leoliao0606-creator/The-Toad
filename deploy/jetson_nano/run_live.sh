@@ -10,7 +10,8 @@
 #   tuned-nov14  the standard before 2026-11-16: tuned with the plain fast-path vision (CPU letterbox,
 #            no tracking between detections) and gain 0.7
 #   smooth   tuned with the smooth set-point generator instead of the per-frame ramp: one velocity hump
-#            per correction, 200 ms response, Kalman 0.4 deg / 5 (docs/smooth-setpoint-2026-11-16.md)
+#            per correction, 170 ms response (live sweep 2026-11-16), Kalman 0.4 deg / 5
+#            (docs/smooth-setpoint-2026-11-16.md)
 #   fast     the fast path exactly as run before 2026-11-14 (threshold 0.50, no fixes, fixed 85 ms
 #            lead, motor PID 1.0 / 1.0 / 20): the baseline for A/B comparisons
 #   1080p    the original 1080p chain: 640x384 engine, sequential, BoT-SORT, host timestamps, 130 ms
@@ -26,7 +27,7 @@
 set -euo pipefail
 script="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$script")"
-usage() { sed -n '2,25p' "$script" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,26p' "$script" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 preset="${1:-}"
 [ -n "$preset" ] || usage
 shift
@@ -69,7 +70,7 @@ low_latency() {
 # 92-100%), commanded acceleration p99 1200-2500 -> 280-350 deg/s^2, about 1-3 deg more rms off-centre.
 # Its play band replaces the ramp's dead zone.
 smooth_setpoint() {
-  default TOAD_PAN_SETPOINT_MODE smooth; default TOAD_PAN_SMOOTH_RESPONSE_MS 200; default TOAD_PAN_SMOOTH_PREDICT 0.7
+  default TOAD_PAN_SETPOINT_MODE smooth; default TOAD_PAN_SMOOTH_RESPONSE_MS 170; default TOAD_PAN_SMOOTH_PREDICT 0.7
   default TOAD_PAN_KALMAN_SIGMA_DEG 0.4; default TOAD_PAN_KALMAN_ACCEL 5
 }
 fixes() {

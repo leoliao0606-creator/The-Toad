@@ -195,7 +195,7 @@ def test_smooth_mode_records_its_state_and_ignores_the_bearing_deadband():
     position = first['position']
     assert position['action'] == 'send' and position['command'].startswith('TARGET 1 ')
     assert position['smooth']['reference_rad'] == pytest.approx(math.radians(.5), abs=1e-6)  # not deadbanded
-    assert position['response_s'] == pytest.approx(.2)
+    assert position['response_s'] == pytest.approx(.17)
     later = planner.update(row(math.radians(.5), 100.5, 2), 100.55)
     assert 0 < later['position']['angle_rad'] < math.radians(.5)  # on its way, not jumped
     assert later['position']['rate_rad_s'] > 0

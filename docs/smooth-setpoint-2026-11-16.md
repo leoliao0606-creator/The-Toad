@@ -29,7 +29,7 @@ Frames no longer restart the set point; they only steer a generator that the ser
 | rate fade-in | after a filter restart the Kalman rate is withheld for 5 updates, then fades in over 10 instead of switching on | `TOAD_PAN_KALMAN_MIN_UPDATES=5`, `TOAD_PAN_SMOOTH_RATE_FADE=10` |
 | play | the estimate must move 0.5 deg against the last direction before the set point follows (backlash). Reversals smaller than 1 deg never reach the motor; inside the band the set point creeps to the ball with a 1 s time constant, so a still ball ends centred | `TOAD_PAN_SMOOTH_PLAY_DEG=0.5`, `TOAD_PAN_SMOOTH_RELAX_MS=1000` |
 | speed limit | the reference moves at most 90 deg/s (a re-found ball becomes a ramp, not a jump) | `TOAD_PAN_SMOOTH_MAX_RATE_DEG_S=90` |
-| stages | three critically damped first-order stages, output `x3 + lead x (x2 - x3)`; mean delay 200 ms | `TOAD_PAN_SMOOTH_RESPONSE_MS=200`, `TOAD_PAN_SMOOTH_LEAD=1` |
+| stages | three critically damped first-order stages, output `x3 + lead x (x2 - x3)`; mean delay 170 ms (200 ms before the live sweep) | `TOAD_PAN_SMOOTH_RESPONSE_MS=170`, `TOAD_PAN_SMOOTH_LEAD=1` |
 | lost ball | with hold on loss, the reference keeps the decaying prediction for 150 ms after the last usable frame, then stops; the set point eases to a stop (the ramp stopped dead) | `TOAD_PAN_SMOOTH_LOSS_COAST_MS=150` |
 
 **Why it cannot add humps.** The stages convolve the reference with the kernel
@@ -41,7 +41,7 @@ a function unimodal. So:
 - a monotone reference gives a monotone set point, so the set point never overshoots a reference that has
   stopped;
 - the velocity and the acceleration are continuous, and the acceleration is at most
-  `90 deg/s x w x 0.37` (about 370 deg/s^2 at 200 ms; the ramp reached 1200-2500 deg/s^2 at p99).
+  `90 deg/s x w x 0.37` (about 440 deg/s^2 at 170 ms; the ramp reached 1200-2500 deg/s^2 at p99).
 
 Nothing inside the stages is clamped (only the reference speed is limited), so this holds at the limits too.
 What can still give two humps is a reference with two: a hand that pushes twice, a ball lost for 0.2-0.3 s in
@@ -100,7 +100,7 @@ coast, the Kalman noise (0.2/2 to 0.6/5) and the stop cut, in both the simulator
 
 - **response:** 120 ms gave 53-67% single-hump moves in the sudden-stop scenario; 150 ms 80-87%; 200 ms 100%
   in the simulator and 88-96% on the replays; 220 ms 90-100% on the replays (no better than the ball itself)
-  for 0.3-0.5 deg more rms error. 200 ms is the default.
+  for 0.3-0.5 deg more rms error. 200 ms was the first default; the live sweep (section 7) moved it to 170 ms.
 - **lead 1** (gamma of order 2) had fewer reversals at holds than lead 0 at the same mean delay.
 - **prediction 0.7** of the horizon: 1.0 overshot stopping balls more (up to 1.7 deg, with reversals); 0.5
   centred worse for no gain in the simulator.
@@ -149,3 +149,29 @@ overridden by its `TOAD_*` variable.
 - Lead 1 lets the acceleration change quickly at the start of a correction (continuous, but with a jump in
   jerk); lead 0 is gentler there and slightly slower to follow.
 - A response sweep changes the response mid-run; the velocity can jump a little at the switch.
+
+## 7. Live response sweep (2026-11-16, `gh5-live-20261105T224052Z`)
+
+`TOAD_PAN_SMOOTH_RESPONSE_SCHEDULE=200,170,145,120,100 TOAD_PAN_GAIN_STEP_S=25 bash run_live.sh smooth`, the ball
+moved by hand with 5 s pauses. Scored with `gain_sweep.py` (first 2 s of each step skipped); lag = how far the
+camera trailed the ball (from the image) divided by the ball's speed, on frames faster than 15 deg/s:
+
+| Response | Commanded moves with one hump | Humps per move | Motor reversals/s | Median off-centre | Hand speed (median) | Lag behind a moving ball |
+| --- | --- | --- | --- | --- | --- | --- |
+| 200 ms | 100% | 1.00 | 0.6 | 6.3 deg | 15 deg/s | 243 ms |
+| **170 ms** | **100%** | **1.00** | 0.7 | 6.4 deg | 16 deg/s | **224 ms** |
+| 145 ms | 92% | 1.08 | 0.7 | 3.6 deg | 10 deg/s | 195 ms |
+| 120 ms | 90% | 1.10 | 1.0 | 2.2 deg | 8 deg/s | 189 ms |
+| 100 ms | 84% | 1.17 | 1.8 | 1.8 deg | 8 deg/s | 164 ms |
+
+170 ms is the fastest response with no multi-hump corrections, although the hand moved about twice as fast
+during its step as during the faster ones (whose off-centre numbers are therefore not comparable). It is the
+`smooth` default since. For comparison, the old `tuned` ramp trailed a moving ball by 205 ms on
+`gh5-live-20261105T224046Z`: the 170 ms smoothing adds about 20 ms, not 170, because the reference is
+predicted forward and the ramp lagged too.
+
+Tested offline afterwards (simulator and a replay of this run), as other ways to remove the humps with less lag:
+feeding the smoothed speed forward (lead above 1) was no better than a shorter response at the same delay, with
+more overshoot; limiting the ramp's acceleration (150-1000 deg/s^2, with or without braking ahead, or a jerk
+limit) either let the humps through or overshot held balls by 13-60 deg in closed loop, because a limit cannot
+tell estimate noise from a real stop.

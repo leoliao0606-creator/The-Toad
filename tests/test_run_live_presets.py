@@ -40,7 +40,7 @@ def test_smooth_preset_is_tuned_with_the_set_point_generator():
     s = settings('smooth')
     assert (s['TOAD_GPU_PREPROCESS'], s['TOAD_TRACK_BETWEEN'], s['TOAD_CROP_ENGINE_SIZE']) == ('1', '1', '256x256')
     assert s['TOAD_PAN_SETPOINT_MODE'] == 'smooth' and s['TOAD_GIMBAL'] == 'serial'
-    assert (s['TOAD_PAN_SMOOTH_RESPONSE_MS'], s['TOAD_PAN_SMOOTH_PREDICT']) == ('200', '0.7')
+    assert (s['TOAD_PAN_SMOOTH_RESPONSE_MS'], s['TOAD_PAN_SMOOTH_PREDICT']) == ('170', '0.7')
     assert (s['TOAD_PAN_KALMAN_SIGMA_DEG'], s['TOAD_PAN_KALMAN_ACCEL']) == ('0.4', '5')
     assert s['TOAD_PAN_RAMP_HOLD_ON_LOSS'] == '1' and s['TOAD_PAN_KALMAN_MIN_UPDATES'] == '5'
     assert settings('smooth', TOAD_PAN_SMOOTH_RESPONSE_MS='150')['TOAD_PAN_SMOOTH_RESPONSE_MS'] == '150'

@@ -119,7 +119,7 @@ case "${TOAD_GIMBAL:-off}" in
     if [ -n "${TOAD_PAN_GAIN_SCHEDULE:-}" ]; then  # gain sweep, scored by gain_sweep.py
       gimbal_args+=(--pan-gain-schedule "$TOAD_PAN_GAIN_SCHEDULE" --pan-gain-step-s "${TOAD_PAN_GAIN_STEP_S:-20}"); fi
     # TOAD_PAN_SETPOINT_MODE=smooth: set-point generator (gimbal_bridge.SmoothSetpoint); run_live.sh smooth sets it up.
-    gimbal_args+=(--pan-smooth-response-ms "${TOAD_PAN_SMOOTH_RESPONSE_MS:-200}" --pan-smooth-lead "${TOAD_PAN_SMOOTH_LEAD:-1}"
+    gimbal_args+=(--pan-smooth-response-ms "${TOAD_PAN_SMOOTH_RESPONSE_MS:-170}" --pan-smooth-lead "${TOAD_PAN_SMOOTH_LEAD:-1}"
                   --pan-smooth-play-deg "${TOAD_PAN_SMOOTH_PLAY_DEG:-0.5}" --pan-smooth-relax-ms "${TOAD_PAN_SMOOTH_RELAX_MS:-1000}"
                   --pan-smooth-max-rate-deg-s "${TOAD_PAN_SMOOTH_MAX_RATE_DEG_S:-90}" --pan-smooth-rate-fade "${TOAD_PAN_SMOOTH_RATE_FADE:-10}"
                   --pan-smooth-predict "${TOAD_PAN_SMOOTH_PREDICT:-0.7}" --pan-smooth-refresh-ms "${TOAD_PAN_SMOOTH_REFRESH_MS:-20}"

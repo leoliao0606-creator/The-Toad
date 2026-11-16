@@ -159,3 +159,16 @@ def test_pan_metrics_report_survives_records_without_timing_fields(tmp_path):
 
 def test_pipeline_latency_keeps_python36_syntax():
     ast.parse((DEPLOY / 'pipeline_latency.py').read_text(), feature_version=(3, 6))
+
+
+def test_smooth_mode_lines_are_matched_to_the_latest_frame_handed_over_before_them():
+    """setpoint_mode smooth sends a freshly sampled line, so the text differs from the frame's command."""
+    frames = [{'processing_completed_monotonic_s': t, 'gimbal': {'submitted': True, 'command': 'TARGET 1 {} 0'.format(i)}}
+              for i, t in enumerate((10.000, 10.020, 10.035, 10.200))]
+    commands = [{'submitted': 10.001, 'write': 10.003, 'ack': 10.010, 'line': 'TARGET 1 0.5 0.1', 'refresh': False},
+                {'submitted': 10.036, 'write': 10.041, 'ack': 10.049, 'line': 'TARGET 1 0.6 0.1', 'refresh': False},
+                {'submitted': None, 'write': 10.061, 'ack': 10.069, 'line': 'TARGET 1 0.7 0.1', 'refresh': True}]
+    matched = latency._match_commands(frames, commands)
+    assert matched[0] == (10.001, 10.003, 10.010, 'log')
+    assert matched[2] == (10.036, 10.041, 10.049, 'log')  # frame 1 was overtaken by frame 2 before the send
+    assert 1 not in matched and 3 not in matched           # frame 3: nothing handed over after it

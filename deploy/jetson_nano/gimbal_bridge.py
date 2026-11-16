@@ -89,7 +89,7 @@ class PanConfig(object):
                  still_window_s=0., still_band_rad=math.radians(2.), correction_deadband_rad=0.,
                  kalman_stop_sigma=0., kalman_stop_keep=.3, kalman_min_updates=0, correction_deadband_gain=0.,
                  ramp_hold_on_loss=False, lead_detect='off', gain_schedule=(), gain_step_s=20.,
-                 smooth_response_s=.2, smooth_lead=1., smooth_play_rad=math.radians(.5), smooth_relax_s=1.,
+                 smooth_response_s=.17, smooth_lead=1., smooth_play_rad=math.radians(.5), smooth_relax_s=1.,
                  smooth_max_rate_rad_s=math.radians(90.), smooth_rate_fade=10, smooth_predict=.7,
                  smooth_refresh_s=.02, smooth_schedule=(), smooth_loss_coast_s=.15, smooth_steady_s=.05):
         if isinstance(axis, bool) or axis not in (1, 2, 3):
@@ -1276,7 +1276,7 @@ def add_pan_arguments(parser):
                         help='Position path: motor restarts each TARGET from the motor angle; ramp keeps a '
                              'continuous set point that ramps to the next-frame prediction and is re-sent; smooth '
                              'runs a set-point generator that frames steer (one velocity hump per correction)')
-    parser.add_argument('--pan-smooth-response-ms', type=float, default=200.,
+    parser.add_argument('--pan-smooth-response-ms', type=float, default=170.,
                         help='setpoint_mode smooth: mean delay of the set point behind the ball estimate; longer is '
                              'smoother and less noisy but follows later')
     parser.add_argument('--pan-smooth-lead', type=float, default=1.,
@@ -1361,7 +1361,7 @@ def config_from_args(args):
                      correction_deadband_rad=math.radians(args.pan_correction_deadband_deg),
                      gain_schedule=_gain_list(getattr(args, 'pan_gain_schedule', '')),
                      gain_step_s=getattr(args, 'pan_gain_step_s', 20.),
-                     smooth_response_s=getattr(args, 'pan_smooth_response_ms', 200.) / 1000.,
+                     smooth_response_s=getattr(args, 'pan_smooth_response_ms', 170.) / 1000.,
                      smooth_lead=getattr(args, 'pan_smooth_lead', 1.),
                      smooth_play_rad=math.radians(getattr(args, 'pan_smooth_play_deg', .5)),
                      smooth_relax_s=getattr(args, 'pan_smooth_relax_ms', 1000.) / 1000.,
