@@ -217,7 +217,8 @@ flowchart TD
 4. **Watch and stop.**
    - Open http://127.0.0.1:8879 in the laptop's browser.
    - Press **Ctrl+C** in the SSH terminal to stop. The program sends ESTOP on exit, and the firmware also disables the axis if the link stops sending PING for 1 s.
-   - Records are saved as `~/toad_desktop/results/gh5-live-<time>.jsonl` plus `.motor.jsonl`. The Nano clock resets on boot, so the time in the file name can be wrong.
+   - Records are saved on the Nano as `~/toad_desktop/results/gh5-live-<time>.jsonl` plus `.motor.jsonl`. The Nano clock resets on boot, so the time in the file name can be wrong.
+   - `bash scripts/fetch_nano_runs.sh` copies them to `~/Downloads/gh5_runs/` on the laptop and prints the newest run. `bash scripts/nano_live.sh tuned` does steps 2-4 in one go: it starts the run over SSH with the preview forwarded to 8879, and after **Ctrl+C** copies that run's files there.
 
 ### Run it on a laptop
 
