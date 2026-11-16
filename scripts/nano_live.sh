@@ -1,13 +1,15 @@
 #!/bin/bash
 # Run a live test on the Nano from this computer, then copy its results here.
-#   bash scripts/nano_live.sh tuned                       # any run_live.sh arguments
+#   bash scripts/nano_live.sh                             # the standard: run_live.sh tuned
+#   bash scripts/nano_live.sh tuned-nov14 --print         # any run_live.sh arguments
 #   TOAD_TRACK_BETWEEN=1 bash scripts/nano_live.sh tuned  # TOAD_* variables set here are passed on
 # Preview: http://127.0.0.1:8879 while it runs. Ctrl+C stops the run (the motor gets ESTOP), and
 # the records, motor log, report and acceleration figure are then copied to ~/Downloads/gh5_runs
 # (TOAD_RUNS_DIR overrides).
 set -uo pipefail
 cd "$(dirname "$0")/.."
-[ $# -ge 1 ] || { sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+case "${1:-}" in -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;; esac
+[ $# -ge 1 ] || set -- tuned
 config="$HOME/.ssh/toad_nano_config"
 host=
 for candidate in toad-nano toad-nano-cable; do

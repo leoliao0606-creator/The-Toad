@@ -15,6 +15,8 @@ Four changes, each behind its own switch in `deploy/jetson_nano/start_gh5_live.s
 | Tracking between detections (`ball_tracker.py`) | `TOAD_TRACK_BETWEEN` / `--track-between` | off | live-tested on the rig with the motor (still ball), offline-tested on a 60 fps rig clip with camera motion |
 | Crop detector (`--crop-engine`, `CropPolicy`) | `TOAD_CROP_ENGINE_SIZE` / `--crop-engine` | off | live-tested on the rig (motor off), offline-tested on the rig clip |
 
+> **Update 2026-11-16:** `run_live.sh tuned` now turns on the GPU letterbox, tracking between detections and the 256x256 crop engine (with correction gain 0.45); the older `tuned` is `tuned-nov14`. Hand-moved results: [gain-sweep-2026-11-16.md](gain-sweep-2026-11-16.md).
+
 `run_live.sh` (the other session's preset wrapper) pins its own values; its presets keep
 `TOAD_GPU_PREPROCESS=0` until the user chooses otherwise.
 

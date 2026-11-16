@@ -1,15 +1,20 @@
 #!/bin/bash
 # One-word live runs on the Nano:   bash run_live.sh PRESET [auto|/dev/videoX] [--calibrate|--saved-pid] [--print]
 #
-#   tuned    fast path plus the 2026-11-14 fixes (recommended): 720p, 448x256 engine, pipelined,
-#            ByteTrack, driver timestamps, gain 0.7, 1.5 deg dead zone with gain 0.05, stop cut,
-#            rate withheld for 5 updates after a filter restart, hold on loss, threshold 0.35,
-#            capture lead detected from the run (85 ms until clear), motor PID 1.0 / 1.0 / 20
+#   tuned    the standard (since 2026-11-16): low-latency vision (GPU letterbox, tracking between
+#            detections, 256x256 crop engine) on the fast path, correction gain 0.45 (chosen for the
+#            least shaking and reversals in the 2026-11-16 gain sweeps, docs/gain-sweep-2026-11-16.md),
+#            1.5 deg dead zone with gain 0.05, stop cut, rate withheld for 5 updates after a filter
+#            restart, hold on loss, threshold 0.35, capture lead detected from the run (85 ms until
+#            clear), motor PID 1.0 / 1.0 / 20
+#   tuned-nov14  the standard before 2026-11-16: tuned with the plain fast-path vision (CPU letterbox,
+#            no tracking between detections) and gain 0.7
 #   fast     the fast path exactly as run before 2026-11-14 (threshold 0.50, no fixes, fixed 85 ms
 #            lead, motor PID 1.0 / 1.0 / 20): the baseline for A/B comparisons
 #   1080p    the original 1080p chain: 640x384 engine, sequential, BoT-SORT, host timestamps, 130 ms
 #   observe  tuned, but the motor stays disabled and only the pan angle is read (calibration)
 #   detect   tuned vision with no motor and no serial port (check detection and the status line)
+# nano_live.sh on the laptop runs a preset over SSH and copies the results; with no preset it runs tuned.
 #
 #   --calibrate   first tune the motor PID with the camera mounted (pid_calibrate.py, about a minute of
 #                 steps up to 12 deg), save it to calibrations/pid_axis1.json and run with it
@@ -19,7 +24,7 @@
 set -euo pipefail
 script="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$script")"
-usage() { sed -n '2,21p' "$script" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,23p' "$script" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 preset="${1:-}"
 [ -n "$preset" ] || usage
 shift
@@ -49,6 +54,14 @@ fast_path() {
   # Presets keep the vision chain they were tested with; newer options are opt-in by variable.
   default TOAD_GPU_PREPROCESS 0; default TOAD_TRACK_BETWEEN 0
 }
+# The standard vision chain since 2026-11-16 (A/B with a hand-moved ball, motor off: frame read to ball
+# position 79 -> 7 ms median, 26 -> 50 rows/s, tracker within 2.7 px p90 of each detection). Called before
+# fast_path, so these win over its pins; a variable the caller set still wins over both.
+low_latency() {
+  default TOAD_GPU_PREPROCESS 1; default TOAD_TRACK_BETWEEN 1
+  # The crop engine needs the GPU letterbox; without it (TOAD_GPU_PREPROCESS=0) run without crops.
+  if [ "$TOAD_GPU_PREPROCESS" = 1 ]; then default TOAD_CROP_ENGINE_SIZE 256x256; fi
+}
 fixes() {
   default TOAD_PAN_KALMAN_MIN_UPDATES 5; default TOAD_PAN_CORRECTION_DEADBAND_GAIN 0.05
   default TOAD_PAN_RAMP_HOLD_ON_LOSS 1; default TOAD_THRESHOLD 0.35; default TOAD_PAN_LEAD_DETECT on
@@ -73,7 +86,9 @@ if [ "$pid" = saved ]; then
   use_pid_file
 fi
 case "$preset" in
-  tuned)   default TOAD_GIMBAL serial; rig; fast_path; fixes; measured_pid ;;
+  tuned)   default TOAD_GIMBAL serial; rig; low_latency; default TOAD_PAN_CORRECTION_GAIN 0.45
+           fast_path; fixes; measured_pid ;;
+  tuned-nov14) default TOAD_GIMBAL serial; rig; fast_path; fixes; measured_pid ;;
   fast)    default TOAD_GIMBAL serial; rig; fast_path; measured_pid
            default TOAD_THRESHOLD 0.5; default TOAD_PAN_LEAD_DETECT off
            default TOAD_PAN_KALMAN_MIN_UPDATES 0; default TOAD_PAN_CORRECTION_DEADBAND_GAIN 0
@@ -83,12 +98,13 @@ case "$preset" in
            default TOAD_ENGINE_SIZE 640x384; default TOAD_PIPELINE 0; default TOAD_PAN_CAPTURE_TIME host
            default TOAD_PAN_CAPTURE_LEAD_MS 130; default TOAD_PAN_BEARING_SCALE 0.84; default TOAD_PAN_CORRECTION_GAIN 0.5
            default TOAD_GPU_PREPROCESS 0; default TOAD_TRACK_BETWEEN 0 ;;
-  observe) default TOAD_GIMBAL observe; rig; fast_path; fixes; measured_pid ;;
-  detect)  default TOAD_GIMBAL off; fast_path; fixes ;;
+  observe) default TOAD_GIMBAL observe; rig; low_latency; default TOAD_PAN_CORRECTION_GAIN 0.45
+           fast_path; fixes; measured_pid ;;
+  detect)  default TOAD_GIMBAL off; low_latency; default TOAD_PAN_CORRECTION_GAIN 0.45; fast_path; fixes ;;
   *) echo "Unknown preset '$preset'" >&2; usage ;;
 esac
 if [ "$pid" = calibrate ] && [ "$TOAD_GIMBAL" != serial ]; then
-  echo "--calibrate moves the motor and needs a preset with the motor on (tuned, fast or 1080p)" >&2; exit 2
+  echo "--calibrate moves the motor and needs a preset with the motor on (tuned, tuned-nov14, fast or 1080p)" >&2; exit 2
 fi
 
 show() {
