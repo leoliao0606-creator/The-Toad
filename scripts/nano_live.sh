@@ -5,7 +5,7 @@
 #   TOAD_TRACK_BETWEEN=1 bash scripts/nano_live.sh tuned  # TOAD_* variables set here are passed on
 # Preview: http://127.0.0.1:8879 while it runs. Ctrl+C stops the run (the motor gets ESTOP), and
 # the records, motor log, report and acceleration figure are then copied to ~/Downloads/gh5_runs
-# (TOAD_RUNS_DIR overrides).
+# (TOAD_RUNS_DIR overrides); the figure is named by the run's start, Eastern time: pngs/YYMMDD_HHMM.png.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;; esac
@@ -16,6 +16,9 @@ for candidate in toad-nano toad-nano-cable; do
   if ssh -F "$config" -o ConnectTimeout=5 -o BatchMode=yes "$candidate" true 2>/dev/null; then host=$candidate; break; fi
 done
 [ -n "$host" ] || { echo "The Nano does not answer as toad-nano or toad-nano-cable." >&2; exit 1; }
+# The Nano's clock resets on every boot: name the run by this computer's clock (UTC), so records and figures carry
+# the real start time (fetch_nano_runs.sh names the figures YYMMDD_HHMM in Eastern time from it).
+export TOAD_RUN_STAMP="${TOAD_RUN_STAMP:-$(date -u +%Y%m%dT%H%M%SZ)}"
 settings=$(env | grep -E '^TOAD_[A-Z0-9_]+=' | grep -v -E '^TOAD_(RUNS_DIR|NANO_)' | while IFS= read -r line; do
   printf '%q ' "$line"; done)
 arguments=$(printf '%q ' "$@")

@@ -224,7 +224,7 @@ flowchart TD
    - Open http://127.0.0.1:8879 in the laptop's browser.
    - Press **Ctrl+C** in the SSH terminal to stop. The program sends ESTOP on exit, and the firmware also disables the axis if the link stops sending PING for 1 s.
    - Records are saved on the Nano as `~/toad_desktop/results/gh5-live-<time>.jsonl` plus `.motor.jsonl` (motor poll) and `.commands.jsonl` (every TARGET line with its hand-over, write and OK times). The Nano clock resets on boot, so the time in the file name can be wrong.
-   - `bash scripts/fetch_nano_runs.sh` copies them to the laptop, figures to `~/Downloads/gh5_runs/pngs/` and records, motor logs and reports to `~/Downloads/gh5_runs/records/`, and prints the newest run. `bash scripts/nano_live.sh` does steps 2-4 in one go with the standard `tuned` preset (or give another preset): it starts the run over SSH with the preview forwarded to 8879, and after **Ctrl+C** copies that run's files there.
+   - `bash scripts/fetch_nano_runs.sh` copies them to the laptop, figures to `~/Downloads/gh5_runs/pngs/` named by when the run started in Eastern time (`YYMMDD_HHMM.png`, e.g. `261116_1718.png`; `pngs/.names.tsv` maps each to its run) and records, motor logs and reports to `~/Downloads/gh5_runs/records/`, and prints the newest run. `bash scripts/nano_live.sh` does steps 2-4 in one go with the standard `tuned` preset (or give another preset): it starts the run over SSH with the preview forwarded to 8879, and after **Ctrl+C** copies that run's files there.
 
 ### Run it on a laptop
 

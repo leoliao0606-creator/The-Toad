@@ -2,9 +2,11 @@
 # Copy the Nano's live-run results (records, motor logs, reports, figures) to this computer.
 #   bash scripts/fetch_nano_runs.sh            # into ~/Downloads/gh5_runs (TOAD_RUNS_DIR overrides)
 #   bash scripts/fetch_nano_runs.sh DIR        # into DIR
-# Figures (.png) go to DIR/pngs, records, motor logs and reports (.jsonl, .json) to DIR/records.
-# Only files not copied before are transferred. The Nano's clock resets on boot, so the time in a
-# file name can be wrong; the newest run is the one this script reports last.
+# Figures go to DIR/pngs named by when the run started, Eastern time: YYMMDD_HHMM.png (scripts/name_run_figures.py;
+# DIR/pngs/.names.tsv says which run each is, DIR/pngs/.by_run/ keeps the Nano's names). Records, motor logs and
+# reports (.jsonl, .json) go to DIR/records under the run's name. Only files not copied before are transferred.
+# The Nano's clock resets on boot: runs started by nano_live.sh carry the laptop's time in their name, others are
+# converted with the Nano-to-laptop clock offset when they are from the current boot.
 set -euo pipefail
 dest="${1:-${TOAD_RUNS_DIR:-$HOME/Downloads/gh5_runs}}"
 config="$HOME/.ssh/toad_nano_config"
@@ -17,16 +19,23 @@ if [ -z "$host" ]; then
   exit 1
 fi
 pngs="$dest/pngs" records="$dest/records"
-mkdir -p "$pngs" "$records"
+mkdir -p "$pngs/.by_run" "$records"
 # Files an earlier version of this script copied straight into $dest move to the subfolders.
 for f in "$dest"/gh5-live-*; do
   [ -f "$f" ] || continue
-  case "$f" in *.png) mv -n "$f" "$pngs/" ;; *) mv -n "$f" "$records/" ;; esac
+  case "$f" in *.png) mv -n "$f" "$pngs/.by_run/" ;; *) mv -n "$f" "$records/" ;; esac
 done
-count() { find "$pngs" "$records" -type f -name 'gh5-live-*' | wc -l; }
+for f in "$pngs"/gh5-live-*.png; do  # figures copied before 2026-11-16 under the Nano's names
+  [ -f "$f" ] && mv -n "$f" "$pngs/.by_run/"
+done
+count() { find "$pngs/.by_run" "$records" -type f -name 'gh5-live-*' | wc -l; }
 before=$(count)
 ssh_cmd="ssh -F $config -o BatchMode=yes"
-rsync -a -e "$ssh_cmd" --include='gh5-live-*.png' --exclude='*' "$host:toad_desktop/results/" "$pngs/"
+rsync -a -e "$ssh_cmd" --include='gh5-live-*.png' --exclude='*' "$host:toad_desktop/results/" "$pngs/.by_run/"
+# the Nano's clock now, its boot time and each record's modification time, to date the figures
+$ssh_cmd "$host" 'echo now $(date +%s); echo boot $(awk "/^btime/ {print \$2}" /proc/stat)
+  cd ~/toad_desktop/results && stat -c "mtime %n %Y" gh5-live-*.jsonl 2>/dev/null' \
+  | python3 "$(dirname "$0")/name_run_figures.py" "$pngs"
 rsync -a -e "$ssh_cmd" --include='gh5-live-*.jsonl' --include='gh5-live-*.json' --exclude='*' \
   "$host:toad_desktop/results/" "$records/"
 after=$(count)
@@ -43,7 +52,8 @@ fi
 if [ -n "$newest" ]; then
   name=$(basename "$newest")
   echo "Newest run: $records_abs/$name"
-  [ -f "$pngs_abs/$name.accel.png" ] && echo "  figure:  $pngs_abs/$name.accel.png"
+  figure=$(awk -F '\t' -v f="$name.accel.png" '$1 == f {print $2}' "$pngs_abs/.names.tsv" 2>/dev/null)
+  [ -n "$figure" ] && [ -f "$pngs_abs/$figure" ] && echo "  figure:  $pngs_abs/$figure"
   [ -f "$records_abs/$name.metrics.json" ] && echo "  report:  $records_abs/$name.metrics.json"
 fi
 exit 0

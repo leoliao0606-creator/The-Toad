@@ -8,7 +8,16 @@ if [ "$#" -gt 1 ]; then
   exit 2
 fi
 mkdir -p results
+# The record name's time. The Nano's clock resets on every boot, so scripts/nano_live.sh passes the laptop's time
+# (TOAD_RUN_STAMP, UTC, YYYYMMDDTHHMMSSZ); without it the Nano's own clock is used.
 run_stamp=$(date -u +%Y%m%dT%H%M%SZ)
+if [ -n "${TOAD_RUN_STAMP:-}" ]; then
+  case "$TOAD_RUN_STAMP" in
+    [0-9][0-9][0-9][0-9][0-1][0-9][0-3][0-9]T[0-2][0-9][0-5][0-9][0-5][0-9]Z) run_stamp="$TOAD_RUN_STAMP" ;;
+    *) echo "TOAD_RUN_STAMP must look like 20261116T220000Z" >&2; exit 2 ;;
+  esac
+  if [ -e "results/gh5-live-${run_stamp}.jsonl" ]; then run_stamp=$(date -u +%Y%m%dT%H%M%SZ); fi  # never overwrite
+fi
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 model="${TOAD_MODEL:-yolo26s}"
 # Detector input (TensorRT engine models/<model>_<WxH>.engine) and capture size. The photo calibration
