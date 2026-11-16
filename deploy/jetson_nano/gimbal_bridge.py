@@ -84,7 +84,7 @@ class PanConfig(object):
                  setpoint_mode='motor', ramp_hold_s=.25, ramp_refresh_s=.04, capture_time='host',
                  still_window_s=0., still_band_rad=math.radians(2.), correction_deadband_rad=0.,
                  kalman_stop_sigma=0., kalman_stop_keep=.3, kalman_min_updates=0, correction_deadband_gain=0.,
-                 ramp_hold_on_loss=False, lead_detect='off'):
+                 ramp_hold_on_loss=False, lead_detect='off', gain_schedule=(), gain_step_s=20.):
         if isinstance(axis, bool) or axis not in (1, 2, 3):
             raise ValueError('Pan axis must be 1, 2 or 3')
         if isinstance(sign, bool) or sign not in (1, -1):
@@ -140,6 +140,15 @@ class PanConfig(object):
         if lead_detect not in LEAD_DETECT_MODES:
             raise ValueError('Lead detection must be off, report or on')
         self.lead_detect = lead_detect
+        # Gain sweep: correction gains used in turn for gain_step_s each from the first planned frame, then the
+        # last one is kept. Every decision records the gain in use, so gain_sweep.py can score each step.
+        gain_schedule = tuple(float(g) for g in gain_schedule)
+        if gain_schedule and (setpoint_mode != 'ramp' or not all(_finite(g) and correction_deadband_gain <= g <= 1
+                                                                 and g > 0 for g in gain_schedule)):
+            raise ValueError('A gain schedule needs setpoint_mode ramp and gains in (0, 1], at least the dead-zone gain')
+        if not _finite(gain_step_s) or not 2. <= gain_step_s <= 600.:
+            raise ValueError('Gain step must be in [2, 600] s')
+        self.gain_schedule, self.gain_step_s = gain_schedule, float(gain_step_s)
         self.rate_mode, self.correction_gain = rate_mode, float(correction_gain)
         self.kalman_tau_s, self.kalman_sigma_rad, self.kalman_accel = (float(v) for v in kalman)
         self.kalman_feed_forward = kalman_feed_forward
@@ -167,6 +176,7 @@ class PanConfig(object):
         result = {'axis': self.axis, 'sign': self.sign, 'sign_explicit': self.sign_explicit, 'path': self.path,
                   'firmware_mode_required': FIRMWARE_MODE[self.path], 'capture_lead_measured': False,
                   'rate_mode': self.rate_mode, 'correction_gain': self.correction_gain,
+                  'gain_schedule': list(self.gain_schedule), 'gain_step_s': self.gain_step_s,
                   'bearing_scale': self.bearing_scale, 'setpoint_mode': self.setpoint_mode,
                   'capture_time': self.capture_time, 'lead_detect': self.lead_detect}
         if self.setpoint_mode == 'ramp':
@@ -612,6 +622,7 @@ class PanBridge(object):
         self.velocity_last = None  # (host monotonic s, rad/s) of the last velocity line
         self.ramp = None  # setpoint_mode ramp: {'t0', 'angle', 'rate', 'until'} of the last ramp
         self.ramp_last_s, self.ramp_interval_s = None, .12
+        self.schedule_start_s, self.schedule_step = None, None
         self.still_history = deque()  # (exposure time, filtered base-frame angle) for the still test
         # Lead detection needs a motor history (observe/serial); dry-run's fixed angle carries no information.
         self.lead = (LeadEstimator(config.capture_lead_s)
@@ -692,8 +703,24 @@ class PanBridge(object):
         """Where the host ramp has the set point now (its end point after 'until'), or None."""
         return None if self.ramp is None else ramp_angle(self.ramp, now_s)
 
+    def correction_gain_at(self, now_s):
+        """(gain, schedule step or None) at now_s; the schedule clock starts at the first planned frame."""
+        config = self.config
+        if not config.gain_schedule:
+            return config.correction_gain, None
+        if self.schedule_start_s is None:
+            self.schedule_start_s = now_s
+        step = min(int(max(0., now_s - self.schedule_start_s) // config.gain_step_s), len(config.gain_schedule) - 1)
+        if step != self.schedule_step:
+            self.schedule_step = step
+            print('[gain sweep] step {}/{}: correction gain {:g} for {:g} s'.format(
+                step + 1, len(config.gain_schedule), config.gain_schedule[step],
+                config.gain_step_s if step < len(config.gain_schedule) - 1 else float('inf')), flush=True)
+        return config.gain_schedule[step], step
+
     def _ramp_command(self, now_s, target_next, motor_now, follow_rate):
         config = self.config
+        gain, step = self.correction_gain_at(now_s)
         if self.ramp_last_s is not None and 0 < now_s - self.ramp_last_s < .5:
             self.ramp_interval_s = .8 * self.ramp_interval_s + .2 * (now_s - self.ramp_last_s)
         self.ramp_last_s = now_s
@@ -710,7 +737,7 @@ class PanBridge(object):
         # correction_deadband_gain (0: ignored), continuously (no mode switch, so no jump). A resting ball's
         # frame-to-frame jitter then moves almost nothing, while a steady offset inside the zone still closes.
         outside = math.copysign(max(0., abs(error) - config.correction_deadband_rad), error)
-        goal = start + config.correction_gain * outside + config.correction_deadband_gain * (error - outside)
+        goal = start + gain * outside + config.correction_deadband_gain * (error - outside)
         if abs(goal - start) > config.max_step_rad:
             goal = start + math.copysign(config.max_step_rad, goal - start)
             clamped.append('step')
@@ -730,8 +757,11 @@ class PanBridge(object):
                      'follow_rate': follow, 'until': until, 'limit': config.limit_rad,
                      'period': config.ramp_refresh_s}
         ramp = dict(self.ramp, goal_rad=goal, interval_s=interval)
-        return {'action': 'send', 'reason': 'tracking', 'command': format_target(config.axis, start, rate),
-                'angle_rad': start, 'rate_rad_s': rate, 'clamped': clamped, 'ramp': ramp}
+        result = {'action': 'send', 'reason': 'tracking', 'command': format_target(config.axis, start, rate),
+                  'angle_rad': start, 'rate_rad_s': rate, 'clamped': clamped, 'ramp': ramp, 'correction_gain': gain}
+        if step is not None:
+            result['gain_step'] = step
+        return result
 
     def _finish(self, decision):
         decision['command'] = decision[self.config.path]['command']
@@ -955,6 +985,10 @@ def add_pan_arguments(parser):
                         help='setpoint_mode ramp: if the filtered target angle stays within --pan-still-band-deg '
                              'for this long, aim at its mean without feed-forward (0 disables)')
     parser.add_argument('--pan-still-band-deg', type=float, default=2.)
+    parser.add_argument('--pan-gain-schedule', default='',
+                        help='setpoint_mode ramp: comma-separated correction gains used in turn for --pan-gain-step-s '
+                             'each (a gain sweep; the last one is kept); empty uses --pan-correction-gain')
+    parser.add_argument('--pan-gain-step-s', type=float, default=20., help='Seconds per gain of --pan-gain-schedule')
     parser.add_argument('--pan-ramp-hold-ms', type=float, default=250.,
                         help='setpoint_mode ramp: keep ramping this long after the last frame, then hold')
     parser.add_argument('--pan-ramp-hold-on-loss', action='store_true',
@@ -991,7 +1025,16 @@ def config_from_args(args):
                      ramp_hold_s=args.pan_ramp_hold_ms / 1000., ramp_refresh_s=args.pan_ramp_refresh_ms / 1000.,
                      capture_time=args.pan_capture_time, still_window_s=args.pan_still_window_ms / 1000.,
                      still_band_rad=math.radians(args.pan_still_band_deg),
-                     correction_deadband_rad=math.radians(args.pan_correction_deadband_deg))
+                     correction_deadband_rad=math.radians(args.pan_correction_deadband_deg),
+                     gain_schedule=_gain_list(getattr(args, 'pan_gain_schedule', '')),
+                     gain_step_s=getattr(args, 'pan_gain_step_s', 20.))
+
+
+def _gain_list(text):
+    try:
+        return tuple(float(v) for v in str(text or '').replace(' ', '').split(',') if v)
+    except ValueError:
+        raise ValueError('Gain schedule must be comma-separated numbers, for example 0.2,0.3,0.4')
 
 
 def _deg(value, places=2, signed=True):

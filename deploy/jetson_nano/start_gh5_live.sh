@@ -116,6 +116,8 @@ case "${TOAD_GIMBAL:-off}" in
                  --pan-limit-deg "${TOAD_PAN_LIMIT_DEG:-85}")
     if [ -n "${TOAD_PAN_SIGN:-}" ]; then gimbal_args+=(--pan-sign "$TOAD_PAN_SIGN"); fi
     if [ "${TOAD_PAN_RAMP_HOLD_ON_LOSS:-0}" = 1 ]; then gimbal_args+=(--pan-ramp-hold-on-loss); fi
+    if [ -n "${TOAD_PAN_GAIN_SCHEDULE:-}" ]; then  # gain sweep, scored by gain_sweep.py
+      gimbal_args+=(--pan-gain-schedule "$TOAD_PAN_GAIN_SCHEDULE" --pan-gain-step-s "${TOAD_PAN_GAIN_STEP_S:-20}"); fi
     if [ "$TOAD_GIMBAL" != dry-run ]; then
       gimbal_args+=(--gimbal-port "${TOAD_GIMBAL_PORT:-auto}" --motor-supply-v "${TOAD_MOTOR_SUPPLY_V:-12}"
                     --motor-pos-p "${TOAD_MOTOR_POS_P:-20}" --motor-vel-p "${TOAD_MOTOR_VEL_P:-1.0}"
