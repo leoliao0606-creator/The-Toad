@@ -13,7 +13,8 @@ def settings(preset, **env):
     clean.update(env)
     out = subprocess.run(['bash', str(SCRIPT), preset, '--print'], env=clean, capture_output=True, text=True,
                          check=True).stdout
-    return dict(line.strip().split('=', 1) for line in out.splitlines() if line.startswith('  TOAD_'))
+    preset_settings = out.partition('Equivalent command:')[0]
+    return dict(line.strip().split('=', 1) for line in preset_settings.splitlines() if line.startswith('  TOAD_'))
 
 
 @pytest.mark.parametrize('preset', ['tuned', 'observe', 'detect'])
@@ -34,6 +35,15 @@ def test_caller_variables_win_and_cpu_letterbox_drops_the_crop_engine():
     s = settings('tuned', TOAD_PAN_CORRECTION_GAIN='0.55', TOAD_GPU_PREPROCESS='0')
     assert s['TOAD_PAN_CORRECTION_GAIN'] == '0.55' and s['TOAD_GPU_PREPROCESS'] == '0'
     assert 'TOAD_CROP_ENGINE_SIZE' not in s
+
+
+def test_touch_preset_uses_tuned_vision_with_the_motor_off():
+    s = settings('touch', TOAD_GIMBAL='serial', TOAD_TOUCH_SELECT='0', TOAD_FLOW_ROI='1')
+    assert (s['TOAD_GIMBAL'], s['TOAD_TOUCH_SELECT'], s['TOAD_FLOW_ROI']) == ('off', '1', '0')
+    tuned = settings('tuned')
+    for key in ('MODEL', 'ENGINE_SIZE', 'CROP_ENGINE_SIZE', 'CAPTURE_SIZE', 'TRACKER',
+                'GPU_PREPROCESS', 'TRACK_BETWEEN', 'THRESHOLD', 'PIPELINE'):
+        assert s['TOAD_' + key] == tuned['TOAD_' + key]
 
 
 def test_smooth_preset_is_tuned_with_the_set_point_generator():

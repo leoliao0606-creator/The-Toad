@@ -24,7 +24,8 @@ esac
 local_paths=() remote_paths=()
 add() { local_paths+=("$1"); remote_paths+=("$2"); }
 for name in realtime.py gimbal_bridge.py gimbal_link.py pan_metrics.py pipeline_latency.py pan_smoothness.py pan_figure.py gain_sweep.py pan_sim.py pid_calibrate.py pan_smoke_test.py live_preview.py \
-            live_preview.html replay_preview.py start_gh5_live.sh run_live.sh capture_devices.py latency_probe.py \
+            live_preview.html touch_preview.html touch_selection.py replay_preview.py start_gh5_live.sh run_live.sh \
+            capture_devices.py latency_probe.py \
             flow_roi.py tracking.py vision.py trt_runtime.py gpu_preprocess.py verify_gpu_preprocess.py \
             ball_tracker.py benchmark_ball_tracker.py benchmark_crop_engine.py record_capture.sh botsort_realtime.json bytetrack_realtime.json; do
   add "deploy/jetson_nano/$name" "$name"
@@ -96,10 +97,12 @@ failed=0
 err=$(mktemp)
 show() { tail -n "$1" "$err" | awk '{print "        " $0}'; }
 if python3 -m py_compile realtime.py gimbal_bridge.py gimbal_link.py pan_smoothness.py pan_metrics.py pan_smoke_test.py live_preview.py \
-     replay_preview.py capture_devices.py stm32h7_driver.py usb_control.py 2>"$err"; then
+     touch_selection.py replay_preview.py capture_devices.py stm32h7_driver.py usb_control.py 2>"$err"; then
   pass "$(python3 --version 2>&1) compiles the runtime files"
 else fail "py_compile:"; show 5; fi
 bash -n start_gh5_live.sh && pass "start_gh5_live.sh syntax" || fail "start_gh5_live.sh syntax"
+if bash run_live.sh touch --print >/dev/null 2>"$err"; then pass "run_live.sh touch preset"
+else fail "run_live.sh touch --print:"; show 3; fi
 if python3 realtime.py --help >/dev/null 2>"$err" </dev/null; then pass "realtime.py --help runs"
 else fail "realtime.py --help:"; show 3; fi
 if python3 -c 'import gimbal_link, stm32h7_driver, serial' 2>"$err" </dev/null; then
@@ -111,6 +114,10 @@ for model in yolo26s yolo26n; do
   [ -s "models/${model}_640x384.engine" ] && pass "models/${model}_640x384.engine" \
     || warn "models/${model}_640x384.engine missing (needed only for TOAD_MODEL=$model)"
 done
+[ -s models/yolo26s_448x256.engine ] && pass "models/yolo26s_448x256.engine (touch preset)" \
+  || warn "models/yolo26s_448x256.engine missing (touch preset needs the fast-path YOLO26s engine)"
+[ -s models/yolo26s_256x256.engine ] && pass "models/yolo26s_256x256.engine (touch tracking)" \
+  || warn "models/yolo26s_256x256.engine missing (default touch preset needs the crop engine)"
 [ -s calibrations/photo_estimates/photo_12mm.json ] && pass "12 mm photo calibration" \
   || fail "calibrations/photo_estimates/photo_12mm.json missing"
 if node=$(python3 capture_devices.py --select-ugreen 2>&1 </dev/null); then pass "UGREEN capture card at $node"

@@ -66,6 +66,13 @@ class TemplateTracker:
                 return centre
         return None
 
+    def box_at(self, timestamp_ms):
+        centre = self._estimate_at(timestamp_ms)
+        if centre is None or self.box_size is None:
+            return None
+        half = np.asarray(self.box_size) / 2.
+        return np.concatenate((centre - half, centre + half))
+
     def velocity(self):
         """Source px/s from the last two estimates of this track (0 with fewer)."""
         if len(self.history) < 2:

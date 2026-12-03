@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Toad · Target Picker</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --canvas: #0e1514;
+    --text: #f1f4eb;
+    --muted: #b7c2b4;
+    --accent: #dcf89a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--text);
+    font: 16px "Trebuchet MS", sans-serif;
+  }
+  #stage { position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
+  #stage, button { touch-action: manipulation; user-select: none; }
+  #feed { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+  #feed img, #boxes { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  #feed img { display: block; }
+  #boxes { pointer-events: none; }
+  .box {
+    position: absolute;
+    border: 2px solid #f1f4eb;
+    border-radius: 3px;
+    padding: 0;
+    color: var(--text);
+    background: transparent;
+    box-shadow: 0 0 0 1px #121813;
+    font: 700 13px "Trebuchet MS", sans-serif;
+    text-align: left;
+  }
+  button.box { cursor: pointer; pointer-events: auto; }
+  button.box:focus-visible, button.box:active { border-color: var(--accent); outline: 2px solid var(--accent); }
+  .box span {
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    border-radius: 2px;
+    white-space: nowrap;
+    padding: 4px 6px;
+    background: #101810e8;
+  }
+  .box.label-left span { left: auto; right: 1px; }
+  .box.selected { border-color: var(--accent); }
+  .box.selected span { color: var(--accent); }
+  footer {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    left: 10px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  #readout {
+    padding: 7px 10px;
+    border-radius: 5px;
+    background: rgba(12, 19, 15, .86);
+  }
+  #status { font-size: 16px; font-weight: 700; }
+  #detail { font-size: 12px; color: var(--muted); }
+  #detail:empty { display: none; }
+  #clear {
+    flex: none;
+    min-height: 48px;
+    padding: 0 15px;
+    margin-left: 8px;
+    border-radius: 5px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #18240d;
+    font: 700 16px "Trebuchet MS", sans-serif;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  #clear:disabled {
+    opacity: .7;
+    cursor: default;
+  }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main id="stage" aria-label="Live camera">
+  <div id="feed" hidden><img alt="Live camera feed" draggable="false"><div id="boxes"></div></div>
+  <footer>
+    <div id="readout">
+      <div id="status" role="status">Waiting for camera</div>
+      <div id="detail"></div>
+    </div>
+    <button id="clear" type="button" hidden disabled>Choose again</button>
+  </footer>
+</main>
+<script>
+  const stage = document.querySelector('#stage');
+  const feed = document.querySelector('#feed');
+  const boxes = document.querySelector('#boxes');
+  const clear = document.querySelector('#clear');
+  const status = document.querySelector('#status');
+  const detail = document.querySelector('#detail');
+  let displayed = null;
+  let after = -1;
+  let held = false;
+  let sending = false;
+  let notice = '';
+
+  function fit(width, height) {
+    const scale = Math.max(stage.clientWidth / width, stage.clientHeight / height);
+    feed.style.width = width * scale + 'px';
+    feed.style.height = height * scale + 'px';
+    const left = Math.max(0, (width - stage.clientWidth / scale) / 2);
+    const top = Math.max(0, (height - stage.clientHeight / scale) / 2);
+    return [left, top, width - left, height - top];
+  }
+  window.addEventListener('resize', () => {
+    if (displayed) renderBoxes(displayed);
+  });
+  boxes.addEventListener('pointerdown', () => { held = true; });
+  window.addEventListener('pointerup', () => { held = false; });
+  window.addEventListener('pointercancel', () => { held = false; });
+
+  async function request(action, sequence, index) {
+    if (sending) return;
+    sending = true;
+    clear.disabled = true;
+    status.textContent = action === 'choose' ? 'Confirming target…' : 'Returning to selection…';
+    notice = '';
+    try {
+      const response = await fetch('/api/target', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, sequence, index }),
+      });
+      if (!response.ok) notice = 'That target moved or expired. Try again.';
+    } catch (_) {
+      notice = 'Selection could not reach the camera. Try again.';
+    } finally {
+      sending = false;
+    }
+  }
+  clear.addEventListener('click', () => request('clear'));
+
+  function renderBoxes(row) {
+    boxes.textContent = '';
+    const target = row.fresh ? row.selected : null;
+    const reserved = row.touch_target;
+    const candidates = row.fresh && !reserved && !target ? row.touch_candidates || [] : [];
+    const choices = target ? [target] : candidates;
+    const [width, height] = row.source_size;
+    const [left, top, right, bottom] = fit(width, height);
+    choices.map((object, index) => ({ object, index })).sort((a, b) => {
+      const area = ([x1, y1, x2, y2]) => (x2 - x1) * (y2 - y1);
+      return area(b.object.bbox) - area(a.object.bbox);
+    }).forEach(({object, index}) => {
+      const box = document.createElement(target ? 'div' : 'button');
+      let [x1, y1, x2, y2] = object.bbox;
+      x1 = Math.max(x1, left);
+      y1 = Math.max(y1, top);
+      x2 = Math.min(x2, right);
+      y2 = Math.min(y2, bottom);
+      if (x2 <= x1 || y2 <= y1) return;
+      box.className = 'box' + (target ? ' selected' : '') + (x1 > right - (right - left) * .18 ? ' label-left' : '');
+      box.style.left = 100 * x1 / width + '%';
+      box.style.top = 100 * y1 / height + '%';
+      box.style.width = 100 * (x2 - x1) / width + '%';
+      box.style.height = 100 * (y2 - y1) / height + '%';
+      const label = document.createElement('span');
+      label.textContent = object.label;
+      box.appendChild(label);
+      if (!target) {
+        box.type = 'button';
+        box.addEventListener('click', () => request('choose', row.sequence, index));
+      }
+      boxes.appendChild(box);
+    });
+    return boxes.childElementCount;
+  }
+
+  function render(row, image) {
+    displayed = row;
+    feed.replaceChild(image, feed.firstElementChild);
+    feed.hidden = false;
+    const visibleCount = renderBoxes(row);
+    const target = row.fresh ? row.selected : null;
+    const reserved = row.touch_target;
+    const candidates = target ? 0 : visibleCount;
+    clear.hidden = !reserved;
+    clear.disabled = !reserved;
+    if (!row.fresh) {
+      status.textContent = 'Waiting for fresh video';
+    } else if (target) {
+      status.textContent = 'Tracking ' + target.label;
+    } else if (reserved) {
+      status.textContent = (row.state === 'confirming' ? 'Confirming ' : 'Looking for ') + reserved.label;
+    } else {
+      status.textContent = candidates ? 'Tap an object to track' : 'Looking for objects';
+    }
+    detail.textContent = notice || (reserved ? 'Target ' + reserved.logical_target_id :
+      candidates ? candidates + (candidates === 1 ? ' candidate' : ' candidates') : '');
+  }
+
+  async function poll() {
+    try {
+      const response = await fetch('/api/latest?after=' + after, { cache: 'no-store' });
+      if (!response.ok) throw new Error('Preview unavailable');
+      const { result, image_base64 } = await response.json();
+      if (result && image_base64) {
+        after = result.sequence;
+        if (!held && !sending) {
+          const image = new Image();
+          image.alt = 'Live camera feed';
+          image.draggable = false;
+          await new Promise((resolve, reject) => {
+            image.onload = resolve;
+            image.onerror = reject;
+            image.src = 'data:image/jpeg;base64,' + image_base64;
+          });
+          if (!held && !sending) render(result, image);
+        }
+      } else {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    } catch (_) {
+      held = false;
+      displayed = null;
+      boxes.textContent = '';
+      clear.disabled = true;
+      detail.textContent = '';
+      status.textContent = 'Connecting to camera…';
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    poll();
+  }
+  poll();
+</script>
+</body>
+</html>
