@@ -10,13 +10,16 @@ import digitalio
 from adafruit_lsm6ds.lsm6ds3trc import LSM6DS3TRC
 
 # Enable power for the IMU on the Seeed XIAO nRF52840 Sense
-imupwr = digitalio.DigitalInOut(board.IMU_PWR)
-imupwr.direction = digitalio.Direction.OUTPUT
-imupwr.value = True
-time.sleep(0.1)
+# imupwr = digitalio.DigitalInOut(board.IMU_PWR)
+# imupwr.direction = digitalio.Direction.OUTPUT
+# imupwr.value = True
+# time.sleep(0.1)
 
-imu_i2c = busio.I2C(board.IMU_SCL, board.IMU_SDA)
-sensor = LSM6DS3TRC(imu_i2c)
+# imu_i2c = busio.I2C(board.IMU_SCL, board.IMU_SDA)
+# sensor = LSM6DS3TRC(imu_i2c)
+
+i2c = board.I2C()  # Uses Jetson Nano default SCL/SDA (I2C bus 1)
+sensor = LSM6DS3TRC(i2c)
 
 # Define the physical displacement (lever arm) from the center of rotation in meters (X, Y, Z)
 # Update these values based on your physical hardware setup.
