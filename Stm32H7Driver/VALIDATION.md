@@ -5,6 +5,59 @@ under `logs/`. Each section says which firmware, load and gains it used;
 gains have changed since the older sections (current values:
 `motor_profiles.py`).
 
+## Quiet PWM, encoder hardening, camera on (2026-12-07, firmware 18)
+
+The motors whined whenever powered. SimpleFOC was linked from an archive,
+so the generic weak `_configure3PWM` won over the Teensy one: PWM ran at the
+Teensy core default of 4.48 kHz with 8-bit duty. Now `lib_archive = no`
+plus `SIMPLEFOC_TEENSY4_FORCE_CENTER_ALIGNED_3PWM`; `INFO` reports
+`pwm=center,center,center pwm_hz=25000,25000,25000`.
+
+The faster edges couple into axis 3's long AS5600 bus. Axis 3 I2C errors
+in 5 s at rest (`logs/pwm-noise-20261207/`):
+
+| Drive | Wire glitch filter (2 cycles) | Max filter (15 cycles, 625 ns) |
+|---|---|---|
+| All disabled | 0 | 0 |
+| Axis 3 holding, 400 kHz | 2429, longest gap 2.7 ms | 181, gap 0.49 ms |
+| All holding, 400 kHz | 1809 | 176, gap 0.49 ms |
+| All holding, 100 kHz | 44 | 93, gap 2.1 ms |
+
+The firmware now sets the maximum filter, and axis 3 stays at 400 kHz.
+Before, at 4.48 kHz, it saw 3–12 errors per 6 s test.
+
+The filter alone still let corrupt samples through as one-sample position
+spikes on axis 3 (−40 to −56°), which stopped the demo. They all landed on
+the same absolute angle, raw 4095: all-ones bytes from a line floating
+high. The AS5600 reader now (`encoder_policy.h`):
+
+- reads STATUS, RAW ANGLE and ANGLE in one transaction and skips a sample
+  whose two angle copies differ by more than 8 counts (`DIAG 3` shows
+  `cross_check=1` after setup);
+- skips all-ones angle bytes;
+- believes a jump only after 3 agreeing reads in a row (was 2);
+- extrapolates missed samples at most 12 rad/s (was 100).
+
+`two_axis_test.py --run`, ±20° around rest:
+
+| Axis | Filter only (`two-axis-20261207-205618`) | Final (`two-axis-20261207-211632`) |
+|---|---|---|
+| 1 | 0.20° RMS (peak 0.49°) | 0.13° (0.35°) |
+| 2 | 0.67° (1.43°) | 0.71° (1.58°) |
+| 3 | 1.26° (4.91°), one step −1.76° | 1.10° (2.09°), all goals met |
+
+Axes 1 and 2 track better than on 12-04 (0.37°, 0.91°); axis 3 is close to
+its 0.59°. Its bus still sees errors, all bridged: stronger pull-ups and
+twisted, rerouted wiring remain the hardware fix.
+
+**Demo** (`demo_three_axis.py`, rewritten for the camera looking down,
+`logs/demo-20261207/`): full speed completed, 0.32 / 0.57 / 0.75° RMS on
+axes 1 / 2 / 3, worst 4.1° (base, panorama; M2, snap). At 1.5× slow:
+0.28 / 0.43 / 0.62°.
+
+**Camera on.** The rig now rests looking straight down (el −90°). The
+pointing model gained `reference_el_deg` (default −90); see PYTHON_API.md.
+
 ## Camera weight with M2 counterweight (2026-12-04, firmware 18)
 
 `logs/teensy41-retune-20261204/load2.json`, base 0, M3 at 45, M2 swept

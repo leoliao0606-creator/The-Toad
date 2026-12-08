@@ -15,9 +15,11 @@ code. State as of 2026-12-07, firmware 18.
 
 - Teensy 4.1 on USB (`COM5`), three SimpleFOC Mini v1 drivers, 20 V
   motor supply. Wiring: [WIRING.md](WIRING.md).
-- A camera weight is mounted on the end, and M2 carries a counterweight.
-- **The rest pose (0, 90°, 45°) is level ahead:** the camera looks level,
-  straight ahead and upright. Setup tells each axis its rest angle
+- The camera is mounted on the end (2026-12-07; before that a camera
+  weight), and M2 carries a counterweight.
+- **At the rest pose (0, 90°, 45°) the camera looks straight down**
+  (elevation −90°, top of the image toward azimuth 0). Lowering M3 raises
+  it toward azimuth 0; level ahead is M3 at −45°. Setup tells each axis its rest angle
   (`motor_profiles.AXIS_HOME_DEG`, firmware 18 `ZERO axis angle`), so
   **always connect with the rig resting there.**
 - All three axes are calibrated with the calibration saved in EEPROM, and
@@ -45,10 +47,10 @@ program holding COM5 before flashing or connecting.
 ## Tools
 
 - **`point_gimbal.py`, mouse pointing.** A map of azimuth (±180°,
-  left-right) and elevation (−60 to 90°). Hold the left button and move to
+  left-right) and elevation (−90 to 90°). Hold the left button and move to
   steer; release to hold.
   - Keys: Space follows without clicking, arrows nudge 2°, `[` / `]` roll
-    ±5°, H home, L level-ahead pose, Esc glides home and releases.
+    ±5°, H home, L rest pose, Esc glides home and releases.
   - The cross is the target, the yellow ring the reachable aim and the
     green dot (with trail) where the camera points, from the encoders.
   - Panel: "reverse M1/M2/M3" flips a motor's direction if it turns the
@@ -57,10 +59,10 @@ program holding COM5 before flashing or connecting.
   - Every run logs each tick to `logs/pointing/` (`--log ""` for none).
   - It is a window on top of `gimbal_pointing`, the same loop the
     controlling computer uses ([PYTHON_API.md](PYTHON_API.md)).
-- **`demo_three_axis.py`, a 60 s show.** Its moves are offsets from the
-  start pose and were written when M2 hung at 0. From the counterweighted
-  rest at 90° they need checking: run `--dry-run`, then `--slow 1.5` with a
-  hand near the supply, before full speed.
+- **`demo_three_axis.py`, a 60 s show.** Moves are offsets from rest,
+  rewritten 2026-12-07 for the camera looking down, within M2 ±40° and
+  M3 ±30°. Run `--dry-run`, then `--slow 1.5` with a hand near the supply,
+  before full speed. `--log` writes a CSV even when it stops early.
 - **`buzz_jingle.py`.** Plays a tune through a motor's windings with
   `TONE`. Default axis 3, 5 V; `--dry-run` prints the notes. Axis 2 is
   refused. Ctrl+C glides back and releases.
@@ -78,7 +80,8 @@ program holding COM5 before flashing or connecting.
 
 - **Gravity pulls M2 and M3 back to rest**, at about 9–10 V × sin(offset).
   So M2 has plenty of torque within about ±60° of 90°, and M3 holds only
-  about **±35° of tilt from level** under its 6 V cap. Steeper aims sag,
+  about **±35° from rest** under its 6 V cap: the camera stays within about
+  35° of straight down unless M2 helps. Steeper aims sag,
   and the pointing loop stops when a joint falls 25° behind.
 - **Base range:** cable wind-up, intentional. The drive voltage climbs from
   about ±280° of center. The kinematics limit the base to ±200°, and while
@@ -101,7 +104,10 @@ program holding COM5 before flashing or connecting.
   PING or target. The Python link PINGs every 250 ms.
 - **Axis 3's encoder line is long and noisy.** The firmware bridges missed
   reads (see [WIRING.md](WIRING.md)); `STATUS 3` shows `enc_misses`,
-  `enc_gap_max_us` and `bus_resets`.
+  `enc_gap_max_us` and `bus_resets`. Since the 25 kHz PWM (2026-12-07)
+  it sees about 35 errors/s while holding, more while moving, and tracks
+  at about 1.3° RMS against 0.6° before. External 2.2–4.7 kΩ pull-ups on
+  pins 18/19 and twisted, rerouted wiring are the open hardware fix.
 - **Heat:** nothing measures current or temperature. Feel the motors after
   long holds away from rest.
 
@@ -117,6 +123,7 @@ program holding COM5 before flashing or connecting.
 | Angles off by 90° or 45° after connecting | The rig wasn't at rest at connect. Disconnect, let it rest at (0, 90, 45), reconnect |
 | Motor turns the wrong way in the pointing GUI | Tick its "reverse" box and Save geometry |
 | Jerky or oscillating axis | Gains in `motor_profiles.py`; check `loop_us`/`worst_us` in `STATUS`. Try changes with bounded `TEST` commands first |
+| Motors whine whenever powered | `INFO` must end `pwm=center,center,center pwm_hz=25000,25000,25000`. `fast8bit` means the Teensy PWM backend wasn't linked (needs `lib_archive = no` in `platformio.ini`) and PWM runs at the core's audible 4.48 kHz |
 | Motor buzzes but won't hold | Recalibrate: `setup_motor(n, profile, recalibrate=True)`. Pole pairs: 7 for the GM5208, 11 for the FIT1036 |
 | Joint sags and the loop stops | Gravity beyond the voltage cap (M3 past ±35° from level), or a hot motor |
 | Need a live trace | `STREAM n 50 5000` prints `DATA` lines; `POS` gives all three axes at once |

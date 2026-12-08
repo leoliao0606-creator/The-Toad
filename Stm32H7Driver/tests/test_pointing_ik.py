@@ -6,12 +6,15 @@ import numpy as np
 from pointing_ik import Geometry, angle_between, az_el, direction, forward, roll, solve
 
 D = math.radians
-REF = [0, D(90), D(45)]   # level ahead on the rig (2026-12-04)
+REF = [0, D(90), D(45)]   # the rig's rest pose (2026-12-04)
 
 
 class PointingIkTest(unittest.TestCase):
+    """The solver, on the level-ahead mount (camera level at rest, the
+    2026-12-04 model): pan/tilt aims read directly as joint angles."""
+
     def setUp(self):
-        self.g = Geometry()
+        self.g = Geometry(reference_el_deg=0)
 
     def test_reference_pose_is_level_ahead_and_upright(self):
         az, el = az_el(forward(self.g, REF))
@@ -97,12 +100,12 @@ class PointingIkTest(unittest.TestCase):
             self.assertLess(abs(math.degrees(roll(self.g, q))), max_roll)
 
     def test_free_roll_option(self):
-        g = Geometry(level_weight=0)
+        g = Geometry(reference_el_deg=0, level_weight=0)
         q, residual = solve(g, direction(D(40), D(20)), REF)
         self.assertLess(math.degrees(residual), 0.05)
 
     def test_solution_respects_limits_and_reports_unreachable(self):
-        g = Geometry(limits_deg=((-200, 200), (80, 100), (35, 55)))
+        g = Geometry(reference_el_deg=0, limits_deg=((-200, 200), (80, 100), (35, 55)))
         sol, residual = solve(g, direction(0, D(-50)), REF)
         for value, (lo, hi) in zip(sol, g.limits_deg):
             self.assertGreaterEqual(math.degrees(value), lo - 1e-6)
@@ -155,8 +158,8 @@ class PointingIkTest(unittest.TestCase):
         self.assertGreater(math.degrees(residual), 1)                    # and says so
 
     def test_lift_posture_prefers_m2_angle(self):
-        g = Geometry(rest_deg=(0, 60, 45), level_weight=0)   # leveling uses the spare freedom otherwise
-        ref = solve(Geometry(level_weight=0), direction(D(30), D(10)), REF)[0]
+        g = Geometry(reference_el_deg=0, rest_deg=(0, 60, 45), level_weight=0)   # leveling uses the spare freedom otherwise
+        ref = solve(Geometry(reference_el_deg=0, level_weight=0), direction(D(30), D(10)), REF)[0]
         sol, residual = solve(g, direction(D(30), D(10)), [0, D(60), D(45)])
         self.assertLess(math.degrees(residual), 0.05)
         self.assertLess(abs(math.degrees(sol[1]) - 60), abs(math.degrees(ref[1]) - 60))
@@ -173,10 +176,63 @@ class PointingIkTest(unittest.TestCase):
         self.assertEqual((g.signs, g.facing), ((1, -1, 1), -1))
 
     def test_sign_flip_mirrors_joint(self):
-        g = Geometry(signs=(-1, 1, -1), reference_deg=(0, 90, -45))   # same arm, M3 counted the other way
+        g = Geometry(reference_el_deg=0, signs=(-1, 1, -1), reference_deg=(0, 90, -45))   # same arm, M3 counted the other way
         a = forward(self.g, [D(10), D(50), D(30)])
         b = forward(g, [D(10), D(50), D(-30)])
         self.assertLess(angle_between(a, b), 1e-6)
+
+
+
+class CameraDownTest(unittest.TestCase):
+    """The rig since the camera went on (2026-12-07): at rest (0, 90, 45) it
+    looks straight down, the top of the image toward azimuth 0."""
+
+    def setUp(self):
+        self.g = Geometry()
+
+    def test_default_mount_looks_down_at_rest(self):
+        self.assertEqual(self.g.reference_el_deg, -90)
+        az, el = az_el(forward(self.g, REF))
+        self.assertEqual(az, 0.0)                      # defined as 0 at the pole
+        self.assertAlmostEqual(math.degrees(el), -90, places=6)
+
+    def test_straight_down_solves_to_rest(self):
+        for start in (REF, [D(30), D(60), D(10)], [D(-20), D(110), D(70)]):
+            q, residual = solve(self.g, direction(0, D(-90)), start)
+            self.assertLess(math.degrees(residual), 1e-3)
+            self.assertAlmostEqual(math.degrees(angle_between(forward(self.g, q), forward(self.g, REF))), 0, places=3)
+        q, _ = solve(self.g, direction(0, D(-90)), REF)
+        np.testing.assert_allclose(np.degrees(q), [0, 90, 45], atol=0.05)
+
+    def test_lowering_m3_raises_the_camera_toward_azimuth_0(self):
+        # M2 at 90 lays M3's axis horizontal: M3 alone tilts the camera
+        # through the vertical plane of azimuth 0, without roll.
+        for q3 in (35, 15, 0, -45, -75):
+            az, el = az_el(forward(self.g, [0, D(90), D(q3)]))
+            self.assertAlmostEqual(math.degrees(az), 0, places=6)
+            self.assertAlmostEqual(math.degrees(el), -45 - q3, places=6)
+            self.assertAlmostEqual(math.degrees(roll(self.g, [0, D(90), D(q3)])), 0, places=6)
+
+    def test_pan_tilt_from_looking_down(self):
+        for az, el in ((0, 0), (0, -45), (45, -60), (-90, -20), (120, 10)):
+            q, residual = solve(self.g, direction(D(az), D(el)), REF)
+            self.assertLess(math.degrees(residual), 0.05)
+            np.testing.assert_allclose(np.degrees(q), [-az, 90, -45 - el], atol=0.05)
+
+    def test_round_trip_within_limits(self):
+        rng = np.random.default_rng(1)
+        for _ in range(60):
+            q = [D(rng.uniform(lo, hi)) for lo, hi in self.g.limits_deg]
+            target = forward(self.g, q)
+            sol, residual = solve(self.g, target, REF)
+            self.assertLess(math.degrees(residual), 0.05)
+
+    def test_level_mount_is_the_old_model(self):
+        # reference_el_deg=0 reproduces the 2026-12-04 level-ahead model.
+        g = Geometry(reference_el_deg=0)
+        az, el = az_el(forward(g, REF))
+        self.assertAlmostEqual(az, 0, places=9)
+        self.assertAlmostEqual(el, 0, places=9)
 
 
 if __name__ == '__main__':

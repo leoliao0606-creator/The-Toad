@@ -15,29 +15,31 @@ actually point (it differs only outside reach), and the dot with its trail is
 where the camera points now, computed from the encoders. Bars on the right
 show each joint's command, measured angle and limits.
 
-The red camera mount's long segment is the pointer: its forward end aims
-at the target. Az/el (0, 0) is the reference pose, motors (0, 90, 45):
-red arm flat, mount upright. The spare joint freedom keeps the mount
-upright (rolled as at that pose) and near it.
+The camera is the pointer. At the rest pose, motors (0, 90, 45), it looks
+straight down (el -90, the top of the image toward azimuth 0); lowering M3
+from there raises it toward azimuth 0, and the base pans. The spare joint
+freedom keeps the camera upright and near the rest pose. --camera-el sets
+the camera's elevation at rest (0 for the old level-ahead mount).
 
 Start with the rig at home: base at cable-neutral, M2 resting on its
-counterweight at 90, M3 resting balanced at 45 (level ahead). Each axis
+counterweight at 90, M3 resting balanced at 45 (camera looking down). Each axis
 reads its --start angle there (default motor_profiles.AXIS_HOME_DEG, 0, 90,
 45: the encoders are only zeroed at connect, so this is how the joints know
 where they start). The gimbal holds home until the
 first aim, and Esc glides back to it.
 
 Panel under the map:
-  - "Level ahead pose" (or L) holds the reference pose; "Home" (or H)
-    drives every joint back to the start pose.
+  - "Rest pose" (or L) holds the reference pose, camera straight down;
+    "Home" (or H) drives every joint back to the start pose.
   - "Reverse M1/M2/M3" flips that motor's commanded (and measured) angle;
     the target and the model stay put, and the motor glides over to the
     mirrored command. Use it when a motor turns the wrong way.
-  - "Aim level ahead" / "45° up" / "90° left/right": the red arm should do
-    exactly that.
+  - "Aim straight down" / "45° down" / "level ahead" / "level, 90°
+    left/right": the camera should do exactly that. Level needs M3 90 deg
+    from rest, more than its 6 V cap holds against gravity: expect a sag.
   - Roll slider (side panel, or [ and ]): turns the camera about its
     forward axis; 0 = upright. M2 leaves 90 to make roll; how much is
-    reachable depends on the aim (about -20..+30 at level ahead).
+    reachable depends on the aim, and none looking straight down.
   - "Save geometry" writes pointing_geometry.json, loaded on every start.
 A fault or a tracking error over 25 deg stops all axes at once.
 
@@ -63,9 +65,9 @@ class App:
     # Test poses: (label, model joint angles M1, M2, M3 in degrees, or None
     # for the reference pose); motors get polarity * these.
     POSES = (('Home', 'home'),
-             ('Level ahead pose', None))
+             ('Rest pose', None))
     # Test aims: (label, azimuth, elevation in degrees).
-    AIMS = (('Aim level ahead', 0, 0), ('Aim 45° up', 0, 45),
+    AIMS = (('Aim straight down', 0, -90), ('Aim 45° down', 0, -45), ('Aim level ahead', 0, 0),
             ('Aim level, 90° left', 90, 0), ('Aim level, 90° right', -90, 0))
 
     def __init__(self, root, ctrl, geom, save_path=None):
@@ -91,7 +93,7 @@ class App:
         for key, (da, de) in {'<Left>': (-2, 0), '<Right>': (2, 0), '<Up>': (0, 2), '<Down>': (0, -2)}.items():
             root.bind(key, lambda e, da=da, de=de: self.nudge(da, de))
         root.protocol('WM_DELETE_WINDOW', self.close)
-        self.aim_deg = [0.0, 0.0]          # arrow nudges start from level ahead
+        self.aim_deg = [0.0, float(geom.reference_el_deg)]   # arrow nudges start from the rest aim
         self.redraw()
 
     def build_panel(self):
@@ -155,7 +157,7 @@ class App:
     def describe_model(self):
         g = self.geom
         sent = [p * x for p, x in zip(g.polarity, g.reference_deg)]
-        self.model_text.set('level ahead (az 0, el 0) = motors ' + '  '.join(f'M{i + 1} {round(v) + 0:+d}' for i, v in enumerate(sent))
+        self.model_text.set(f'rest (az 0, el {g.reference_el_deg:+.0f}) = motors ' + '  '.join(f'M{i + 1} {round(v) + 0:+d}' for i, v in enumerate(sent))
                             + '   ')
 
     def save(self):
@@ -183,7 +185,7 @@ class App:
             x, _ = self.to_xy(az, 0)
             cv.create_line(x, y0, x, y1, fill='#1f272f' if az else '#3a4450')
             cv.create_text(x, y1 + 12, text=f'{az}', fill='#7f8b96', font=('Segoe UI', 8))
-        for el in range(-60, 91, 15):
+        for el in range(int(EL_RANGE[0]), int(EL_RANGE[1]) + 1, 15):
             _, y = self.to_xy(0, el)
             cv.create_line(x0, y, x1, y, fill='#1f272f' if el else '#3a4450')
             cv.create_text(x0 - 2, y, text=f'{el}', fill='#7f8b96', anchor='e', font=('Segoe UI', 8))
@@ -294,6 +296,8 @@ def main():
     ap.add_argument('--polarity', type=parse_signs, help='motor polarities, e.g. 1,1,-1 (overrides the file)')
     ap.add_argument('--signs', type=parse_signs, help='model joint signs, e.g. -1,1,-1 (overrides the file)')
     ap.add_argument('--facing', type=int, choices=(1, -1), help='flip which way is forward (overrides the file)')
+    ap.add_argument('--camera-el', type=float,
+                    help="camera elevation at the rest pose, deg (default -90: straight down; overrides the file)")
     ap.add_argument('--lift', type=float, help='preferred M2 angle while pointing, deg (default: reference pose)')
     ap.add_argument('--start', type=parse_floats,
                     help='motor angles (deg) the axes read where they are at connect (default: the '
@@ -307,7 +311,8 @@ def main():
         args.start = tuple(float(AXIS_HOME_DEG[a]) for a in (1, 2, 3))
     if not 0 < args.speed <= 1.5:
         ap.error('--speed must be in (0, 1.5]')
-    overrides = {k: v for k, v in (('signs', args.signs), ('polarity', args.polarity), ('facing', args.facing)) if v is not None}
+    overrides = {k: v for k, v in (('signs', args.signs), ('polarity', args.polarity), ('facing', args.facing),
+                                   ('reference_el_deg', args.camera_el)) if v is not None}
     if os.path.exists(args.geometry):
         geom = Geometry.load(args.geometry, **overrides)
         print(f'Geometry from {args.geometry}: polarity {geom.polarity}, facing {geom.facing}')

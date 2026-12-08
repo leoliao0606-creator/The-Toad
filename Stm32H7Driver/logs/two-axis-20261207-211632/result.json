@@ -1,0 +1,260 @@
+{
+ "axes": [
+  1,
+  2,
+  3
+ ],
+ "profiles": [
+  "gm5208_base",
+  "gm5208_joint",
+  "fit1036_joint"
+ ],
+ "phases": [
+  {
+   "name": "hold",
+   "kind": "hold",
+   "duration": 2.0
+  },
+  {
+   "name": "sine",
+   "kind": "sine",
+   "duration": 8,
+   "amplitude": 20,
+   "hz": 0.5
+  },
+  {
+   "name": "steps_same",
+   "kind": "steps",
+   "duration": 4.5,
+   "segment": 1.5,
+   "levels": [
+    [
+     1,
+     1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "amplitude": 20
+  },
+  {
+   "name": "steps_opposite",
+   "kind": "steps",
+   "duration": 4.5,
+   "segment": 1.5,
+   "levels": [
+    [
+     1,
+     -1
+    ],
+    [
+     -1,
+     1
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "amplitude": 20
+  }
+ ],
+ "info": "INFO THREE_AXIS_FOC version=18 zero_value=1 tone=1 tone_hz=50..2000 tone_max_ms=3000 board=TEENSY41 encoders=AS5048_PWM,AS5048_PWM,AS5600_I2C continuous_voltage=10,11.5,6 burst_voltage=11,11.5,8 align_voltage=6,8,3 anti_windup=1 brake_cmd=1 feed_forward=1 target_extrapolate_ms=100 targets_skip=1 pos_query=1 i2c_hz_cmd=1 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=3.00 telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_reference_speed=80.00 high_max_ms=2000 cooldown_ms=5000 hold_motion_guard_optout=1 saved_calibration=1 i2c_bridge_us=10000 pwm=center,center,center pwm_hz=25000,25000,25000 i2c_filter=15",
+ "center_deg": {
+  "1": 0.082,
+  "2": 89.903,
+  "3": 45.0
+ },
+ "status": {
+  "1": {
+   "fault": "NONE",
+   "mag": "0x20",
+   "i2c_errors": "0",
+   "loop_us": "255",
+   "worst_us": "1412",
+   "encoder": "AS5048_PWM",
+   "enc_misses": "0",
+   "enc_rejects": "0",
+   "enc_gap_max_us": "0",
+   "bus_resets": "0"
+  },
+  "2": {
+   "fault": "NONE",
+   "mag": "0x20",
+   "i2c_errors": "0",
+   "loop_us": "255",
+   "worst_us": "1412",
+   "encoder": "AS5048_PWM",
+   "enc_misses": "0",
+   "enc_rejects": "0",
+   "enc_gap_max_us": "0",
+   "bus_resets": "0"
+  },
+  "3": {
+   "fault": "NONE",
+   "mag": "0x33",
+   "i2c_errors": "15425",
+   "loop_us": "254",
+   "worst_us": "1412",
+   "encoder": "AS5600_I2C",
+   "enc_misses": "205183",
+   "enc_rejects": "6013",
+   "enc_gap_max_us": "5143",
+   "bus_resets": "15425"
+  }
+ },
+ "outcome": "completed",
+ "results": {
+  "1": {
+   "hold": {
+    "peak_deg": 0.10066868460448565
+   },
+   "sine": {
+    "rms_deg": 0.12756353380884006,
+    "peak_deg": 0.34589319916261374,
+    "samples": 350
+   },
+   "steps_same": {
+    "steps": [
+     {
+      "target_deg": 20,
+      "final_error_deg": -0.08219177349450699,
+      "settle_s": 0.1820067500229925
+     },
+     {
+      "target_deg": -20,
+      "final_error_deg": 0.12563725323996167,
+      "settle_s": 0.4414368999423459
+     },
+     {
+      "target_deg": 0,
+      "final_error_deg": 0.04005738931691295,
+      "settle_s": 0.3612948500085622
+     }
+    ]
+   },
+   "steps_opposite": {
+    "steps": [
+     {
+      "target_deg": 20,
+      "final_error_deg": -0.025919678575391934,
+      "settle_s": 0.22155430004931986
+     },
+     {
+      "target_deg": -20,
+      "final_error_deg": 0.1305532311221839,
+      "settle_s": 0.30191779998131096
+     },
+     {
+      "target_deg": 0,
+      "final_error_deg": 0.009595133209124184,
+      "settle_s": 0.221716949949041
+     }
+    ]
+   }
+  },
+  "2": {
+   "hold": {
+    "peak_deg": 0.09614231802294333
+   },
+   "sine": {
+    "rms_deg": 0.7110780410122658,
+    "peak_deg": 1.5823737289694524,
+    "samples": 350
+   },
+   "steps_same": {
+    "steps": [
+     {
+      "target_deg": 20,
+      "final_error_deg": -0.020205379498618708,
+      "settle_s": 0.5415991499321535
+     },
+     {
+      "target_deg": -20,
+      "final_error_deg": 0.062420909843865266,
+      "settle_s": 0.6418894999660552
+     },
+     {
+      "target_deg": 0,
+      "final_error_deg": -0.13388113812889738,
+      "settle_s": 0.7415988000575453
+     }
+    ]
+   },
+   "steps_opposite": {
+    "steps": [
+     {
+      "target_deg": -20,
+      "final_error_deg": 0.00488830777546004,
+      "settle_s": 0.2618720999453217
+     },
+     {
+      "target_deg": 20,
+      "final_error_deg": -0.05764244183246679,
+      "settle_s": 0.44184684997890145
+     },
+     {
+      "target_deg": 0,
+      "final_error_deg": 0.01906039598468812,
+      "settle_s": 0.3216693999711424
+     }
+    ]
+   }
+  },
+  "3": {
+   "hold": {
+    "peak_deg": 0.0878917257730703
+   },
+   "sine": {
+    "rms_deg": 1.104882322960822,
+    "peak_deg": 2.085257428866388,
+    "samples": 350
+   },
+   "steps_same": {
+    "steps": [
+     {
+      "target_deg": 20,
+      "final_error_deg": -0.048807432631554806,
+      "settle_s": 0.6822021499974653
+     },
+     {
+      "target_deg": -20,
+      "final_error_deg": 0.04884562981789197,
+      "settle_s": 0.6620536999544129
+     },
+     {
+      "target_deg": 0,
+      "final_error_deg": -0.04672279833360289,
+      "settle_s": 0.461919300025329
+     }
+    ]
+   },
+   "steps_opposite": {
+    "steps": [
+     {
+      "target_deg": 20,
+      "final_error_deg": -0.07224522617104039,
+      "settle_s": 0.6819845500867814
+     },
+     {
+      "target_deg": -20,
+      "final_error_deg": 0.03713437248541732,
+      "settle_s": 0.5818744499702007
+     },
+     {
+      "target_deg": 0,
+      "final_error_deg": -0.06886570725609314,
+      "settle_s": 0.42197449994273484
+     }
+    ]
+   }
+  }
+ },
+ "misses": []
+}

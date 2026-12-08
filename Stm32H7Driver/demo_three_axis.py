@@ -6,23 +6,23 @@ first joint, axis 3 second joint).
     python demo_three_axis.py --port COM5 --slow 1.5 # rehearse at 1/1.5 speed
     python demo_three_axis.py --port COM5 --log run.csv
 
-Before starting: the base near its cable-neutral point (it is "home"), the
-first joint resting on its counterweight and the second joint where it
-rests. The moves are offsets from wherever that is; they were written
-when the first joint hung free (2026-12-03), so check them with --dry-run
-and --slow before a full-speed run with the camera weight on. Every
-axis loads its saved calibration, so nothing sweeps. Ctrl+C glides home and
-stops. A fault or a tracking error over 25 deg stops all axes at once (the
-first joint then drops).
+Before starting: the rig at rest (0, 90, 45): the base near its
+cable-neutral point, the first joint on its counterweight, the second
+joint balanced; the camera looks straight down. The moves are offsets from
+there, kept within what the joints hold against gravity around rest (M2
++/-60, M3 +/-35 deg; 2026-12-07, with the camera on). Every axis loads its
+saved calibration, so nothing sweeps. Ctrl+C glides home and stops. A fault
+or a tracking error over 25 deg stops all axes at once (the joints then
+swing back to rest). --log writes the CSV even when the show stops early.
 
 Acts (about 60 s):
-   0  wake up      joint lifts, head looks up, base glances around
-  10  panorama     base turns +180 / -180 deg; the head counter-tilts to stay level
+   0  wake up      camera peeks up, base glances around, joint nods
+  10  panorama     camera tilts up 25 deg; base turns +180 / -180 deg
   22  figure-8     all three axes trace a 1:2:3 Lissajous together
   34  snap         quick point-and-hold moves to five poses
   45  pirouette    base turns 200 deg and back while joint and head wave in counter-phase
-  53  statue       dead still at a pose
-  57  bow          head tucks, joint lowers, everything returns home
+  53  statue       dead still, looking up and to the side
+  57  bow          a last nod, back to rest looking down
 """
 import argparse, math, sys, time
 
@@ -31,12 +31,14 @@ from stm32h7_driver import DriverError, GimbalDriver
 
 D = math.radians
 AXES = (1, 2, 3)
-# Limits from the 2026-12-03 measurements (VALIDATION.md), with margin.
+# Offsets from rest. Range: what each joint holds against gravity with the
+# camera on (RUNBOOK: M2 about +/-60, M3 about +/-35 deg under their caps);
+# speeds and accelerations from the 2026-12-03 measurements, with margin.
 LIMITS = {1: dict(range=D(200), speed=5.0, accel=40.0),   # cables allow ~+/-280 deg
-          2: dict(range=D(70), speed=3.0, accel=25.0),    # characterized to +/-90 deg
-          3: dict(range=D(70), speed=6.0, accel=60.0)}    # characterized to +/-80 deg, light load
+          2: dict(range=D(40), speed=3.0, accel=25.0),
+          3: dict(range=D(30), speed=6.0, accel=60.0)}
 ERROR_STOP = D(25)
-LIFT = D(35)  # first joint's "neutral" pose while performing
+TILT = D(25)  # how far the camera tilts up from straight down in the panorama
 
 
 def ease(u):
@@ -61,42 +63,44 @@ def envelope(t, t0, t1, ramp=1.5):
 
 
 # Snap poses: (base, joint, head) in degrees, each reached in 0.55 s and held.
-SNAPS = [(60, 55, -30), (0, 20, 30), (55, 65, -25), (-10, 30, 25), (0, 45, 0)]
+SNAPS = [(60, 20, -25), (0, -20, 20), (-55, 25, -20), (-10, -15, 25), (0, 0, 0)]
 
 
 def show(t):
-    """Targets (axis1, axis2, axis3) in radians at show time t (seconds)."""
-    if t < 10:   # wake up: lift, look up, then glance left and right
-        a2 = LIFT * ease(t / 3.5)
-        a1 = keyframes(t, [(3.5, 0, 0), (5.2, D(35), 0), (7.0, D(-35), 0), (8.8, 0, 0)])[0]
-        a2 += D(8) * math.sin(2 * math.pi * (t - 3.5) / 2.6) * envelope(t, 3.5, 10)
-        a3 = keyframes(t, [(1.5, 0), (3.5, D(25)), (5.2, D(-15)), (7.0, D(15)), (9.5, 0)])[0]
+    """Offsets (axis1, axis2, axis3) from the rest pose in radians at show
+    time t (seconds). At rest the camera looks straight down; a negative M3
+    offset tilts it up toward azimuth 0, a positive one the other way, and
+    M2 tilts it sideways."""
+    if t < 10:   # wake up: peek up, glance left and right, nod
+        a1 = keyframes(t, [(3.5, 0), (5.2, D(35)), (7.0, D(-35)), (8.8, 0)])[0]
+        a2 = D(8) * math.sin(2 * math.pi * (t - 3.5) / 2.6) * envelope(t, 3.5, 10)
+        a3 = keyframes(t, [(1.0, 0), (3.0, D(-20)), (5.2, D(-10)), (7.0, D(-20)), (9.5, 0)])[0]
         return a1, a2, a3
-    if t < 22:   # panorama: the head cancels the joint's tilt, so it stays level
-        a1, a2 = keyframes(t, [(10, 0, LIFT), (14, D(180), D(55)), (19, D(-180), D(20)), (22, 0, LIFT)])
-        return a1, a2, -(a2 - LIFT)
+    if t < 22:   # panorama: camera tilted up, the base sweeps all the way round
+        a1, a3 = keyframes(t, [(10, 0, 0), (11.5, 0, -TILT), (15, D(180), -TILT),
+                               (19.5, D(-180), -TILT), (22, 0, 0)])
+        return a1, 0.0, a3
     if t < 34:   # figure-8: base sine, joint at twice and head at three times the frequency
         w = 2 * math.pi / 4.0
         e = envelope(t, 22, 34)
         u = t - 22
-        return (D(60) * e * math.sin(w * u), LIFT + D(20) * e * math.sin(2 * w * u),
-                D(30) * e * math.sin(3 * w * u))
+        return D(60) * e * math.sin(w * u), D(15) * e * math.sin(2 * w * u), D(20) * e * math.sin(3 * w * u)
     if t < 45:   # snap: 0.55 s moves, 1.45 s holds
-        frames = [(34, 0, LIFT, 0)]
+        frames = [(34, 0, 0, 0)]
         for k, pose in enumerate(SNAPS):
             start = 34.6 + 2.0 * k
             frames += [(start, *frames[-1][1:]), (start + 0.55, *(D(x) for x in pose))]
-        frames.append((45, 0, LIFT, 0))
+        frames.append((45, 0, 0, 0))
         return keyframes(t, frames)
     if t < 53:   # pirouette with a counter-phase wave
         a1 = keyframes(t, [(45, 0, 0), (45.5, 0, 0), (48.5, D(200), 0), (49.5, D(200), 0), (52.5, 0, 0)])[0]
         wave = envelope(t, 45, 53, 1.0) * math.sin(2 * math.pi * (t - 45) / 2.0)
-        return a1, LIFT + D(18) * wave, -D(30) * wave
-    if t < 57:   # statue
-        return keyframes(t, [(53, 0, LIFT, 0), (54, 0, D(50), D(-20))])
-    # bow: head tucks, joint lowers to where it hangs, head comes back
-    _, a2 = keyframes(t, [(57, 0, D(50)), (59.5, 0, 0)])
-    a3 = keyframes(t, [(57, D(-20)), (58.2, D(40)), (59.5, 0)])[0]
+        return a1, D(15) * wave, -D(20) * wave
+    if t < 57:   # statue: looking up and to the side
+        return keyframes(t, [(53, 0, 0, 0), (54, 0, D(20), D(-20))])
+    # bow: a last nod, then back to rest looking down
+    _, a2 = keyframes(t, [(57, 0, D(20)), (59.5, 0, 0)])
+    a3 = keyframes(t, [(57, D(-20)), (58.2, D(15)), (59.5, 0)])[0]
     return 0.0, a2, a3
 
 
@@ -176,14 +180,13 @@ def run(port, slow, log=None):
             print('Stopping: gliding home...')
             land(g, home)
         except DriverError as exc:
-            g.estop(); print('STOPPED:', exc); return 1
+            g.estop(); print('STOPPED:', exc)
+            write_log(log, samples)
+            return 1
         for _ in range(25):                       # final settle, then release
             g.targets(*home); time.sleep(0.02)
         g.disable(3); g.disable(2); g.disable(1)
-    if log:
-        with open(log, 'w') as f:
-            f.write('wall_s,show_s,target1,target2,target3,pos1,pos2,pos3\n')
-            f.writelines(','.join(f'{v:.5f}' for v in row) + '\n' for row in samples)
+    write_log(log, samples)
     for i in AXES:
         e = [x for x, _ in errors[i]]
         if e:
@@ -194,6 +197,14 @@ def run(port, slow, log=None):
             print(f'axis {i} tracking: {math.degrees(rms):.2f} deg RMS, max ' +
                   ', '.join(f'{n} {math.degrees(v):.1f}' for n, v in per.items()) + ' deg')
     return 0
+
+
+def write_log(log, samples):
+    """Targets and measured positions, as offsets from rest (radians)."""
+    if log:
+        with open(log, 'w') as f:
+            f.write('wall_s,show_s,target1,target2,target3,pos1,pos2,pos3\n')
+            f.writelines(','.join(f'{v:.5f}' for v in row) + '\n' for row in samples)
 
 
 def land(g, home):

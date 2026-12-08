@@ -48,11 +48,11 @@ class PointerTest(unittest.TestCase):
 
     def test_joint_test_pose_then_aim_again(self):
         p = Pointer(Geometry())
-        p.hold_joints([0, D(90), D(45)])         # level ahead pose
+        p.hold_joints([0, D(90), D(45)])         # rest pose
         for _ in range(400):
             sp, _ = p.step(0.02)
         self.assertLess(np.max(np.abs(sp - [0, D(90), D(45)])), 1e-6)
-        self.assertAlmostEqual(p.target[2], 0, places=6)          # shown as level
+        self.assertAlmostEqual(p.target[2], -1, places=6)         # shown looking straight down
         p.aim(0, D(20))                                           # back to pointing
         for _ in range(400):
             sp, _ = p.step(0.02)

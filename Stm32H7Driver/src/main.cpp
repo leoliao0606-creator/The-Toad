@@ -9,6 +9,9 @@
 #else
 #include <EEPROM.h>
 #endif
+#if defined(__IMXRT1062__)
+#include <drivers/hardware_specific/teensy/teensy_mcu.h>
+#endif
 #include <math.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -81,6 +84,7 @@ class CheckedEncoder : public Sensor {
 };
 
 #if defined(__IMXRT1062__)
+constexpr uint32_t i2cGlitchFilterCycles(uint32_t hz) { return hz > 400000 ? 4 : 15; }
 // The LPI2C peripheral behind each Teensy 4.0/4.1 Wire object.
 IMXRT_LPI2C_t* lpi2cFor(TwoWire& bus) {
   return &bus == &Wire ? &IMXRT_LPI2C1 : &bus == &Wire1 ? &IMXRT_LPI2C3 : &IMXRT_LPI2C4;
@@ -95,6 +99,7 @@ class CheckedAS5600 : public CheckedEncoder {
   CheckedAS5600(TwoWire& bus, uint32_t sda, uint32_t scl)
       : bus_(bus), sda_(sda), scl_(scl) {}
   uint32_t clockHz = I2C_CLOCK_HZ;
+  bool crossCheck = false;  // RAW ANGLE vs ANGLE on every sample (set by probe)
   const char* kind() const override { return "AS5600_I2C"; }
   CheckedAS5600* i2c() override { return this; }
   uint32_t busHz() const override { return clockHz; }
@@ -125,6 +130,10 @@ class CheckedAS5600 : public CheckedEncoder {
       bus_.write(0x07); bus_.write(desiredHigh); bus_.write(desiredLow);
       if (bus_.endTransmission() != 0) { failed = true; ++errors; return false; }
     }
+    // Compare the two angle copies on every sample if ANGLE is unscaled.
+    uint8_t copies[5];
+    if (!readRegisters(0x0B, copies, 5)) { failed = true; return false; }
+    crossCheck = as5600CopyGap(copies[1], copies[2], copies[3], copies[4]) <= AS5600_COPY_TOLERANCE;
     getSensorAngle();
     return !failed;
   }
@@ -147,24 +156,31 @@ class CheckedAS5600 : public CheckedEncoder {
   int sdaLevel() { return digitalRead(sda_); }
   int sclLevel() { return digitalRead(scl_); }
 
-  // STATUS (0x0B) and RAW ANGLE (0x0C/0x0D) are contiguous: one transaction
-  // validates the magnet on every sample instead of a separate periodic poll.
+  // STATUS (0x0B), RAW ANGLE (0x0C/0x0D) and ANGLE (0x0E/0x0F) are
+  // contiguous: one transaction validates the magnet on every sample, and
+  // the two angle copies must agree (encoder_policy.h).
   float getSensorAngle() override {
     const uint32_t now = micros();
     const uint32_t gap = now - goodUs_;
-    uint8_t bytes[3];
-    if (busReady() && readRegisters(0x0B, bytes, 3)) {
+    uint8_t bytes[5];
+    if (busReady() && readRegisters(0x0B, bytes, 5)) {
       lastRawStatus_ = bytes[0];
+      if (as5600FloatingHigh(bytes[1], bytes[2], bytes[3], bytes[4]) ||
+          (crossCheck && as5600CopyGap(bytes[1], bytes[2], bytes[3], bytes[4]) > AS5600_COPY_TOLERANCE)) {
+        ++rejects; return bridge(gap);
+      }
       if (encoderStatusUsable(bytes[0], allowWeak)) {
         const uint16_t raw = ((uint16_t(bytes[1]) << 8) | bytes[2]) & 0x0FFF;
         const float angle = float(raw) * (_2PI / 4096.0f);
         if (haveGood_ && gap <= AS5600_MAX_GAP_US &&
             fabsf(wrapPi(angle - predict(gap))) > as5600JumpLimit(gap * 1e-6f)) {
-          // Implausible: corrupt, unless the next read agrees with it.
-          const bool confirmed = haveCandidate_ &&
+          // Implausible: corrupt, unless AS5600_CONFIRM_READS reads in a row
+          // agree with it.
+          const bool agrees = haveCandidate_ &&
               fabsf(wrapPi(angle - candidate_)) <= as5600JumpLimit((now - candidateUs_) * 1e-6f);
+          candidateCount_ = agrees ? candidateCount_ + 1 : 1;
           candidate_ = angle; candidateUs_ = now; haveCandidate_ = true;
-          if (!confirmed) { ++rejects; return bridge(gap); }
+          if (candidateCount_ < AS5600_CONFIRM_READS) { ++rejects; return bridge(gap); }
         }
         haveCandidate_ = false;
         magneticStatus = bytes[0];
@@ -186,6 +202,7 @@ class CheckedAS5600 : public CheckedEncoder {
   float goodAngle_ = 0.0f, candidate_ = 0.0f;
   uint32_t goodUs_ = 0, candidateUs_ = 0;
   bool haveGood_ = false, haveCandidate_ = false;
+  uint8_t candidateCount_ = 0;
   uint8_t lastRawStatus_ = 0;
 
   // Extrapolate with Sensor's own velocity: it spans SENSOR_DT (5 ms), so a
@@ -257,6 +274,13 @@ class CheckedAS5600 : public CheckedEncoder {
     port_->MCR = 0;
     port_->MCFGR1 |= LPI2C_MCFGR1_TIMECFG;
     port_->MCFGR3 = LPI2C_MCFGR3_PINLOW(AS5600_PIN_LOW_TIMEOUT_US * ticksPerUs / 256 + 1);
+    // Glitch filters at their maximum (15 functional-clock cycles = 625 ns,
+    // not prescaled): the 25 kHz motor PWM rings on the long axis 3 bus.
+    // Wire sets only 1-5 cycles. The filter must stay under the SCL high
+    // time (~1.1 us at 400 kHz, ~0.4 us at 1 MHz).
+    const uint32_t filter = i2cGlitchFilterCycles(clockHz);
+    port_->MCFGR2 = (port_->MCFGR2 & ~(LPI2C_MCFGR2_FILTSDA(15) | LPI2C_MCFGR2_FILTSCL(15))) |
+        LPI2C_MCFGR2_FILTSDA(filter) | LPI2C_MCFGR2_FILTSCL(filter);
     port_->MCR = LPI2C_MCR_MEN;
 #endif
 #if defined(ARDUINO_ARCH_STM32)
@@ -438,6 +462,19 @@ CheckedEncoder* encoderFor(int i, CheckedAS5600& i2c) {
 BLDCDriver3PWM driver1(PWM_PINS[0][0], PWM_PINS[0][1], PWM_PINS[0][2], ENABLE_PINS[0]);
 BLDCDriver3PWM driver2(PWM_PINS[1][0], PWM_PINS[1][1], PWM_PINS[1][2], ENABLE_PINS[1]);
 BLDCDriver3PWM driver3(PWM_PINS[2][0], PWM_PINS[2][1], PWM_PINS[2][2], ENABLE_PINS[2]);
+
+// PWM mode an initialized driver ended up in. On Teensy 4 SimpleFOC sets up
+// center-aligned FlexPWM (full resolution, phases synchronized) only when built
+// with SIMPLEFOC_TEENSY4_FORCE_CENTER_ALIGNED_3PWM; otherwise it silently falls
+// back to 8-bit analogWrite, whose coarse duty steps make the motors whine.
+const char* pwmMode(BLDCDriver3PWM& d) {
+#if defined(__IMXRT1062__)
+  if (!d.initialized || !d.params) return "none";
+  return static_cast<TeensyDriverParams*>(d.params)->additional_params ? "center" : "fast8bit";
+#else
+  return d.initialized ? "timer" : "none";
+#endif
+}
 // 11 is the seller's pole-pair count; CONFIG must explicitly confirm it.
 BLDCMotor motor1(11), motor2(11), motor3(11);
 
@@ -873,11 +910,12 @@ void finishPwmTestIfExpired() {
 // DIAG: read-only encoder diagnostics with all motors disabled.
 void CheckedAS5600::reportDiagnostics(int i) {
   restartBus();
-  reply("DIAG %d encoder=AS5600_I2C bus_hz=%lu internal_pullups=%d sda_idle=%d scl_idle=%d ack_0x36=%d",
-        i + 1, (unsigned long)clockHz, USE_INTERNAL_I2C_PULLUPS, sdaLevel(), sclLevel(), respondsAt(0x36));
+  reply("DIAG %d encoder=AS5600_I2C bus_hz=%lu internal_pullups=%d sda_idle=%d scl_idle=%d ack_0x36=%d cross_check=%d",
+        i + 1, (unsigned long)clockHz, USE_INTERNAL_I2C_PULLUPS, sdaLevel(), sclLevel(), respondsAt(0x36),
+        crossCheck);
   for (int sample = 0; sample < 3; ++sample) {
-    uint8_t angle[3] = {}, field[3] = {}, conf[2] = {};
-    bool angleOk = diagnosticRead(0x0B, angle, 3);
+    uint8_t angle[5] = {}, field[3] = {}, conf[2] = {};
+    bool angleOk = diagnosticRead(0x0B, angle, 5);
     bool fieldOk = diagnosticRead(0x1A, field, 3);
     bool confOk = diagnosticRead(0x07, conf, 2);
     if (!angleOk || !fieldOk || !confOk) {
@@ -887,11 +925,12 @@ void CheckedAS5600::reportDiagnostics(int i) {
       magneticStatus = angle[0];
       if (!encoderStatusUsable(angle[0], allowWeak)) failed = true;
       reply("DIAG %d sample=%d status=0x%02X detected=%d weak=%d strong=%d "
-            "other_bits=0x%02X raw=%u raw_msb=0x%02X agc=%u magnitude=%u conf=0x%02X%02X",
+            "other_bits=0x%02X raw=%u raw_msb=0x%02X agc=%u magnitude=%u conf=0x%02X%02X angle=%u angle_msb=0x%02X",
             i + 1, sample + 1, angle[0], !!(angle[0] & 0x20), !!(angle[0] & 0x10),
             !!(angle[0] & 0x08), angle[0] & 0xC7,
             ((unsigned(angle[1]) << 8) | angle[2]) & 0x0FFF, angle[1], field[0],
-            ((unsigned(field[1]) << 8) | field[2]) & 0x0FFF, conf[0], conf[1]);
+            ((unsigned(field[1]) << 8) | field[2]) & 0x0FFF, conf[0], conf[1],
+            ((unsigned(angle[3]) << 8) | angle[4]) & 0x0FFF, angle[3]);
     }
   }
 }
@@ -1117,14 +1156,22 @@ void command(char* line) {
     lastHeartbeat = millis(); reply("PONG"); return;
   }
   if (!strcmp(cmd, "INFO") && count == 1) {
-    reply("INFO THREE_AXIS_FOC version=18 zero_value=1 tone=1 tone_hz=50..2000 tone_max_ms=3000 board=%s encoders=%s,%s,%s continuous_voltage=%g,%g,%g burst_voltage=%g,%g,%g align_voltage=%g,%g,%g anti_windup=1 brake_cmd=1 feed_forward=1 target_extrapolate_ms=%lu targets_skip=1 pos_query=1 i2c_hz_cmd=1 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=%.2f telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_reference_speed=%.2f high_max_ms=%lu cooldown_ms=%lu hold_motion_guard_optout=1 saved_calibration=1 i2c_bridge_us=%lu",
+    reply("INFO THREE_AXIS_FOC version=18 zero_value=1 tone=1 tone_hz=50..2000 tone_max_ms=3000 board=%s encoders=%s,%s,%s continuous_voltage=%g,%g,%g burst_voltage=%g,%g,%g align_voltage=%g,%g,%g anti_windup=1 brake_cmd=1 feed_forward=1 target_extrapolate_ms=%lu targets_skip=1 pos_query=1 i2c_hz_cmd=1 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=%.2f telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_reference_speed=%.2f high_max_ms=%lu cooldown_ms=%lu hold_motion_guard_optout=1 saved_calibration=1 i2c_bridge_us=%lu pwm=%s,%s,%s pwm_hz=%lu,%lu,%lu i2c_filter=%lu",
           FIRMWARE_BOARD, axes[0].sensor->kind(), axes[1].sensor->kind(), axes[2].sensor->kind(),
           AXIS_CONTINUOUS_V[0], AXIS_CONTINUOUS_V[1], AXIS_CONTINUOUS_V[2],
           AXIS_BURST_V[0], AXIS_BURST_V[1], AXIS_BURST_V[2],
           AXIS_ALIGN_V[0], AXIS_ALIGN_V[1], AXIS_ALIGN_V[2],
           (unsigned long)TARGET_EXTRAPOLATE_MS, TRIAL_MAX_VOLTAGE, HARD_VELOCITY_LIMIT,
           (unsigned long)STRESS_HIGH_MAX_MS, (unsigned long)STRESS_COOLDOWN_MS,
-          (unsigned long)AS5600_MAX_GAP_US); return;
+          (unsigned long)AS5600_MAX_GAP_US,
+          pwmMode(driver1), pwmMode(driver2), pwmMode(driver3),
+          (unsigned long)driver1.pwm_frequency, (unsigned long)driver2.pwm_frequency,
+          (unsigned long)driver3.pwm_frequency,
+#if defined(__IMXRT1062__)
+          (unsigned long)i2cGlitchFilterCycles(I2C_CLOCK_HZ)); return;
+#else
+          0ul); return;
+#endif
   }
   if (!strcmp(cmd, "HELP") && count == 1) {
     reply("HELP PING | STATUS [axis] | CONFIG axis supply_V pole_pairs | "

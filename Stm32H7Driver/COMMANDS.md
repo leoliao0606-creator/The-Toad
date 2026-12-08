@@ -104,7 +104,7 @@ Then `ENABLE 1`, `ENABLE 2`, `ENABLE 3`: each holds where it is. Move with
 | `CLEARSTOP` | Unlatch the stop (all axes stay disabled); a remaining sensor or driver fault comes back |
 | `CLEAR n` | Recheck the encoder and clear axis n's fault, axis disabled. Also resets `worst_us` and the encoder gap counters |
 | `DISABLE n` | Remove drive from axis n; also aborts a calibration or test on it |
-| `INFO` | Firmware version, board, encoders, voltage caps and capabilities, e.g. `INFO THREE_AXIS_FOC version=18 ... board=TEENSY41 continuous_voltage=10,11.5,6 ...` |
+| `INFO` | Firmware version, board, encoders, voltage caps and capabilities, e.g. `INFO THREE_AXIS_FOC version=18 ... board=TEENSY41 continuous_voltage=10,11.5,6 ... pwm=center,center,center pwm_hz=25000,25000,25000 i2c_filter=15`. `pwm=fast8bit` means the Teensy PWM backend wasn't linked (audible 4.48 kHz) |
 | `HELP` | Syntax summary |
 
 ### Configuration (all axes disabled unless noted)
@@ -182,7 +182,7 @@ cap) for at most 2 s, then the axis needs 5 s off before another such test.
 
 | Command | Meaning |
 |---|---|
-| `DIAG n` | Encoder check. PWM encoders (axes 1–2): `frames` must climb, `bad_frames` stay near 0, period about 900–1100 µs. AS5600 (axis 3): use `ack_0x36` and `status`; `sda_idle`/`scl_idle` read 0 on the Teensy and mean nothing |
+| `DIAG n` | Encoder check. PWM encoders (axes 1–2): `frames` must climb, `bad_frames` stay near 0, period about 900–1100 µs. AS5600 (axis 3): use `ack_0x36` and `status`; `raw` and `angle` should match and `cross_check=1` after setup; `sda_idle`/`scl_idle` read 0 on the Teensy and mean nothing |
 | `SCAN n` | I2C addresses answering on axis n's bus (axis 3 only) |
 | `PWMTEST n` | 15 s passive output test, EN held low: IN1/2/3 at 25/50/75% duty. Disconnect motor power first |
 | `PWMHZ 1` | Reports the PWM carrier (fixed at boot on the Teensy: 24 / 25 / 25 kHz) |

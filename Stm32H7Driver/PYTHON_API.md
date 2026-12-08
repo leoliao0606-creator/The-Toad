@@ -37,19 +37,25 @@ older firmware.
 
 - **Angles are radians**, absolute joint angles, everywhere in the API (one
   exception: roll in `gimbal_pointing` is in degrees).
-- **Rest pose = level ahead = joints (0, 90°, 45°).** M2 rests on its
+- **Rest pose = joints (0, 90°, 45°).** M2 rests on its
   counterweight at 90° and M3 balanced at 45°. Connect with the rig resting
   there. Setup tells each axis that angle, because the encoders are only
   zeroed at connect.
-- **Pointing:** at the rest pose the camera looks level, straight ahead,
-  upright. That is azimuth 0, elevation 0. Positive azimuth is to the left
-  seen from behind the camera (counterclockwise from above). With M2 at 90°
-  the arm is a pan/tilt head: base = −azimuth, M3 = 45° − elevation.
+- **Pointing:** at the rest pose the camera looks **straight down**,
+  elevation −90° (since the camera went on, 2026-12-07), with the top of
+  the image toward azimuth 0. Azimuth 0 is where the camera faces once
+  tilted up from rest; level ahead is azimuth 0, elevation 0. Positive
+  azimuth is counterclockwise from above. With M2 at 90° the arm is a
+  pan/tilt head: base = −azimuth, M3 = −45° − elevation (level ahead needs
+  M3 at −45°). `Geometry(reference_el_deg=...)`, or
+  `open_pointing(camera_el_deg=...)`, sets the camera's elevation at rest
+  (0 = the old level-ahead mount).
 - **Limits:** base ±200° (cable wind-up), M2 and M3 ±120° in the kinematics.
   Gravity pulls M2 and M3 back toward rest at about 9–10 V × sin(offset), so
-  with the camera weight M3 holds only about ±35° of tilt from level under
-  its 6 V cap. Aims steeper than that sag, and the pointing loop stops if a
-  joint falls 25° behind.
+  with the camera weight M3 holds only about ±35° from rest under its 6 V
+  cap: the camera stays within about 35° of straight down (elevation −90°
+  to about −55°) unless M2 helps. Aims beyond that sag, and the pointing
+  loop stops if a joint falls 25° behind.
 - **Port:** the Teensy's own USB serial, `COM5` on the bench PC,
   `/dev/ttyACM0` (better: `/dev/serial/by-id/...`) on Linux. Only one
   program may own it.
@@ -61,7 +67,7 @@ import math
 from gimbal_pointing import open_pointing
 
 with open_pointing('COM5') as gimbal:        # set up, enable, start the 50 Hz loop
-    gimbal.aim(math.radians(30), math.radians(10))   # azimuth, elevation
+    gimbal.aim(math.radians(30), math.radians(-60))  # azimuth, elevation
     ...
     snap = gimbal.snapshot()
     print(snap['measured'], snap['residual'])   # encoder joint angles; pointing error (rad)
@@ -88,7 +94,7 @@ the loop and waits until it runs. It returns a running `Controller`.
 | Method | Meaning |
 |---|---|
 | `aim(az, el)` | Point at azimuth `az`, elevation `el` (radians). |
-| `set_roll(deg)` | Camera roll about its forward axis, degrees, 0 = upright (±45). How much is reachable depends on the aim: about −21° to +30° at level ahead. |
+| `set_roll(deg)` | Camera roll about its forward axis, degrees, 0 = upright (±45). How much is reachable depends on the aim; none looking straight down. |
 | `hold_joints(q)` | Hold fixed joint angles (radians) until the next `aim()`. `hold_joints(ctrl.p.home())` returns to rest. |
 | `snapshot()` | A dict: `measured` (encoder joint angles), `set` (commanded), `goal` (IK solution), `target` (unit vector asked for), `residual` (rad between asked and reachable aim), `roll_set`, `holding`, `state`, `message`, `rate` (loop Hz). |
 | `state` | `'starting'`, `'running'`, `'landing'`, `'done'` or `'stopped'` (after a fault; `message` says why). |
@@ -172,7 +178,7 @@ triggered.
 
 | Function | Meaning |
 |---|---|
-| `Geometry()` | The rig's kinematic model; `Geometry.load(path)` / `.save(path)` for `pointing_geometry.json`. Fields: tilts, joint signs, motor `polarity`, `limits_deg`, `reference_deg` (level ahead), `rest_deg`, weights. |
+| `Geometry()` | The rig's kinematic model; `Geometry.load(path)` / `.save(path)` for `pointing_geometry.json`. Fields: tilts, joint signs, motor `polarity`, `limits_deg`, `reference_deg` (the rest pose), `reference_el_deg` (camera elevation there, −90 = down), `rest_deg`, weights. |
 | `direction(az, el)` | Unit vector for an azimuth/elevation (radians). |
 | `az_el(v)` | Back to (azimuth, elevation). |
 | `forward(geom, q)` | Where joint angles `q` point the camera (unit vector). |

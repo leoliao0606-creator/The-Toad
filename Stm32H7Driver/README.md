@@ -34,15 +34,16 @@ pose as (0, 90°, 45°) instead of 0: see "Scripts written before
 python -m pip install -e .\Stm32H7Driver      # from The Toad's root
 ```
 
-With the rig resting at its level-ahead pose (base at cable-neutral, M2 on
-its counterweight, M3 balanced) and powered:
+With the rig resting at its rest pose (base at cable-neutral, M2 on its
+counterweight, M3 balanced; the camera looks straight down, elevation −90°)
+and powered:
 
 ```python
 import math
 from gimbal_pointing import open_pointing
 
 with open_pointing('COM5') as gimbal:
-    gimbal.aim(math.radians(20), math.radians(5))   # azimuth, elevation
+    gimbal.aim(math.radians(20), math.radians(-60))  # azimuth, elevation
 ```
 
 Or with the mouse: `python point_gimbal.py --port COM5`.

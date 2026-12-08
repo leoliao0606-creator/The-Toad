@@ -16,8 +16,6 @@ constexpr uint32_t COMMAND_TIMEOUT_MS = 1000;
 // A TARGET carrying a rate is extrapolated at most this long (about three
 // missed 30 fps vision updates), then held.
 constexpr uint32_t TARGET_EXTRAPOLATE_MS = 100;
-// Axis 1 was nearly silent at 24 kHz in the open- and closed-loop bench checks.
-constexpr uint32_t PWM_FREQUENCY_HZ[AXES] = {24000, 25000, 25000};
 // q-axis voltage caps are per axis (AXIS_CONTINUOUS_V for ENABLE and untimed
 // holds, AXIS_BURST_V for timed TEST bursts), set in each board section by the
 // motor on that axis. They are NOT measured current limits. FIT1036: DFRobot's
@@ -45,6 +43,8 @@ constexpr int ENCODER_SCL_PINS[AXES] = {PB8, PF1, PA8};
 constexpr EncoderKind ENCODER_KINDS[AXES] = {
     EncoderKind::AS5600_I2C, EncoderKind::AS5048_PWM, EncoderKind::AS5600_I2C};
 constexpr int ENCODER_PWM_PINS[AXES] = {-1, PA15, -1};
+// Axis 1 was nearly silent at 24 kHz in the open- and closed-loop bench checks.
+constexpr uint32_t PWM_FREQUENCY_HZ[AXES] = {24000, 25000, 25000};
 constexpr float AXIS_CONTINUOUS_V[AXES] = {6.0f, 6.0f, 6.0f};
 constexpr float AXIS_BURST_V[AXES] = {8.0f, 8.0f, 8.0f};
 constexpr float AXIS_ALIGN_V[AXES] = {3.0f, 3.0f, 3.0f};
@@ -72,6 +72,10 @@ constexpr int ENCODER_SCL_PINS[AXES] = {16, 24, 19};
 constexpr EncoderKind ENCODER_KINDS[AXES] = {
     EncoderKind::AS5048_PWM, EncoderKind::AS5048_PWM, EncoderKind::AS5600_I2C};
 constexpr int ENCODER_PWM_PINS[AXES] = {14, 15, -1};
+// One carrier for all axes, above hearing. The axes share the 20 V supply, so
+// different carriers (24 vs 25 kHz) can beat at an audible difference tone.
+// The SimpleFOC Mini (DRV8313) handles up to 250 kHz.
+constexpr uint32_t PWM_FREQUENCY_HZ[AXES] = {25000, 25000, 25000};
 // GM5208 base: 10 V continuous / 11 V bursts (a 20 V supply gives 11.5 V of
 // headroom in FULL mode). Axis 2 carries the camera arm: raised to the full
 // 11.5 V on 2026-12-04 (0.76 A in 15.2 ohm, under the 1 A rating; watch its

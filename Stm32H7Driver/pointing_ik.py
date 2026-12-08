@@ -8,19 +8,24 @@ The rig (2026-12-04), at home:
   M2           tilted `m2_tilt_deg` (45) from vertical.
   M3           tilted `m3_tilt_deg` (45) from vertical, leaning the other
                way in the same vertical plane, so M2 and M3 are 90 deg apart.
-  Forward      the camera's forward axis is perpendicular to M3's axis.
+  Camera       the camera's axis is perpendicular to M3's axis.
 
-The reference pose `reference_deg` (M1 0, M2 +90, M3 +45 on the rig) is
-"level ahead": azimuth 0, elevation 0, camera upright. M2 at 90 lays M3's
-axis horizontal, so from there M3 alone tilts the camera up and down with
-no roll, and the base pans: a pan/tilt head. Roll needs M2 to leave 90.
+The reference pose `reference_deg` (M1 0, M2 +90, M3 +45) is the rig's rest
+pose. M2 at 90 lays M3's axis horizontal, so from there M3 alone tilts the
+camera in the vertical plane through "forward" (the horizontal direction
+perpendicular to M3), with no roll, and the base pans: a pan/tilt head.
+Roll needs M2 to leave 90. `reference_el_deg` is the camera's elevation at
+the reference pose, in that plane: -90 since the camera went on
+(2026-12-07), so the rig rests looking straight down with the top of the
+image toward forward; 0 is level ahead (the 2026-12-04 model).
 `facing` (+1/-1) picks which of the two horizontal directions
 perpendicular to M3 is forward. If a motor turns the other way than the
 model, flip its `polarity` (a checkbox per motor in point_gimbal.py): that
 reverses the motor's command, not the model.
 
-World frame: z up; x = forward at the reference pose, so az/el (0, 0)
-solves to exactly that pose. The rig rests at (0, 90, 45) since the
+World frame: z up; x = forward, so azimuth 0 is where the camera faces
+once tilted up from rest, and (az 0, el reference_el_deg) solves to
+exactly the reference pose. The rig rests at (0, 90, 45) since the
 counterweight (2026-12-04); setup_motor tells each axis its rest angle
 (motor_profiles.AXIS_HOME_DEG). `signs` flips a joint whose positive direction turns
 the other way about its axis (u2 and u3 point out of each motor's face, u1
@@ -60,9 +65,12 @@ class Geometry:
     # Joint limits in degrees: base cable wind-up (+/-280 measured); M2 held
     # +/-90 with 2 V of its 10 V spare and its travel is < 180; M3 is light.
     limits_deg: tuple = ((-200, 200), (-120, 120), (-120, 120))
-    # Level ahead and upright (joint angles, degrees): defines azimuth 0 and
-    # the mount's upright roll. On the rig 2026-12-04: M2 +90, M3 +45.
+    # The rest pose (joint angles, degrees): defines azimuth 0 and the
+    # mount's upright roll. On the rig 2026-12-04: M2 +90, M3 +45.
     reference_deg: tuple = (0.0, 90.0, 45.0)
+    # Camera elevation at the reference pose: -90 = straight down, the rig
+    # with its camera on (2026-12-07); 0 = level ahead (camera weight only).
+    reference_el_deg: float = -90.0
     rest_deg: tuple = (0.0, 90.0, 45.0)     # preferred posture (= reference)
     rest_weights: tuple = (0.002, 0.01, 0.005)
     # Use the spare degree of freedom to keep the red mount upright (its
@@ -73,7 +81,8 @@ class Geometry:
         """(u1, u2, u3, boresight, up) at home, in the world frame. `up` is
         the mount's upright direction (perpendicular to the boresight)."""
         return _frame(self.m2_tilt_deg, self.m3_tilt_deg, int(self.facing),
-                      tuple(self.signs), tuple(self.offsets_deg), tuple(self.reference_deg))
+                      tuple(self.signs), tuple(self.offsets_deg), tuple(self.reference_deg),
+                      float(self.reference_el_deg))
 
     def axes_home(self):
         return self.frame()[:3]
@@ -106,22 +115,28 @@ def rotation(axis, angle):
 
 
 @functools.lru_cache(maxsize=64)
-def _frame(t2, t3, facing, signs, offsets, reference):
+def _frame(t2, t3, facing, signs, offsets, reference, reference_el=0.0):
     t2, t3 = D(t2), D(t3)
     z = np.array([0.0, 0.0, 1.0])
     # Photo frame: x right, y into the picture, z up.
     u2 = np.array([math.sin(t2), 0.0, math.cos(t2)])
     u3 = np.array([-math.sin(t3), 0.0, math.cos(t3)])
     # At the reference pose, forward is horizontal and perpendicular to M3's
-    # axis, and the camera is upright; carry both back to the home pose.
+    # axis. The camera looks along forward tilted by reference_el in the
+    # vertical plane through it (a turn about M3's axis), its 'up' tilted
+    # with it: upright when level, toward forward when looking straight
+    # down. Carry both back to the home pose.
     r_ref = _chain((z, u2, u3), signs, offsets, [D(a) for a in reference])
-    b_ref = np.cross(r_ref @ u3, z)
-    if np.linalg.norm(b_ref) < 1e-6:
+    f_ref = np.cross(r_ref @ u3, z)
+    if np.linalg.norm(f_ref) < 1e-6:
         raise ValueError("M3's axis is vertical at the reference pose; forward is undefined")
-    b_ref = facing * b_ref / np.linalg.norm(b_ref)
-    b, up = r_ref.T @ b_ref, r_ref.T @ z
-    # Turn the frame so the reference boresight's horizontal direction is +x.
-    r = rotation(z, -math.atan2(b_ref[1], b_ref[0]))
+    f_ref = facing * f_ref / np.linalg.norm(f_ref)
+    e = D(reference_el)
+    b_ref = math.cos(e) * f_ref + math.sin(e) * z
+    up_ref = -math.sin(e) * f_ref + math.cos(e) * z
+    b, up = r_ref.T @ b_ref, r_ref.T @ up_ref
+    # Turn the frame so forward is +x.
+    r = rotation(z, -math.atan2(f_ref[1], f_ref[0]))
     out = (z, r @ u2, r @ u3, r @ b, r @ up)
     for v in out:
         v.setflags(write=False)
@@ -183,8 +198,14 @@ def direction(az, el):
 
 
 def az_el(v):
+    """(azimuth, elevation) of a direction; azimuth 0 straight up or down,
+    where it is undefined (the rig rests looking straight down)."""
     v = np.asarray(v, float)
-    return math.atan2(v[1], v[0]), math.asin(max(-1.0, min(1.0, v[2] / np.linalg.norm(v))))
+    norm = np.linalg.norm(v)
+    el = math.asin(max(-1.0, min(1.0, v[2] / norm)))
+    if math.hypot(v[0], v[1]) < 1e-9 * norm:
+        return 0.0, el
+    return math.atan2(v[1], v[0]), el
 
 
 def angle_between(a, b):

@@ -9,12 +9,14 @@ before releasing the motors.
     from gimbal_pointing import open_pointing
     import math
     ctrl = open_pointing('COM5')                  # set up, enable, start the loop
-    ctrl.aim(math.radians(30), math.radians(10))  # azimuth, elevation (rad)
+    ctrl.aim(math.radians(30), math.radians(-60)) # azimuth, elevation (rad)
     print(ctrl.snapshot()['measured'])            # joint angles from the encoders
     ctrl.close()                                  # glide home, release, ESTOP
 
-Angles are radians at the API; az 0 / el 0 is the level-ahead pose,
-joints (0, 90, 45) deg. point_gimbal.py is the mouse GUI on top of this.
+Angles are radians at the API. At the rest pose, joints (0, 90, 45) deg,
+the camera looks straight down: el -90 (Geometry.reference_el_deg), with
+the top of the image toward az 0, the direction it faces once tilted up.
+Level ahead is az 0 / el 0. point_gimbal.py is the mouse GUI on top of this.
 """
 import math
 import os
@@ -22,6 +24,8 @@ import threading
 import time
 
 import numpy as np
+
+from dataclasses import asdict
 
 from pointing_ik import Geometry, az_el, direction, forward, roll, solve
 
@@ -51,7 +55,7 @@ SETTLED_JUMP = math.radians(60)
 SETTLED_DEG_S = 2.0
 ROLL_SPEED = 60.0      # deg/s: how fast the roll setpoint follows the slider
 ROLL_RANGE = 45.0      # slider range, deg (reachable roll depends on the aim)
-EL_RANGE = (-60.0, 90.0)
+EL_RANGE = (-90.0, 90.0)   # the camera rests looking straight down
 NAMES = ('M1 base', 'M2', 'M3')
 
 
@@ -377,7 +381,7 @@ class Controller(threading.Thread):
 
 
 def open_pointing(port='COM5', geometry=GEOMETRY_FILE, start_deg=None, speed=1.0,
-                  log_path=None, dry_run=False):
+                  log_path=None, dry_run=False, camera_el_deg=None):
     """Connect to the rig, set it up at its rest pose, enable it and start
     the pointing loop. Returns the running Controller (also a context
     manager); call close() to land and release.
@@ -386,11 +390,15 @@ def open_pointing(port='COM5', geometry=GEOMETRY_FILE, start_deg=None, speed=1.0
     start_deg: what the axes read at connect (default AXIS_HOME_DEG, 0/90/45).
     speed: scales the joint speed/accel limits (0 < speed <= 1.5).
     dry_run: a simulated gimbal instead of the serial port.
+    camera_el_deg: the camera's elevation at the rest pose (default from the
+    geometry: -90, straight down).
     """
     from motor_profiles import AXIS_HOME_DEG
     if not 0 < speed <= 1.5:
         raise ValueError('speed must be in (0, 1.5]')
     geom = Geometry.load(geometry) if geometry and os.path.exists(geometry) else Geometry()
+    if camera_el_deg is not None:
+        geom = Geometry(**{**asdict(geom), 'reference_el_deg': float(camera_el_deg)})
     start = tuple(float(AXIS_HOME_DEG[a]) for a in (1, 2, 3)) if start_deg is None else tuple(start_deg)
     if dry_run:
         gimbal, setup = SimGimbal([math.radians(x) for x in start]), (lambda g: None)

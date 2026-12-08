@@ -86,6 +86,9 @@ PROFILES = {
         'volts': 6, 'speed': 8, 'alignment': 1,
         'velocity_pi': (.9, 4), 'position_p': 30,
         'home_deg': 45,   # rests balanced at 45, level ahead (2026-12-04)
+        # 400 kHz with the firmware's maximum I2C glitch filter (2026-12-07):
+        # under 25 kHz PWM it bridges gaps of at most ~0.5 ms; 100 kHz had
+        # fewer errors but 1.5-2 ms gaps.
         'allow_weak': True, 'i2c_hz': 400000,
     },
 }

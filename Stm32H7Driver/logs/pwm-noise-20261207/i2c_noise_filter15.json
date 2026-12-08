@@ -1,0 +1,74 @@
+[
+ {
+  "case": "all disabled, 400 kHz",
+  "enabled": [],
+  "i2c_errors": 0,
+  "enc_misses": 0,
+  "enc_rejects": 0,
+  "bus_resets": 0,
+  "gap_max_us": 0,
+  "drift_deg": 0.1
+ },
+ {
+  "case": "axis 3 only, 400 kHz",
+  "enabled": [
+   3
+  ],
+  "i2c_errors": 181,
+  "enc_misses": 4725,
+  "enc_rejects": 22,
+  "bus_resets": 181,
+  "gap_max_us": 493,
+  "drift_deg": 0.17
+ },
+ {
+  "case": "all enabled, 400 kHz",
+  "enabled": [
+   1,
+   2,
+   3
+  ],
+  "i2c_errors": 176,
+  "enc_misses": 2291,
+  "enc_rejects": 3,
+  "bus_resets": 176,
+  "gap_max_us": 494,
+  "drift_deg": 0.19
+ },
+ {
+  "case": "all disabled, 100 kHz",
+  "enabled": [],
+  "i2c_errors": 0,
+  "enc_misses": 0,
+  "enc_rejects": 0,
+  "bus_resets": 0,
+  "gap_max_us": 0,
+  "drift_deg": 0.1
+ },
+ {
+  "case": "axis 3 only, 100 kHz",
+  "enabled": [
+   3
+  ],
+  "i2c_errors": 79,
+  "enc_misses": 3341,
+  "enc_rejects": 23,
+  "bus_resets": 79,
+  "gap_max_us": 1459,
+  "drift_deg": 0.17
+ },
+ {
+  "case": "all enabled, 100 kHz",
+  "enabled": [
+   1,
+   2,
+   3
+  ],
+  "i2c_errors": 93,
+  "enc_misses": 1997,
+  "enc_rejects": 34,
+  "bus_resets": 94,
+  "gap_max_us": 2061,
+  "drift_deg": 0.1
+ }
+]
