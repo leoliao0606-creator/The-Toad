@@ -41,7 +41,7 @@ def load_sibling(name):
     return module
 
 
-def open_bridge(args, gimbal_bridge, config):
+def open_bridge(args, gimbal_bridge, config, target_id=None, resume=False):
     """dry-run planner, or observe/serial with the prepared STM32 link."""
     echo = gimbal_bridge.echo_decision if args.gimbal_print else None
     if args.gimbal == 'dry-run':
@@ -49,16 +49,19 @@ def open_bridge(args, gimbal_bridge, config):
               'no serial port is opened'.format(config.axis, config.path), flush=True)
         return gimbal_bridge.PanBridge(config, echo=echo)
     gimbal_link = load_sibling('gimbal_link')
+    log_base = str(args.records)
+    if target_id is not None:
+        log_base += '.' + target_id
     port = gimbal_link.find_port(args.gimbal_port)
     print('Gimbal {}: preparing axis {} on {} without motion...'.format(args.gimbal, config.axis, port), flush=True)
     link = gimbal_link.open_link(args.gimbal, port, axis=config.axis,
                                  firmware_mode=gimbal_bridge.FIRMWARE_MODE[config.path],
                                  supply_v=args.motor_supply_v, pole_pairs=args.motor_pole_pairs,
-                                 allow_weak=args.motor_allow_weak, log_path=str(args.records) + '.motor.jsonl',
-                                 command_log_path=str(args.records) + '.commands.jsonl',
+                                 allow_weak=args.motor_allow_weak, log_path=log_base + '.motor.jsonl',
+                                 command_log_path=log_base + '.commands.jsonl',
                                  gains={'velocity_pi': (args.motor_vel_p, args.motor_vel_i),
                                         'position_p': args.motor_pos_p}, speed_rad_s=args.motor_speed_rad_s,
-                                 rate_hz=args.motor_poll_hz)
+                                 rate_hz=args.motor_poll_hz, resume=resume)
     try:
         bridge = gimbal_bridge.PanBridge(config, feedback=link.feedback, echo=echo, mode=args.gimbal,
                                          sender=link.sender, sign_check=gimbal_bridge.SignCheck(), link=link)
@@ -66,7 +69,8 @@ def open_bridge(args, gimbal_bridge, config):
         link.close()
         raise
     print('Gimbal {}: {}'.format(args.gimbal, 'axis stays disabled with ESTOP latched; reading the pan angle only'
-          if args.gimbal == 'observe' else 'the {} path will be ENABLED and SENT when capture starts'.format(config.path)),
+          if args.gimbal == 'observe' else 'the {} path will be enabled once a fresh target is available'.format(config.path)
+          if target_id is not None else 'the {} path will be ENABLED and SENT when capture starts'.format(config.path)),
           flush=True)
     return bridge
 
@@ -194,6 +198,29 @@ FROZEN_REPEATS = 3  # identical sampled pixels in this many consecutive reads af
 def frame_signature(image):
     """Sparse pixel sample: a live sensor's noise changes it every frame, a frozen card repeats it."""
     return image[::67, ::67].copy()
+
+
+def capture_properties(capture):
+    fourcc = int(capture.get(cv2.CAP_PROP_FOURCC))
+    return {'fourcc': ''.join(chr((fourcc >> (8*i)) & 255) for i in range(4)),
+            'width': capture.get(cv2.CAP_PROP_FRAME_WIDTH),
+            'height': capture.get(cv2.CAP_PROP_FRAME_HEIGHT),
+            'fps': capture.get(cv2.CAP_PROP_FPS),
+            'buffers': capture.get(cv2.CAP_PROP_BUFFERSIZE)}
+
+
+def check_touch_capture(properties, size, fps, fourcc, buffers):
+    actual_size = properties['width'], properties['height']
+    actual_fps, actual_fourcc = properties['fps'], properties['fourcc']
+    actual_buffers = properties['buffers']
+    print('Touch capture: {:g}x{:g} at {:g} fps ({!r}, {:g} buffers)'.format(
+        *actual_size, actual_fps, actual_fourcc, actual_buffers), flush=True)
+    if ((size and size != actual_size)
+            or (fps and not math.isclose(fps, actual_fps, rel_tol=0., abs_tol=.1))
+            or (fourcc and fourcc.upper() != actual_fourcc)
+            or (buffers and buffers != actual_buffers)):
+        raise RuntimeError('Touch capture did not negotiate the requested camera settings. '
+                           'Check the camera HDMI output and the capture-card image node.')
 
 
 def fresh_state(row, now, max_age_ms, frozen=False):
@@ -462,7 +489,7 @@ class Processor:
     """
     def __init__(self, engine_path, tracker_path, threshold=.5, calibration=None, roi=False, photo_binding=None, detector_blur_sigma=0., flow_roi=False, pipeline=False,
                  gpu_preprocess=False, engine_factory=None, ball_tracker=None, crop_engine_path=None,
-                 crop_scale=2.5, crop_full_scan_ms=750.):
+                 crop_scale=2.5, crop_full_scan_ms=750., touch_selection=None):
         if engine_factory is None:
             from trt_runtime import Engine as engine_factory
         from tracking import create_tracker
@@ -477,6 +504,7 @@ class Processor:
         if crop_engine_path and (not gpu_preprocess or flow_roi):
             raise ValueError('The crop engine needs GPU preprocessing and excludes target-flow crops')
         self.ball_tracker = ball_tracker
+        self.touch_selection = touch_selection
         self.last_output_ms = None      # frame time of the newest row produced (detector or tracker)
         self.last_selected = None       # newest detector selection, the identity tracker rows carry
         self.row_constants = None       # per-run fields copied into tracker rows
@@ -551,11 +579,11 @@ class Processor:
                                flow_info['center_px'][1]*height/flow_image.shape[0]]
                 flow_info['center_source_px'] = flow_center
         detector_engine = 'main'
-        if self.crop_policy is not None:
+        if self.crop_policy is not None and (self.touch_selection is None or self.touch_selection.tracking_id() is not None):
             crop, crop_mode = self.crop_policy.choose(timestamp_ms, width, height)
             if crop_mode == 'tracked_crop':  # restored like any target region, but on the crop engine
                 region_mode, detector_engine = 'target_region', 'crop'
-        elif self.region:
+        elif self.region and self.touch_selection is None:
             crop, region_mode = self.region.choose(timestamp_ms, width, height,center_override=flow_center)
         flow_info['used'] = flow_center is not None and region_mode == 'target_region'
         if self.gpu_preprocess:
@@ -577,7 +605,7 @@ class Processor:
                 'region_mode': region_mode, 'image': image, 'tensor': tensor, 'transform': transform,
                 'detector_size': detector_size, 'flow_info': flow_info,
                 'frame': frame if self.gpu_preprocess else None, 'detector_engine': detector_engine,
-                'source_frame': frame if self.ball_tracker is not None else None,
+                'source_frame': frame if self.ball_tracker is not None or self.touch_selection is not None else None,
                 'preprocess_ms': (time.monotonic()-start)*1000.}
 
     @staticmethod
@@ -634,7 +662,10 @@ class Processor:
             self.tracker.reset()
         self.previous_timestamp = timestamp_ms
         finish_start = time.monotonic()
-        detections = decode_one2one(raw, transform, *detector_size, confidence=.1)
+        picker = self.touch_selection
+        category = picker.class_id() if picker is not None else 32
+        confidence = self.selector.min_confidence if picker is not None else .1
+        detections = decode_one2one(raw, transform, *detector_size, confidence=confidence, class_id=category)
         detector_observations = [dict(d) for d in detections]
         if region_mode == 'target_region':
             x1, y1, x2, y2 = crop
@@ -648,17 +679,41 @@ class Processor:
                 detection['center_px'] = [(restored[0]+restored[2])/2.,(restored[1]+restored[3])/2.]
         detector_source = [dict(d) for d in detections]
         decoded = time.monotonic()
-        detections = apply_tracker(self.tracker, detections, image)
-        tracked = time.monotonic()
         sx, sy = float(width) / image.shape[1], float(height) / image.shape[0]
-        shared = [Detection(tuple(float(v * s) for v, s in zip(d['bbox'], (sx, sy, sx, sy))),
-                    d['confidence'], d['label'], d['track_id']) for d in detections]
-        choice = self.selector.select(shared)
         selected = None
-        if choice.detection:
-            d = choice.detection
-            selected = dict(bbox=list(d.bbox), center_px=list(d.center), confidence=d.confidence,
-                label=d.label, track_id=d.track_id, identity_id=d.identity_id, logical_target_id=d.logical_target_id)
+        extra = {}
+        if picker is None:
+            detections = apply_tracker(self.tracker, detections, image)
+            tracked = time.monotonic()
+            shared = [Detection(tuple(float(v * s) for v, s in zip(d['bbox'], (sx, sy, sx, sy))),
+                        d['confidence'], d['label'], d['track_id']) for d in detections]
+            choice = self.selector.select(shared)
+            state = choice.state
+            if choice.detection:
+                d = choice.detection
+                selected = dict(bbox=list(d.bbox), center_px=list(d.center), confidence=d.confidence,
+                    label=d.label, track_id=d.track_id, identity_id=d.identity_id, logical_target_id=d.logical_target_id)
+        else:
+            source_boxes = [dict(d, class_id=d.get('class_id', category),
+                                 bbox=[v * s for v, s in zip(d['bbox'], (sx, sy, sx, sy))],
+                                 center_px=[d['center_px'][0] * sx, d['center_px'][1] * sy])
+                            for d in detections]
+            tracked_box = None
+            if self.ball_tracker is not None and picker.is_current(self.last_selected):
+                tracked_box = self.ball_tracker.box_at(timestamp_ms)
+            previous_id = picker.tracking_id()
+            if job.get('touch_fresh', True):
+                selected, state = picker.observe(timestamp_ms, source_boxes, tracked_box, job['source_frame'],
+                                                 full_frame=region_mode == 'full_frame')
+            else:
+                picker.suspend()
+                state = 'stale'
+            tracked = time.monotonic()
+            extra['touch_candidates'] = source_boxes if category is None and region_mode == 'full_frame' else []
+            # A return preserves identity but starts new image motion history.
+            tracking_id = selected['logical_target_id'] if selected else None
+            if previous_id != tracking_id:
+                self.motion.reset()
         absorbed = (self.ball_tracker is not None and self.last_output_ms is not None
                      and timestamp_ms <= self.last_output_ms)
         if absorbed:  # a newer tracker row exists: the motion filter only accepts increasing times
@@ -681,7 +736,7 @@ class Processor:
             correction = None
             if selected is not None:
                 correction = self.ball_tracker.anchor(job['source_frame'], selected['bbox'], timestamp_ms)
-                self.last_selected = dict(selected, state=choice.state)
+                self.last_selected = dict(selected, state=state)
             else:  # the detector lost the ball: no tracking until it finds it again
                 self.ball_tracker.reset()
                 self.last_selected = None
@@ -715,11 +770,10 @@ class Processor:
             return {'absorbed': True, 'timestamp_ms': timestamp_ms, 'detector_update': self.detector_update}, image
         if self.ball_tracker is not None:
             self.last_output_ms = timestamp_ms
-        extra = {}
         if self.ball_tracker is not None:
-            extra = {'observation_source': 'detector', 'detector_update': self.detector_update}
+            extra.update(observation_source='detector', detector_update=self.detector_update)
             self.detector_update = None
-        return dict(extra, **{'timestamp_ms': timestamp_ms, 'state': choice.state, 'selected': selected,
+        return dict(extra, **{'timestamp_ms': timestamp_ms, 'state': state, 'selected': selected,
                 'target_found': selected is not None, 'motion': motion, 'angular_motion': angular,
                 'source_size': [width, height], 'input_shape': list(self._input_shape(job['detector_engine'])),
                 'engine_name': self.crop_engine_name if job['detector_engine'] == 'crop' else self.engine_name,
@@ -749,6 +803,8 @@ class Processor:
         """
         from nano_desktop.angular_motion import estimate_angular_motion
         if self.ball_tracker is None or self.last_selected is None or self.row_constants is None:
+            return None
+        if self.touch_selection is not None and not self.touch_selection.is_current(self.last_selected):
             return None
         if self.last_output_ms is not None and timestamp_ms <= self.last_output_ms:
             return None
@@ -833,7 +889,8 @@ def main():
     parser.add_argument('--photo-mapping', choices=['center_crop','full_frame_resize'])
     parser.add_argument('--focal-mm', type=float)
     parser.add_argument('--capture-mode')
-    parser.add_argument('--port', type=int, default=8878, help='Read-only local preview; 0 disables JPEG/server')
+    parser.add_argument('--port', type=int, default=8878, help='Local preview; 0 disables JPEG/server')
+    parser.add_argument('--touch-select', action='store_true', help='Show COCO candidates on the local preview until tapped')
     parser.add_argument('--profile-capture', action='store_true', help='Bounded 80x45 grayscale probe for optical latency measurements')
     parser.add_argument('--diagnostics-dir', type=Path, help='Save up to 5 original PNG frames and their observations')
     parser.add_argument('--probe-image', type=Path, help='One static-image model probe before opening capture; writes .probe.json')
@@ -885,6 +942,8 @@ def main():
     desktop = None
     if args.backend == 'nano' and not args.engine:
         parser.error('--backend nano requires --engine')
+    if args.touch_select and (args.backend != 'nano' or not args.port or args.flow_roi):
+        parser.error('--touch-select needs the Nano backend and a local preview port, and excludes --flow-roi')
     if args.pipeline_inference and args.backend != 'nano':
         parser.error('--pipeline-inference applies to the TensorRT (nano) backend only')
     if args.track_between and (args.backend != 'nano' or not args.pipeline_inference or args.flow_roi):
@@ -973,6 +1032,10 @@ def main():
         # Run finally blocks (ESTOP, records summary) on SIGTERM as well.
         signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
     cv2.setNumThreads(args.opencv_threads)
+    selection = None
+    if args.touch_select:
+        from touch_selection import TouchSelection
+        selection = TouchSelection(args.max_age_ms)
     if desktop is not None:
         print('Loading desktop PyTorch YOLO backend...', flush=True)
         processor = desktop.DesktopProcessor(args.desktop_config, args.threshold, calibration, photo_binding,
@@ -983,17 +1046,34 @@ def main():
         processor = Processor(args.engine, args.tracker_config, args.threshold, calibration, roi=args.roi, photo_binding=photo_binding,detector_blur_sigma=args.detector_blur_sigma,flow_roi=args.flow_roi,
                               pipeline=args.pipeline_inference, gpu_preprocess=args.gpu_preprocess,
                               ball_tracker=make_ball_tracker(args), crop_engine_path=args.crop_engine,
-                              crop_scale=args.crop_scale, crop_full_scan_ms=args.crop_full_scan_ms)
+                              crop_scale=args.crop_scale, crop_full_scan_ms=args.crop_full_scan_ms,
+                              touch_selection=selection)
     reader = None
     capture = None
     preview = None
     bridge = None
+    touch_serial = args.touch_select and args.gimbal == 'serial'
+    bridge_target = None
+    bridge_started = False
+    bridge_faulted = False
+    motor_segment = 0
+    last_preview_s = -math.inf
+    last_target_s = None
     pan_metrics = load_sibling('pan_metrics')
     run_metrics = pan_metrics.RunMetrics(name=args.records.name)
     status = pan_metrics.LiveStatus(args.status_interval_s) if args.status_interval_s > 0 else None
     interrupted = False
     try:
-        if pan_config is not None:
+        def prepare_touch_bridge():
+            nonlocal bridge, motor_segment
+            resume = motor_segment > 0
+            motor_segment += 1
+            bridge = open_bridge(args, gimbal_bridge, pan_config, target_id='touch-{}'.format(motor_segment),
+                                 resume=resume)
+
+        if touch_serial:
+            prepare_touch_bridge()
+        elif pan_config is not None:
             bridge = open_bridge(args, gimbal_bridge, pan_config)
         print('Warming the detector before opening capture...', flush=True)
         processor.warmup()
@@ -1032,9 +1112,12 @@ def main():
         if not capture.isOpened():
             capture.release()
             raise RuntimeError('Cannot open source; check camera, format and GStreamer support')
+        properties = capture_properties(capture)
+        if args.touch_select and args.device is not None:
+            check_touch_capture(properties, size, args.fps, args.fourcc, args.capture_buffers)
         if args.port:
             from live_preview import Preview
-            preview = Preview(args.port, args.max_age_ms)
+            preview = Preview(args.port, args.max_age_ms, selection=selection)
         probe = None
         if args.profile_capture:
             from latency_probe import CaptureProbe
@@ -1054,10 +1137,7 @@ def main():
                 'input_shape': list(processor.engine.input_shape), 'threshold': args.threshold,
                 'tracker_config': json.loads(Path(args.tracker_config).read_text()),
                 'command_options': {k:str(v) if isinstance(v,Path) else v for k,v in vars(args).items()},
-                'capture_reported_properties': {'fourcc': ''.join(chr((int(capture.get(cv2.CAP_PROP_FOURCC)) >> (8*i)) & 255) for i in range(4)),
-                    'width': capture.get(cv2.CAP_PROP_FRAME_WIDTH),
-                    'height': capture.get(cv2.CAP_PROP_FRAME_HEIGHT), 'fps': capture.get(cv2.CAP_PROP_FPS),
-                    'buffers': capture.get(cv2.CAP_PROP_BUFFERSIZE)},
+                'capture_reported_properties': properties,
                 'capture_mode': args.capture_mode, 'focal_mm': args.focal_mm,
                 'capture_device': args.device, 'simulation_source': str(args.simulate_video) if args.simulate_video else None,
                 'calibration_sha256': file_sha256(args.calibration) if args.calibration else None,
@@ -1068,13 +1148,25 @@ def main():
                     for name in ('realtime.py','live_preview.py','live_preview.html','trt_runtime.py','vision.py','tracking.py')},
                 'capture_timestamp_basis': 'host monotonic after read; exposure/driver buffering unmeasured',
                 'max_age_ms': args.max_age_ms, 'roi_enabled': args.roi, 'queue_capacity': 1, 'control_eligible': False,
-                'gimbal': bridge.metadata if bridge else {'mode': 'off'}}) + '\n')
+                'gimbal': bridge.metadata if bridge else {'mode': 'off'},
+                'gimbal_enable_on_selection': touch_serial}) + '\n')
             run_metrics.metadata = {'command_options': {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}}
-            if bridge:
+            if bridge and not touch_serial:
                 bridge.start()  # observe: begin POS polling; serial: ENABLE, then poll and send
+            def close_touch_bridge():
+                nonlocal bridge, bridge_target, bridge_started, bridge_faulted
+                if bridge is not None:
+                    bridge.close()
+                    link = getattr(bridge, 'link', None)
+                    if link is not None and link.stopped_reason is not None:
+                        bridge_faulted = True
+                        print('Touch tracking: motor fault latched; start a new run after checking the board.', flush=True)
+                    bridge = bridge_target = None
+                    bridge_started = False
+
             def emit(row, image, frame, sequence, arrived, capture_metrics, processing_started, dropped):
                 """Freshness, planner, records and preview for one finished frame (both loop modes)."""
-                nonlocal count
+                nonlocal count, bridge, bridge_target, bridge_started, last_preview_s, last_target_s
                 row.update(sequence=sequence, capture_monotonic_s=arrived, skipped_frames=dropped,
                            simulation=pace is not None)
                 completed = time.monotonic()
@@ -1084,19 +1176,46 @@ def main():
                 row = fresh_state(row, completed, args.max_age_ms, frozen=repeated >= FROZEN_REPEATS)
                 row['capture_repeated_frames'] = repeated
                 row['capture_driver_monotonic_s'] = capture_metrics.get('driver_s')
-                if bridge:
+                if selection is not None:
+                    if not row['fresh']:
+                        selection.suspend()
+                        row['touch_candidates'] = []
+                    selected = row['selected']
+                    if selected is not None and not selection.is_current(selected):
+                        row = fresh_state(row, completed, args.max_age_ms, frozen=True)
+                        row.update(state='choosing', stale_reason='selection_cleared')
+                        selected = None
+                    if selected is not None:
+                        last_target_s = arrived
+                    elif row['fresh'] and 'touch_candidates' in row and selection.class_id() is None:
+                        selection.remember(row, frame)
+                    row['touch_target'] = selection.snapshot()
+                    if touch_serial:
+                        target_id = selected['logical_target_id'] if selected else None
+                        if bridge_target is not None and bridge_target != target_id:
+                            close_touch_bridge()
+                        if bridge is not None and target_id is not None and not bridge_started and selection.is_current(selected):
+                            bridge.start()
+                            bridge_target = target_id
+                            bridge_started = True
+                if bridge and (not touch_serial or bridge_started):
                     row['gimbal'] = bridge.update(row, time.monotonic())
                 row['capture_read_ms'] = capture_metrics['read_call_ms']
                 row['capture_grab_ms'] = capture_metrics.get('grab_ms')
                 row['capture_decode_ms'] = capture_metrics.get('decode_ms')
                 row['queue_wait_ms'] = (processing_started-arrived)*1000.
                 row['processing_completed_monotonic_s'] = completed
-                if preview and image is not None:  # tracker rows (--track-between) have no image
-                    preview.publish(image, row)
-                row['preview_completed_monotonic_s'] = time.monotonic()
-                row['preview_encode_publish_ms'] = (row['preview_completed_monotonic_s']-completed)*1000.
-                if probe:
-                    probe.result(row)
+                if preview:
+                    if selection is not None and completed - last_preview_s >= 1. / 15.:
+                        preview.publish(frame, row)
+                        last_preview_s = completed
+                    elif selection is None and image is not None:
+                        preview.publish(image, row)
+                if selection is None:
+                    row['preview_completed_monotonic_s'] = time.monotonic()
+                    row['preview_encode_publish_ms'] = (row['preview_completed_monotonic_s']-completed)*1000.
+                    if probe:
+                        probe.result(row)
                 records.write(json.dumps(row, allow_nan=False)+'\n')
                 records.flush()
                 diagnostic_requested = args.diagnostics_dir and (args.diagnostics_dir/'request').is_file()
@@ -1120,15 +1239,30 @@ def main():
                         count, dropped, count/(time.monotonic()-start), float(np.median(costs)), row['host_frame_age_ms']), flush=True)
             pending = None  # pipeline mode: (job, frame, sequence, arrived, capture_metrics, processing_started, dropped)
             infer_ema = prep_ema = 0.  # pipeline mode: smoothed inference and prepare durations, s
+            def finish_frame(job, result, arrived, metrics):
+                if selection is not None:
+                    job['touch_fresh'] = (time.monotonic() - arrived <= selection.max_age_s
+                                          and metrics.get('repeated_frames', 0) < FROZEN_REPEATS)
+                return processor.finish(job, *result)
+
             def finish_pending():
                 job, frame_, *meta = pending
-                row_, image_ = processor.finish(job, *processor.collect())
+                row_, image_ = finish_frame(job, processor.collect(), meta[1], meta[2])
                 if not row_.get('absorbed'):  # --track-between: a newer tracker row was already emitted
                     emit(row_, image_, frame_, *meta)
             try:
                 while not args.seconds or time.monotonic()-start < args.seconds:
+                    if touch_serial and bridge_started:
+                        now = time.monotonic()
+                        if now - last_target_s > selection.max_age_s:
+                            selection.suspend()
+                            close_touch_bridge()
+                        elif selection.tracking_id() != bridge_target:
+                            close_touch_bridge()
+                    if touch_serial and not bridge_faulted and bridge is None and selection.tracking_id() is not None:
+                        prepare_touch_bridge()
                     # --track-between polls so a finished detection is collected and the GPU refilled promptly.
-                    packet = reader.get(after, timeout=.004) if args.track_between else reader.get(after)
+                    packet = reader.get(after, timeout=.004) if args.track_between or selection else reader.get(after)
                     if packet is None:
                         if args.track_between and pending is not None and not processor.result_ready() \
                                 and not reader.ended:
@@ -1140,7 +1274,7 @@ def main():
                             if reader.error:
                                 raise RuntimeError(reader.error)
                             break
-                        if bridge:
+                        if bridge and (not touch_serial or bridge_started):
                             bridge.tick(time.monotonic())  # velocity path: stop when frames stop
                         continue
                     sequence, arrived, frame, capture_metrics = packet
@@ -1161,7 +1295,7 @@ def main():
                             pending = (job, frame, sequence, arrived, capture_metrics, processing_started, dropped)
                         if finished is not None:
                             (fjob, fframe, *fmeta), fresult = finished
-                            row, image = processor.finish(fjob, *fresult)
+                            row, image = finish_frame(fjob, fresult, fmeta[1], fmeta[2])
                             if not row.get('absorbed'):
                                 emit(row, image, fframe, *fmeta)
                         tracked = processor.track(frame, (arrived-start)*1000.)
@@ -1181,7 +1315,7 @@ def main():
                         pending = (job, frame, sequence, arrived, capture_metrics, processing_started, dropped)
                         if previous is not None:
                             pjob, pframe, *pmeta = previous
-                            row, image = processor.finish(pjob, *result)
+                            row, image = finish_frame(pjob, result, pmeta[1], pmeta[2])
                             emit(row, image, pframe, *pmeta)
                         # Just-in-time grab: read the next frame only when the GPU is about to be free, so the
                         # frame does not age while waiting for it (prepare takes prep_ema before submit).
@@ -1189,6 +1323,10 @@ def main():
                             wait = submitted + infer_ema - prep_ema - .003 - time.monotonic()
                             if wait > 0:
                                 time.sleep(min(wait, .2))
+                    elif selection is not None:
+                        job = processor.prepare(frame, (arrived-start)*1000.)
+                        row, image = finish_frame(job, processor.infer_now(job), arrived, capture_metrics)
+                        emit(row, image, frame, sequence, arrived, capture_metrics, processing_started, dropped)
                     else:
                         row, image = processor.process(frame, (arrived-start)*1000.)
                         emit(row, image, frame, sequence, arrived, capture_metrics, processing_started, dropped)

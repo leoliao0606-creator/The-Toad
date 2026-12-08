@@ -96,6 +96,11 @@ case "${TOAD_FLOW_ROI:-0}" in
   1) flow_args=(--flow-roi) ;;
   *) echo "TOAD_FLOW_ROI must be 0 or 1" >&2; exit 2 ;;
 esac
+case "${TOAD_TOUCH_SELECT:-0}" in
+  0) touch_args=() ;;
+  1) touch_args=(--touch-select) ;;
+  *) echo "TOAD_TOUCH_SELECT must be 0 or 1" >&2; exit 2 ;;
+esac
 # TOAD_GIMBAL: off | dry-run (plan only, no serial) | observe (read the pan angle; axis disabled,
 # ESTOP latched) | serial (ENABLE and send the active path). serial requires an explicit
 # TOAD_PAN_SIGN, measured first with observe.
@@ -150,7 +155,7 @@ exec python3 -u realtime.py --engine "models/${model}_${engine_size}.engine" \
   --fourcc MJPG --size "$capture_size" --fps 60 "${capture_args[@]}" --threshold "${TOAD_THRESHOLD:-0.5}" --status-interval-s "${TOAD_STATUS_S:-1}" \
   --pan-figure "${TOAD_PAN_FIGURE:-on}" \
   --opencv-threads "${TOAD_OPENCV_THREADS:-3}" \
-  "${pipeline_args[@]}" "${gpu_args[@]}" "${track_args[@]}" "${crop_args[@]}" \
+  "${pipeline_args[@]}" "${gpu_args[@]}" "${track_args[@]}" "${crop_args[@]}" "${touch_args[@]}" \
   --detector-blur-sigma "${TOAD_DETECTOR_BLUR_SIGMA:-0}" \
   --photo-profile calibrations/photo_estimates/photo_12mm.json \
   --photo-mapping center_crop --focal-mm 12 \

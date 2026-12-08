@@ -150,7 +150,7 @@ class FakeBoard(object):
             self._reply('POS {:.6f} 0 0 {:.5f} 0 0 {}00 {} NONE NONE'.format(
                 self.raw_angle - self.origin + wobble, self.velocity, int(self.enabled), self.fault))
         elif command == 'STATUS':
-            self._reply('STATUS 1 configured={} calibrated={} enabled={} mode={} fault={} velpid=0.4,8,0,1000 '
+            self._reply('STATUS 1 configured={} calibrated={} enabled={} mode={} fault={} sensor_ok=1 velpid=0.4,8,0,1000 '
                         'pospid=60,0,0,0 loop_us=140 i2c_errors=0'.format(
                             int(self.configured), int(self.calibrated), int(self.enabled), self.mode, self.fault))
         elif command == 'CAL':
@@ -211,6 +211,27 @@ def test_missing_saved_calibration_is_refused_without_running_cal(board):
         link_module.open_link('serial', '/dev/fake', driver_factory=board.factory)
     assert 'CAL 1' not in board.lines and 'ENABLE 1' not in board.lines
     assert board.lines[-1] == 'ESTOP'
+
+
+def test_target_recovery_keeps_motor_origin_and_waits_for_enable(board):
+    original = link_module.open_link('serial', '/dev/fake', driver_factory=board.factory)
+    original.close()
+    board.raw_angle = .6
+    previous_commands = len(board.lines)
+    resumed = link_module.open_link('serial', '/dev/fake', driver_factory=board.factory, resume=True)
+    try:
+        assert not board.enabled
+        assert board.lines[previous_commands:] == ['ESTOP', 'STATUS 1', 'CLEARSTOP']
+        resumed.start()
+        assert wait_until(lambda: resumed.feedback.snapshot()['position_rad'] == pytest.approx(.6))
+    finally:
+        resumed.close()
+
+
+def test_target_recovery_does_not_reconfigure_a_reset_board(board):
+    with pytest.raises(link_module.LinkError, match='Cannot resume'):
+        link_module.open_link('serial', '/dev/fake', driver_factory=board.factory, resume=True)
+    assert board.lines == ['ESTOP', 'STATUS 1', 'ESTOP']
 
 
 def test_serial_enables_at_start_and_sends_only_the_newest_line(board):

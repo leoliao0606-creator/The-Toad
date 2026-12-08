@@ -1,4 +1,4 @@
-"""Read-only local latest-result preview for the standalone Nano runner."""
+"""Local latest-result preview with an optional touch selector."""
 import base64
 from copy import deepcopy
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -9,7 +9,7 @@ import threading
 import time
 from urllib.parse import urlsplit, parse_qs
 import cv2
-from realtime import fresh_state
+from realtime import FROZEN_REPEATS, fresh_state
 
 
 class Server(ThreadingMixIn, HTTPServer):
@@ -18,21 +18,27 @@ class Server(ThreadingMixIn, HTTPServer):
 
 
 class Preview:
-    def __init__(self, port, max_age_ms):
+    def __init__(self, port, max_age_ms, selection=None):
         self.lock = threading.Lock()
         self.condition = threading.Condition(self.lock)
         self.row = None
         self.jpeg = None
         self.max_age_ms = max_age_ms
         self.probe = None
-        page = Path(__file__).with_name('live_preview.html').read_bytes()
+        self.selection = selection
+        page = Path(__file__).with_name('touch_preview.html' if selection else 'live_preview.html').read_bytes()
+        self.incoming = None
+        self.closed = False
+        self.encoder = None
         owner = self
         class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):
-                request_started = time.monotonic()
+            def local_request(self):
                 port = owner.server.server_address[1]
-                if (self.headers.get('Host') not in ('127.0.0.1:'+str(port), 'localhost:'+str(port))
-                        or self.headers.get('Sec-Fetch-Site') == 'cross-site'):
+                return (self.headers.get('Host') in ('127.0.0.1:'+str(port), 'localhost:'+str(port))
+                        and self.headers.get('Sec-Fetch-Site') != 'cross-site')
+
+            def do_GET(self):
+                if not self.local_request():
                     self.send_error(403)
                     return
                 parsed = urlsplit(self.path)
@@ -49,8 +55,18 @@ class Preview:
                         if after >= 0:
                             owner.condition.wait_for(lambda: owner.row is not None and owner.row['sequence'] != after, timeout=.5)
                         waited = time.monotonic()-wait_started
-                        row = fresh_state(owner.row, time.monotonic(), owner.max_age_ms) if owner.row else None
+                        row = owner.row
+                        if row is not None:
+                            frozen = row.get('capture_repeated_frames', 0) >= FROZEN_REPEATS
+                            row = fresh_state(row, time.monotonic(), owner.max_age_ms, frozen=frozen)
                         value = {'result': row, 'image_base64': owner.jpeg}
+                    if row is not None and selection is not None:
+                        row['touch_target'] = selection.snapshot()
+                        if row['selected'] is not None and not selection.is_current(row['selected']):
+                            row = fresh_state(row, time.monotonic(), owner.max_age_ms, frozen=True)
+                            row['stale_reason'] = 'selection_changed'
+                        if not row['fresh']:
+                            row['touch_candidates'] = []
                     value['server_wait_ms'] = waited*1000.
                     value['server_monotonic_s'] = time.monotonic()
                     payload, kind = json.dumps(value, allow_nan=False).encode(), 'application/json'
@@ -61,7 +77,39 @@ class Preview:
                 else:
                     self.send_error(404)
                     return
-                self.send_response(200)
+                self.respond(payload, kind)
+
+            def do_POST(self):
+                if selection is None or self.path != '/api/target':
+                    self.send_error(404)
+                    return
+                if (not self.local_request() or self.headers.get('Origin') != 'http://' + self.headers['Host']
+                        or self.headers.get_content_type() != 'application/json'):
+                    self.send_error(403)
+                    return
+                try:
+                    size = int(self.headers.get('Content-Length', '0'))
+                    if not 0 < size <= 256:
+                        raise ValueError('invalid request size')
+                    data = json.loads(self.rfile.read(size).decode('utf-8'))
+                    if not isinstance(data, dict):
+                        raise ValueError('invalid target request')
+                    if data.get('action') == 'clear':
+                        selection.clear()
+                        accepted = True
+                    elif (data.get('action') == 'choose' and type(data.get('sequence')) is int
+                          and type(data.get('index')) is int):
+                        accepted = selection.choose(data['sequence'], data['index'], time.monotonic())
+                    else:
+                        raise ValueError('invalid target request')
+                except (ValueError, UnicodeError):
+                    self.send_error(400)
+                    return
+                payload = json.dumps({'accepted': accepted}).encode()
+                self.respond(payload, 'application/json', 200 if accepted else 409)
+
+            def respond(self, payload, kind, status=200):
+                self.send_response(status)
                 self.send_header('Content-Type', kind)
                 self.send_header('Content-Length', str(len(payload)))
                 self.send_header('Cache-Control', 'no-store')
@@ -75,15 +123,41 @@ class Preview:
             def log_message(self, *args):
                 pass
         self.server = Server(('127.0.0.1', port), Handler)
+        if self.selection is not None:
+            self.encoder = threading.Thread(target=self.encode_latest, daemon=True)
+            self.encoder.start()
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
-        print('Read-only preview: http://127.0.0.1:{}'.format(self.server.server_address[1]), flush=True)
+        print('{}: http://127.0.0.1:{}'.format('Touch preview' if selection else 'Read-only preview',
+                                               self.server.server_address[1]), flush=True)
 
     def publish(self, image, row):
+        if self.selection is not None:
+            # Keep one pending image and its observations. Slow JPEG work never queues up on the control loop.
+            with self.condition:
+                self.incoming = (image, dict(row))
+                self.condition.notify_all()
+            return
+        self.encode(image, row)
+
+    def encode_latest(self):
+        while True:
+            with self.condition:
+                self.condition.wait_for(lambda: self.closed or self.incoming is not None)
+                if self.closed:
+                    return
+                image, row = self.incoming
+                self.incoming = None
+            height, width = image.shape[:2]
+            if width > 800:
+                image = cv2.resize(image, (800, int(round(height * 800. / width))), interpolation=cv2.INTER_AREA)
+            self.encode(image, row)
+
+    def encode(self, image, row):
         started = time.monotonic()
-        image = image.copy()
         selected = row['selected']
-        if selected:
+        if selected and self.selection is None:
+            image = image.copy()
             width, height = row['source_size']
             scales = (float(image.shape[1])/width, float(image.shape[0])/height)*2
             x1, y1, x2, y2 = [int(round(float(v*s))) for v, s in zip(selected['bbox'], scales)]
@@ -99,8 +173,15 @@ class Preview:
             self.row['preview_encode_publish_ms'] = (time.monotonic()-started)*1000.
             self.row['preview_completed_monotonic_s'] = time.monotonic()
             self.condition.notify_all()
+        if self.selection is not None and self.probe is not None:
+            self.probe.result(self.row)
 
     def close(self):
+        with self.condition:
+            self.closed = True
+            self.condition.notify_all()
+        if self.encoder is not None:
+            self.encoder.join(timeout=2.)
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=2.)

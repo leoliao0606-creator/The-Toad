@@ -440,7 +440,8 @@ class Link(object):
 
 
 def open_link(mode, port, axis=1, firmware_mode='POS', supply_v=12., pole_pairs=11, allow_weak=False,
-              rate_hz=30., log_path=None, driver_factory=None, gains=None, speed_rad_s=8., command_log_path=None):
+              rate_hz=30., log_path=None, driver_factory=None, gains=None, speed_rad_s=8., command_log_path=None,
+              resume=False):
     """Open and prepare the board; the axis is enabled only by Link.start() in serial mode.
 
     log_path: POS samples (.motor.jsonl); command_log_path: acknowledged TARGET lines (serial mode only).
@@ -456,11 +457,21 @@ def open_link(mode, port, axis=1, firmware_mode='POS', supply_v=12., pole_pairs=
         from stm32h7_driver import GimbalDriver as driver_factory
     driver = connect(driver_factory, port)  # MotorLink sends ESTOP and waits for OK ESTOP
     try:
-        prepare_without_motion(driver, axis, supply_v, pole_pairs, allow_weak)
-        if mode == 'serial':
-            driver.setup_axis(axis, supply=supply_v, pole_pairs=pole_pairs, allow_weak=allow_weak,
-                              mode=firmware_mode, enable=False, recalibrate=False, speed=speed_rad_s,
-                              velocity_pi=tuple(gains['velocity_pi']), position_p=gains['position_p'])
+        if resume:
+            # Keep the origin and soft limits from the original run. A rebooted
+            # board has lost its configuration and needs a new explicit run.
+            state = driver.status(axis)
+            required = {'configured': '1', 'calibrated': '1', 'enabled': '0',
+                        'fault': 'ESTOP', 'mode': firmware_mode, 'sensor_ok': '1'}
+            if mode != 'serial' or any(state.get(key) != value for key, value in required.items()):
+                raise LinkError('Cannot resume the prepared axis. Check the board and start a new run.')
+            driver.command('CLEARSTOP')
+        else:
+            prepare_without_motion(driver, axis, supply_v, pole_pairs, allow_weak)
+            if mode == 'serial':
+                driver.setup_axis(axis, supply=supply_v, pole_pairs=pole_pairs, allow_weak=allow_weak,
+                                  mode=firmware_mode, enable=False, recalibrate=False, speed=speed_rad_s,
+                                  velocity_pi=tuple(gains['velocity_pi']), position_p=gains['position_p'])
         return Link(driver, axis, mode, port, firmware_mode if mode == 'serial' else None, rate_hz, log_path,
                     gains if mode == 'serial' else None, command_log_path)
     except BaseException:

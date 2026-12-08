@@ -17,17 +17,18 @@
 #   1080p    the original 1080p chain: 640x384 engine, sequential, BoT-SORT, host timestamps, 130 ms
 #   observe  tuned, but the motor stays disabled and only the pan angle is read (calibration)
 #   detect   tuned vision with no motor and no serial port (check detection and the status line)
+#   touch    live touchscreen object selection and tracking, with no motor or serial port
 # nano_live.sh on the laptop runs a preset over SSH and copies the results; with no preset it runs tuned.
 #
 #   --calibrate   first tune the motor PID with the camera mounted (pid_calibrate.py, about a minute of
 #                 steps up to 12 deg), save it to calibrations/pid_axis1.json and run with it
 #   --saved-pid   run with the gains saved by the last --calibrate, without moving to calibrate
 #   --print       show the settings and the equivalent full command without running anything
-# A variable you set yourself wins over the preset and the calibration:  TOAD_THRESHOLD=0.5 bash run_live.sh tuned
+# For most settings, a variable you set yourself wins:  TOAD_THRESHOLD=0.5 bash run_live.sh tuned
 set -euo pipefail
 script="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$script")"
-usage() { sed -n '2,26p' "$script" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,27p' "$script" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 preset="${1:-}"
 [ -n "$preset" ] || usage
 shift
@@ -114,6 +115,8 @@ case "$preset" in
   observe) default TOAD_GIMBAL observe; rig; low_latency; default TOAD_PAN_CORRECTION_GAIN 0.45
            fast_path; fixes; measured_pid ;;
   detect)  default TOAD_GIMBAL off; low_latency; default TOAD_PAN_CORRECTION_GAIN 0.45; fast_path; fixes ;;
+  touch)   export TOAD_GIMBAL=off TOAD_TOUCH_SELECT=1 TOAD_FLOW_ROI=0
+           low_latency; default TOAD_PAN_CORRECTION_GAIN 0.45; fast_path; fixes ;;
   *) echo "Unknown preset '$preset'" >&2; usage ;;
 esac
 if [ "$pid" = calibrate ] && [ "$TOAD_GIMBAL" != serial ]; then

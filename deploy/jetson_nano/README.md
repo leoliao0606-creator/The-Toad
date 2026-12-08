@@ -473,3 +473,59 @@ Sources: [NVIDIA JetPack 4.6.1](https://developer.nvidia.com/embedded/jetpack-sd
 [Ultralytics export options](https://docs.ultralytics.com/modes/export/), and the
 installed Ultralytics 8.4.102 exporter, which disables end-to-end mode for
 TensorRT versions below 8.5 due to the Mod operator.
+
+## Touch target selection
+
+Sync this checkout from the laptop with `bash scripts/sync_nano.sh`. Connect the GH5 capture card to the Nano.
+If the touchscreen is on the Nano, connect HDMI for the picture and USB for touch. On the Nano, run:
+
+```bash
+cd ~/toad_desktop
+bash run_live.sh touch
+```
+
+Wait for `Touch preview: http://127.0.0.1:8878`, then open that address in a browser on the touchscreen
+and press F11 for full screen. The live image fills the screen with a centered crop when the aspect
+ratios differ. The **Choose again** button appears in the lower right after you pick an object.
+The `touch` preset uses the same vision settings as `tuned` and keeps the motor and serial port off.
+The capture card must negotiate 1280×720 MJPG at 60 fps with two V4L2 buffers. The preset uses the existing YOLO26s
+448×256 full-frame engine and 256×256 crop engine under `models/`.
+If auto-detection cannot find the capture card, pass its image node with `bash run_live.sh touch /dev/videoX`.
+
+If the touchscreen is still connected to the laptop, keep the browser there and forward the Nano's
+local preview over SSH. Start the preset in one terminal and open the same address in the laptop
+browser. Use the Nano SSH alias that works for your connection.
+
+```bash
+ssh -t -F ~/.ssh/toad_nano_config -o ExitOnForwardFailure=yes -L 8878:127.0.0.1:8878 toad-nano 'cd ~/toad_desktop && bash run_live.sh touch'
+```
+
+- **Choose:** The preview shows the existing YOLO engine's COCO detections above the preset's confidence
+  threshold. Tap a box. The server checks the displayed frame and confirms a unique continuation of
+  that detection before treating it as the target.
+- **Track:** The selected object's box stays on screen. YOLO updates the selected class and the existing
+  template tracker follows the object on newer frames. The tuned presets can use the existing crop
+  engine once a target is selected. JPEG preview work runs separately from tracking.
+- **Search:** A missed or ambiguous detection keeps the current target number and switches back to
+  full-frame detection. During the search the preview omits the tracking box and the planner gets
+  no position for that target. Any sufficiently distinct object of the selected class can be matched
+  against its stored color and edge appearance. The best match must stand apart from other candidates
+  and known distractors in two consecutive detections before tracking resumes with the same number.
+  Person matching compares the central upper body and a wider view. Separated person detections
+  supply the appearance history so overlapping players contribute less background and clothing mix.
+  Appearance is kept in memory for the current selection. A large change of pose or lighting, a very
+  small object, or nearly identical objects can leave the tracker searching.
+- **Choose again:** Tap the button at any time to discard the current selection and its appearance
+  history. A new choice gets a new target number.
+
+After verifying the screen and selection with `touch`, use the rig's existing motor setup with
+`TOAD_TOUCH_SELECT=1 bash run_live.sh tuned`. This prepares the serial link while choosing and enables
+the axis only after a fresh target is confirmed. The axis stops while searching. Each resumed
+serial session keeps the original pan zero and writes separate `.touch-N.motor.jsonl` and
+`.touch-N.commands.jsonl` logs. A motor fault requires a new run. Use `TOAD_GIMBAL=dry-run` to inspect
+the proposed pan commands without opening the serial link.
+
+The supplied engines recognize the 80 COCO classes, including person, sports ball, bottle, cup, book
+and backpack. They recognize objects they detect confidently in the camera view. A particular object
+outside those classes needs a different detector or an added trained class. Choosing a person
+selects the full person box.
