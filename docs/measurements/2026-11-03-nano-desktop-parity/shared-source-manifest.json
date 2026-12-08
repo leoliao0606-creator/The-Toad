@@ -1,0 +1,42 @@
+{
+  "original_shared_source_sha256": {
+    "types.py": "4e0500e0d0831b77a662ca9479f97d5ee9de27a45c81ec767e4cdc3bbe6a7d10",
+    "geometry.py": "1a7063b81ed452405fad0657147b15524b6edde5adfd91b11d180f0405ff1a80",
+    "selection.py": "6becc5109b8c7dc67592a2bb021b548168558de7fb311a5ec06624dfe35ca532",
+    "motion.py": "cc2cad233a57c9b0a7926f5b3a5f4eb7907f2ca5c156bea1f4cd12b4a9766f8e",
+    "motion_overlay.py": "94bfc340091daa7e3807acb602b9308f62680f78b3d502d3ef6ad247605affd3",
+    "angular_motion.py": "179ac68d6b5cfbe48df25c07deaee15b1406e8861906467bd5361eaec98ff2dc",
+    "photo_calibration.py": "42c8a1612defe0b74c514c058da81582bfdb432e47b45f1e8439b32735a2c3d1",
+    "viewer_engine.py": "83f7ac7bff0692c47f1bd13273d3096d42e79e880d65d1387c8e9929421c1241",
+    "viewer.py": "c46160c313412e4ef7e93a1f10a6b1220ca4cc28a011870dd5d86a8c29fc8a08",
+    "benchmark.py": "ee308f7a325f194c6495c51674381db17aaf6af42809eeafa5e43da07c73ce4e",
+    "devices.py": "97de432f2f766cb1e5a58813682db066d38cbf16d19d2aba0588810e711f3f49"
+  },
+  "frontend_sha256": {
+    "viewer.js": "80914ea60750abe6fba7c4a4ffe47d1021233537724455161ca571efd80e857a",
+    "index.html": "97465799be25d00658e2269b530233cc2d28fd11b4c4b4a31a3f84cf39285e21",
+    "viewer.css": "59ae154953d30eb9c41023b70d91b11df9ae75ba44f8bde77232569d7dee2b3f"
+  },
+  "model_source_sha256": "646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b",
+  "source_video_sha256": "24ea5600436252c4e08cbbf0b59f05757dfa0f101cd87adee9af25bbecc75479",
+  "dataclasses_wheel_sha256": "0201d89fa866f68c8ebd9d08ee6ff50c0b255f8ec63a71c16fda7af82bb887bf",
+  "adaptations": [
+    "Python 3.6 syntax and official dataclasses 0.8 backport",
+    "TensorRT-only backend/device catalog; same BoT-SORT parameters",
+    "HTTPServer + ThreadingMixIn replaces Python 3.7 ThreadingHTTPServer",
+    "Integer rounding normalizes NumPy 1.13 coordinate types for OpenCV drawing",
+    "Optional pixel-verified lossless desktop proxy; original source coordinates retained",
+    "str.removeprefix replaced by equivalent helper"
+  ],
+  "input_shape": [
+    1,
+    3,
+    544,
+    960
+  ],
+  "source_resize": {
+    "width": 960,
+    "interpolation": "cv2.INTER_AREA"
+  },
+  "claim": "Shared application semantics, not bit-identical GPU arithmetic or equal hardware speed"
+}

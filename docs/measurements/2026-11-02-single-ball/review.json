@@ -1,0 +1,348 @@
+{
+  "scope": "Real-video policy and UI verification; not physical-ball identity, detector accuracy or angular ground truth",
+  "original_live_snapshot": {
+    "frame_id": 136,
+    "state": "lost",
+    "selected": null,
+    "detections": [
+      {
+        "bbox": [
+          1751.9287109375,
+          590.4016723632812,
+          2102.768798828125,
+          945.0842895507812
+        ],
+        "center_px": [
+          1927.3487548828125,
+          767.7429809570312
+        ],
+        "confidence": 0.9328736662864685,
+        "label": "sports ball",
+        "track_id": 12,
+        "identity_id": null
+      }
+    ],
+    "motion": {
+      "status": "expired",
+      "reason": "observation_gap_exceeded",
+      "center_px": null,
+      "velocity_px_s": null,
+      "speed_px_s": null,
+      "spread_px": null,
+      "age_ms": 967.6333333333332,
+      "track_id": 5,
+      "identity_id": null,
+      "label": "sports ball",
+      "model": "constant_velocity_kalman",
+      "coordinate_system": "source_image_pixels",
+      "prediction_horizon_ms": 500.0,
+      "physical_speed_m_s": null,
+      "control_eligible": false
+    }
+  },
+  "fresh_replay": {
+    "command": ".venv/bin/python -m toad_vision.benchmark --video ../test_footage_1/close_up_attack.mp4 --config configs/yolo26s_ball_botsort.json --output results/single_ball_review/replay --max-frames 180 --device 0",
+    "source": {
+      "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/test_footage_1/close_up_attack.mp4",
+      "sha256": "ef2677bb13ba67ba7712395669884e40dc242e09ce2c84fcbbbceb04c4bb0231",
+      "bytes": 138955508,
+      "width": 3840,
+      "height": 2160,
+      "nominal_fps": 29.97002997002997,
+      "declared_frame_count": 555
+    },
+    "artifacts": {
+      "model": {
+        "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "sha256": "646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b"
+      },
+      "tracker": {
+        "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "sha256": "416d8a2434f1dd619de4c673b0a10653826276c357359aa8c2d389deca92298c"
+      }
+    },
+    "loaded_config": {
+      "backend": "yolo",
+      "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+      "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+      "device": "0",
+      "width": 960,
+      "imgsz": 960,
+      "confidence": 0.1,
+      "classes": [
+        32
+      ],
+      "evaluation_label": "sports ball",
+      "target_selection": {
+        "mode": "single_ball",
+        "min_confidence": 0.7
+      },
+      "opencv_threads": 1
+    },
+    "target_selection": {
+      "mode": "single_ball",
+      "min_confidence": 0.7,
+      "logical_target_id": "B1",
+      "candidate_policy": "highest_confidence_per_frame",
+      "identity_basis": "operator_single_ball_assumption",
+      "identity_verified": false
+    },
+    "frames_checked": 180,
+    "all_qualified_frames_selected": true,
+    "reconstructed_policy_matches_log": true,
+    "strict_lost_but_single_ball_tracking_count": 68,
+    "examples": [
+      {
+        "frame_id": 36,
+        "strict_state": "lost",
+        "single_ball_state": "tracking",
+        "raw_track": 9,
+        "score": 0.7796099185943604
+      },
+      {
+        "frame_id": 37,
+        "strict_state": "lost",
+        "single_ball_state": "tracking",
+        "raw_track": 9,
+        "score": 0.879647970199585
+      },
+      {
+        "frame_id": 38,
+        "strict_state": "lost",
+        "single_ball_state": "tracking",
+        "raw_track": 9,
+        "score": 0.9130062460899353
+      },
+      {
+        "frame_id": 47,
+        "strict_state": "lost",
+        "single_ball_state": "tracking",
+        "raw_track": 9,
+        "score": 0.78544682264328
+      },
+      {
+        "frame_id": 49,
+        "strict_state": "lost",
+        "single_ball_state": "tracking",
+        "raw_track": 9,
+        "score": 0.8351117968559265
+      },
+      {
+        "frame_id": 50,
+        "strict_state": "lost",
+        "single_ball_state": "tracking",
+        "raw_track": 9,
+        "score": 0.873848557472229
+      },
+      {
+        "frame_id": 56,
+        "strict_state": "lost",
+        "single_ball_state": "tracking",
+        "raw_track": 20,
+        "score": 0.8391908407211304
+      },
+      {
+        "frame_id": 76,
+        "strict_state": "lost",
+        "single_ball_state": "tracking",
+        "raw_track": 26,
+        "score": 0.8988199234008789
+      },
+      {
+        "frame_id": 77,
+        "strict_state": "lost",
+        "single_ball_state": "tracking",
+        "raw_track": 26,
+        "score": 0.7995774745941162
+      },
+      {
+        "frame_id": 78,
+        "strict_state": "lost",
+        "single_ball_state": "tracking",
+        "raw_track": 26,
+        "score": 0.8451005816459656
+      },
+      {
+        "frame_id": 101,
+        "strict_state": "lost",
+        "single_ball_state": "tracking",
+        "raw_track": 36,
+        "score": 0.862046480178833
+      },
+      {
+        "frame_id": 102,
+        "strict_state": "lost",
+        "single_ball_state": "tracking",
+        "raw_track": 36,
+        "score": 0.9294811487197876
+      }
+    ],
+    "frame_136": {
+      "state": "tracking",
+      "selected": {
+        "bbox": [
+          1751.9287109375,
+          590.4016723632812,
+          2102.768798828125,
+          945.0842895507812
+        ],
+        "center_px": [
+          1927.3487548828125,
+          767.7429809570312
+        ],
+        "confidence": 0.9328736662864685,
+        "label": "sports ball",
+        "track_id": 43,
+        "identity_id": null,
+        "logical_target_id": "B1"
+      },
+      "motion": {
+        "status": "observed",
+        "reason": "observation",
+        "center_px": [
+          1927.3487548828125,
+          767.7429809570312
+        ],
+        "velocity_px_s": [
+          -1180.0503287925944,
+          2847.285610552256
+        ],
+        "speed_px_s": 3082.134670409689,
+        "spread_px": [
+          6.3771119501776266,
+          6.3771119501776266
+        ],
+        "age_ms": 0,
+        "track_id": 43,
+        "identity_id": null,
+        "label": "sports ball",
+        "model": "constant_velocity_kalman",
+        "coordinate_system": "source_image_pixels",
+        "prediction_horizon_ms": 500.0,
+        "physical_speed_m_s": null,
+        "control_eligible": false,
+        "filtered_center_px": [
+          1921.4952000776734,
+          742.2658230036114
+        ],
+        "estimate_timestamp_ms": 4537.866666666667,
+        "logical_target_id": "B1"
+      }
+    },
+    "frame_136_box_equals_original": true,
+    "frame_136_score_equals_original": true,
+    "note": "Original live session and fresh replay have different tracker histories. Policy comparison uses identical fresh-replay detections for both selectors.",
+    "code_sha256": {
+      "toad_vision/__init__.py": "3cb00c9476eaa5197ad8acc233f7c897721de534c4dca4f0559979541fbee34e",
+      "toad_vision/angular_motion.py": "1db86544329a31e52f5e3dca0e3b74f1f923ab8cc6194ad18034db51a657eec6",
+      "toad_vision/backends.py": "0e2fad20303a30ee955237db89122349e35bec1e3fd86db787e5f107fc712c71",
+      "toad_vision/benchmark.py": "ee308f7a325f194c6495c51674381db17aaf6af42809eeafa5e43da07c73ce4e",
+      "toad_vision/calibration.py": "998faae4ef8956da413a83883b8c76b9351a24c653a6af99e57aecfd99007a57",
+      "toad_vision/devices.py": "97de432f2f766cb1e5a58813682db066d38cbf16d19d2aba0588810e711f3f49",
+      "toad_vision/geometry.py": "f419d1264441f04b1a1457da43c9d841cd01273ee5e6d7cf5fc826cef8cb2611",
+      "toad_vision/identity.py": "c7ed7f8bc65f05e5389a4523a101a315819e452777f0514f86be5c917e7e6e99",
+      "toad_vision/inventory.py": "997dcb4e1a6082d813925015e3fd32ab7980c1c8a80adda9e957726cca8343ac",
+      "toad_vision/metrics.py": "68138db777b40f8bc126b7c7c259fc9241c6ad319f40882cab351bf2f9be1843",
+      "toad_vision/motion.py": "cc2cad233a57c9b0a7926f5b3a5f4eb7907f2ca5c156bea1f4cd12b4a9766f8e",
+      "toad_vision/motion_overlay.py": "94bfc340091daa7e3807acb602b9308f62680f78b3d502d3ef6ad247605affd3",
+      "toad_vision/selection.py": "893ba8fdfa0078d9760ae3a5889c0490464ba1802629538dd46da84ae393bd5b",
+      "toad_vision/types.py": "4e0500e0d0831b77a662ca9479f97d5ee9de27a45c81ec767e4cdc3bbe6a7d10",
+      "toad_vision/video.py": "2f2cf0d59032bfb819d03c384604bb08c2172df9adb5012d4b2e782d927576d3",
+      "toad_vision/viewer.py": "c46160c313412e4ef7e93a1f10a6b1220ca4cc28a011870dd5d86a8c29fc8a08",
+      "toad_vision/viewer_engine.py": "a5c8c1818c40ea75439a7d7cb3c91cdc0fbc62d2c696957d3eb3c2953caa3de2",
+      "pyproject.toml": "1bbcc640d7bab017fb5ed710b1bde882941403916fc5fac3ae6faa864462075c"
+    }
+  },
+  "tests": {
+    "command": ".venv/bin/python -m pytest -q",
+    "result": "297 passed in 2.69s"
+  },
+  "browser": {
+    "scope": "Actual-video selection/UI behavior; no physical identity or accuracy validation",
+    "source": "close_up_attack.mp4",
+    "backend": "yolo26s_ball_botsort",
+    "actual_device": "CUDA 0",
+    "policy": {
+      "mode": "single_ball",
+      "min_confidence": 0.7,
+      "logical_target_id": "B1",
+      "candidate_policy": "highest_confidence_per_frame",
+      "identity_basis": "operator_single_ball_assumption",
+      "identity_verified": false
+    },
+    "frames_checked": 137,
+    "selected_backend_track_ids": [
+      null,
+      9,
+      20,
+      26,
+      36,
+      43
+    ],
+    "final_frame": {
+      "frame_id": 136,
+      "state": "tracking",
+      "selected": {
+        "bbox": [
+          1751.9287109375,
+          590.4016723632812,
+          2102.768798828125,
+          945.0842895507812
+        ],
+        "center_px": [
+          1927.3487548828125,
+          767.7429809570312
+        ],
+        "confidence": 0.9328736662864685,
+        "label": "sports ball",
+        "track_id": 43,
+        "identity_id": null,
+        "logical_target_id": "B1"
+      },
+      "motion_status": "observed",
+      "velocity_px_s": [
+        -1180.0503287925944,
+        2847.285610552256
+      ]
+    },
+    "playback_advanced_to_frame": 3,
+    "tested_viewport_widths": [
+      1600,
+      800,
+      360
+    ],
+    "browser_errors": []
+  },
+  "environment": {
+    "python": "3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]",
+    "platform": "Linux-6.12.113+deb13-amd64-x86_64-with-glibc2.41",
+    "opencv": "4.14.0",
+    "numpy": "2.5.2"
+  },
+  "final_code_sha256": {
+    "toad_vision/__init__.py": "3cb00c9476eaa5197ad8acc233f7c897721de534c4dca4f0559979541fbee34e",
+    "toad_vision/angular_motion.py": "1db86544329a31e52f5e3dca0e3b74f1f923ab8cc6194ad18034db51a657eec6",
+    "toad_vision/backends.py": "0e2fad20303a30ee955237db89122349e35bec1e3fd86db787e5f107fc712c71",
+    "toad_vision/benchmark.py": "ee308f7a325f194c6495c51674381db17aaf6af42809eeafa5e43da07c73ce4e",
+    "toad_vision/calibration.py": "998faae4ef8956da413a83883b8c76b9351a24c653a6af99e57aecfd99007a57",
+    "toad_vision/devices.py": "97de432f2f766cb1e5a58813682db066d38cbf16d19d2aba0588810e711f3f49",
+    "toad_vision/geometry.py": "f419d1264441f04b1a1457da43c9d841cd01273ee5e6d7cf5fc826cef8cb2611",
+    "toad_vision/identity.py": "c7ed7f8bc65f05e5389a4523a101a315819e452777f0514f86be5c917e7e6e99",
+    "toad_vision/inventory.py": "997dcb4e1a6082d813925015e3fd32ab7980c1c8a80adda9e957726cca8343ac",
+    "toad_vision/metrics.py": "68138db777b40f8bc126b7c7c259fc9241c6ad319f40882cab351bf2f9be1843",
+    "toad_vision/motion.py": "cc2cad233a57c9b0a7926f5b3a5f4eb7907f2ca5c156bea1f4cd12b4a9766f8e",
+    "toad_vision/motion_overlay.py": "94bfc340091daa7e3807acb602b9308f62680f78b3d502d3ef6ad247605affd3",
+    "toad_vision/selection.py": "893ba8fdfa0078d9760ae3a5889c0490464ba1802629538dd46da84ae393bd5b",
+    "toad_vision/types.py": "4e0500e0d0831b77a662ca9479f97d5ee9de27a45c81ec767e4cdc3bbe6a7d10",
+    "toad_vision/video.py": "2f2cf0d59032bfb819d03c384604bb08c2172df9adb5012d4b2e782d927576d3",
+    "toad_vision/viewer.py": "c46160c313412e4ef7e93a1f10a6b1220ca4cc28a011870dd5d86a8c29fc8a08",
+    "toad_vision/viewer_engine.py": "a5c8c1818c40ea75439a7d7cb3c91cdc0fbc62d2c696957d3eb3c2953caa3de2",
+    "pyproject.toml": "1bbcc640d7bab017fb5ed710b1bde882941403916fc5fac3ae6faa864462075c"
+  },
+  "asset_sha256": {
+    "src/toad_vision/viewer_assets/viewer.js": "4f631ec5e1d3f7e0935776f565fed59c3ba6d0e5d40d40a1f52dcd6722211a2a",
+    "src/toad_vision/viewer_assets/index.html": "a52ca62a643e866ba30ed0076a93e231a9dc57fdb79256bb4b547d16ca62b8ac",
+    "src/toad_vision/viewer_assets/viewer.css": "f3d8a8e58620cecfc07226c935ec04b0004d2acef6952e87794c812fba53ee21"
+  },
+  "checker_sha256": "cd8eb5fab9bc27c31d89102eefc6fe537b21d361380b21d9b6125dac6d04c323"
+}

@@ -1,0 +1,346 @@
+{
+  "desktop": {
+    "status": "complete",
+    "frames": 690,
+    "selected_frames": 483,
+    "angular_frames": 461,
+    "wall_seconds": 26.72252843000024,
+    "offline_fps": 25.820909941492157,
+    "source": {
+      "path": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/test_footage_1/P1014364.MP4",
+      "sha256": "24ea5600436252c4e08cbbf0b59f05757dfa0f101cd87adee9af25bbecc75479",
+      "width": 3840,
+      "height": 2160,
+      "avg_frame_rate": 29.97002997002997,
+      "frame_count": 690,
+      "focal_mm": 12.0
+    },
+    "config": {
+      "backend": "yolo",
+      "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+      "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+      "device": "0",
+      "width": 960,
+      "imgsz": 960,
+      "confidence": 0.1,
+      "classes": [
+        32
+      ],
+      "evaluation_label": "sports ball",
+      "target_selection": {
+        "mode": "single_ball",
+        "min_confidence": 0.5
+      },
+      "opencv_threads": 1
+    },
+    "backend_metadata": {
+      "backend": "yolo",
+      "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+      "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+      "device": "0",
+      "requested_device": "0",
+      "classes": [
+        32
+      ],
+      "imgsz": 960,
+      "confidence": 0.1,
+      "timing_scope": "coupled_detection_tracking",
+      "identity_verified": false
+    },
+    "calibration": {
+      "approximate": true,
+      "validation_level": "photo_estimate",
+      "interpolated": false,
+      "focal_mm": 12.0,
+      "capture_mode": "photo_estimate_center_crop_3840x2160",
+      "capture_match": "unverified_photo_to_video_assumption",
+      "mapping": "center_crop",
+      "assumed_crop": [
+        0,
+        486,
+        5184,
+        2916
+      ],
+      "source_image_size": [
+        5184,
+        3888
+      ],
+      "video_image_size": [
+        3840,
+        2160
+      ],
+      "usable_image_count": 8,
+      "fit_rms_px": 1.7582284364347427,
+      "fit_image_size": [
+        5184,
+        3888
+      ],
+      "effective_K": [
+        [
+          2797.8327960704705,
+          0.0,
+          1907.4215407750435
+        ],
+        [
+          0.0,
+          2804.5511278791864,
+          1103.6505563826502
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "distortion": [
+        -0.042662045209427985,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "photo_provenance": {
+        "source_name": "calibration_results/12mm/calibration.json",
+        "source_sha256": "f233c3828bc800e3b805c81dcb38738885d3d5ea730635b96eb0e648900bcfca",
+        "source_model": "radial1",
+        "square_size_mm": 24.0,
+        "status": "measured_still_fit_not_validated_video_calibration"
+      },
+      "zoom_compensated": false,
+      "focal_basis": "fixed_photo_endpoint_assumed",
+      "assumptions": [
+        "Focal length is assumed constant at the selected metadata snapshot or endpoint.",
+        "Photo-to-video mapping uses unverified center_crop and continuous pixel coordinates.",
+        "Focus, stabilization and camera processing differences are not compensated."
+      ],
+      "sha256": "c5527345c6bb7a503e8c335e8e2e2f8917a6d018339ccc44dad7f4ebdfc83683",
+      "hash_scope": "canonical_photo_profile_and_video_adaptation",
+      "name": "12 mm photo fit (8 views)",
+      "profile_id": "photo_12mm",
+      "video_id": "490bb6977759ec72",
+      "origin": "configured_source_hash_binding",
+      "artifact_sha256": "c0e9fbe1304739ac17d2930a9070ba0379fafcf2c21c799fe4e6d497816162bd",
+      "source_video_sha256": "24ea5600436252c4e08cbbf0b59f05757dfa0f101cd87adee9af25bbecc75479"
+    },
+    "scope": "Sequential shared viewer, decoder, inference, tracking, geometry, pair JPEG and saved artifacts; not camera latency"
+  },
+  "nano": {
+    "status": "complete",
+    "frames": 690,
+    "selected_frames": 481,
+    "angular_frames": 457,
+    "wall_seconds": 266.8815265739995,
+    "offline_fps": 2.5854168658941648,
+    "source": {
+      "path": "/home/toad/toad_desktop/videos/P1014364.MP4",
+      "sha256": "24ea5600436252c4e08cbbf0b59f05757dfa0f101cd87adee9af25bbecc75479",
+      "width": 3840,
+      "height": 2160,
+      "avg_frame_rate": 29.97002997002997,
+      "frame_count": 690,
+      "focal_mm": 12.0
+    },
+    "config": {
+      "backend": "yolo",
+      "model": "/home/toad/toad_desktop/models/yolo26s.engine",
+      "tracker": "/home/toad/toad_desktop/configs/ball_botsort.json",
+      "device": "0",
+      "width": 960,
+      "imgsz": 960,
+      "confidence": 0.1,
+      "classes": [
+        32
+      ],
+      "evaluation_label": "sports ball",
+      "target_selection": {
+        "mode": "single_ball",
+        "min_confidence": 0.5
+      },
+      "opencv_threads": 1
+    },
+    "backend_metadata": {
+      "device": "0",
+      "backend": "TensorRT YOLO26s + BoT-SORT",
+      "input_shape": [
+        544,
+        960
+      ],
+      "identity_verified": false,
+      "engine_build": {
+        "tensorrt": "8.2.1.8",
+        "architecture": "aarch64",
+        "onnx_sha256": "34c2376f1d55edf2aa3a040f5c269f7247ee6e4ead73b21a28cb96793d8d84c2",
+        "engine_sha256": "b0be25b51196d6de339e0b7c22129bfbe5a76c802795cd3e89a7e1f8fa67a9dc",
+        "workspace_mib": 128,
+        "imgsz": 960,
+        "fp16_enabled": true,
+        "input_shape": [
+          1,
+          3,
+          544,
+          960
+        ],
+        "note": "Workspace is not a cap on total host/device memory."
+      },
+      "engine_sha256": "b0be25b51196d6de339e0b7c22129bfbe5a76c802795cd3e89a7e1f8fa67a9dc"
+    },
+    "calibration": {
+      "approximate": true,
+      "validation_level": "photo_estimate",
+      "interpolated": false,
+      "focal_mm": 12.0,
+      "capture_mode": "photo_estimate_center_crop_3840x2160",
+      "capture_match": "unverified_photo_to_video_assumption",
+      "mapping": "center_crop",
+      "assumed_crop": [
+        0,
+        486,
+        5184,
+        2916
+      ],
+      "source_image_size": [
+        5184,
+        3888
+      ],
+      "video_image_size": [
+        3840,
+        2160
+      ],
+      "usable_image_count": 8,
+      "fit_rms_px": 1.7582284364347427,
+      "fit_image_size": [
+        5184,
+        3888
+      ],
+      "effective_K": [
+        [
+          2797.8327960704705,
+          0.0,
+          1907.4215407750435
+        ],
+        [
+          0.0,
+          2804.5511278791864,
+          1103.6505563826502
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "distortion": [
+        -0.042662045209427985,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "photo_provenance": {
+        "source_name": "calibration_results/12mm/calibration.json",
+        "source_sha256": "f233c3828bc800e3b805c81dcb38738885d3d5ea730635b96eb0e648900bcfca",
+        "source_model": "radial1",
+        "square_size_mm": 24.0,
+        "status": "measured_still_fit_not_validated_video_calibration"
+      },
+      "zoom_compensated": false,
+      "focal_basis": "fixed_photo_endpoint_assumed",
+      "assumptions": [
+        "Focal length is assumed constant at the selected metadata snapshot or endpoint.",
+        "Photo-to-video mapping uses unverified center_crop and continuous pixel coordinates.",
+        "Focus, stabilization and camera processing differences are not compensated."
+      ],
+      "sha256": "c5527345c6bb7a503e8c335e8e2e2f8917a6d018339ccc44dad7f4ebdfc83683",
+      "hash_scope": "canonical_photo_profile_and_video_adaptation",
+      "name": "12 mm photo fit (8 views)",
+      "profile_id": "photo_12mm",
+      "video_id": "94e19360526389e9",
+      "origin": "configured_source_hash_binding",
+      "artifact_sha256": "c0e9fbe1304739ac17d2930a9070ba0379fafcf2c21c799fe4e6d497816162bd",
+      "source_video_sha256": "24ea5600436252c4e08cbbf0b59f05757dfa0f101cd87adee9af25bbecc75479"
+    },
+    "scope": "Sequential shared viewer, decoder, inference, tracking, geometry, pair JPEG and saved artifacts; not camera latency"
+  },
+  "input_preprocessing": {
+    "source_name": "P1014364.MP4",
+    "source_sha256": "24ea5600436252c4e08cbbf0b59f05757dfa0f101cd87adee9af25bbecc75479",
+    "proxy": "videos/P1014364.desktop_ffv1.avi",
+    "proxy_sha256": "d402a7f3bdd54aeebcda6e095f627126f77fdce9f9864e675a6d78d523ecae98",
+    "source_size": [
+      3840,
+      2160
+    ],
+    "pixel_size": [
+      960,
+      540
+    ],
+    "fps": 29.97002997002997,
+    "frames": 690,
+    "method": "Desktop OpenCV INTER_AREA resize; lossless RGB FFV1; no inference performed"
+  },
+  "comparison": {
+    "presence_agreement_frames": 688,
+    "frames": 690,
+    "presence_difference_frames": [
+      67,
+      595
+    ],
+    "presence_agreement_fraction": 0.9971014492753624,
+    "common_selected_box_iou_p50": 0.9937863994406478,
+    "common_selected_box_iou_p05": 0.9844326386347052,
+    "common_available_angular_absolute_difference_deg_s_p50": 0.054319241608400404,
+    "common_available_angular_absolute_difference_deg_s_p95": 0.21108998243183782
+  },
+  "browser": {
+    "url": "http://127.0.0.1:8877",
+    "saved_frame_689_jpeg_sha256": "118429bc12b19f9cee233f035d1dfbbcaf47099159944e5ef07ff0c860a31e8b",
+    "saved_replay_frames_advanced": 63,
+    "saved_replay_wall_seconds": 2.2118720179998945,
+    "saved_replay_source_frames_per_wall_second": 28.482660609345892,
+    "browser_canvas_paints_during_replay": 56,
+    "browser_canvas_paints_per_wall_second": 25.31792054164079,
+    "inference_frame": 5,
+    "inference_angular": {
+      "status": "available",
+      "reason": "observed_filtered_motion",
+      "reference_frame": "camera_relative",
+      "method": "fixed_focal_undistortion_jacobian",
+      "timestamp_ms": 166.83333333333334,
+      "bearing_yaw_rad_filtered": -0.10596237139860404,
+      "yaw_rate_rad_s": -0.2232824716110476,
+      "yaw_rate_deg_s": -12.793143262562648,
+      "position_source": "pixel_kalman_posterior",
+      "velocity_source": "pixel_kalman_posterior",
+      "calibration_id": "c5527345c6bb7a503e8c335e8e2e2f8917a6d018339ccc44dad7f4ebdfc83683",
+      "control_eligible": false,
+      "calibration_quality": "photo_estimate",
+      "approximate": true,
+      "zoom_compensated": false
+    },
+    "selection": {
+      "mode": "single_ball",
+      "min_confidence": 0.5,
+      "logical_target_id": "B1",
+      "candidate_policy": "highest_confidence_per_frame",
+      "identity_basis": "operator_single_ball_assumption",
+      "identity_verified": false
+    },
+    "javascript_errors": [],
+    "checks": [
+      "same desktop interface",
+      "saved seek/play/pause",
+      "real TensorRT inference load/step",
+      "B1 threshold 0.50",
+      "12mm approximate calibration auto-loaded",
+      "angular overlay/panel",
+      "reset clears motion warmup",
+      "paused saved replay restored"
+    ]
+  },
+  "limits": [
+    "Agreement is against desktop predictions, not manually labeled accuracy.",
+    "Precomputed lossless resize proxy includes no inference; this is offline input and not a camera test.",
+    "Photo calibration assumes unverified crop and fixed focal length.",
+    "Saved replay performance is not inference throughput."
+  ]
+}

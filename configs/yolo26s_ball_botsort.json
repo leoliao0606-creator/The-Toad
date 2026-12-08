@@ -8,5 +8,6 @@
   "confidence": 0.1,
   "classes": [32],
   "evaluation_label": "sports ball",
+  "target_selection": {"mode": "single_ball", "min_confidence": 0.5},
   "opencv_threads": 1
 }

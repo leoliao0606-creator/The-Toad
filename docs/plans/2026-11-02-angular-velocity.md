@@ -1,6 +1,8 @@
 # Plan: calibrated angular velocity from selected-target pixel motion
 
-_2026-11-02 · proposed feature, with synthetic formula verification · runtime integration is not implemented_
+_2026-11-02 · original implementation proposal and derivation_
+
+**Implementation update:** fixed-state conversion, benchmark telemetry and synchronized viewer readouts are now implemented. See [the delivered behavior, controls and verification](../angular-velocity.md). The sections below retain the original planning perspective; planned future hardware/zoom capabilities are not delivered features. Matching real-video calibration and independent angular ground truth are still missing.
 
 ---
 

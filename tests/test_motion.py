@@ -105,6 +105,31 @@ def test_missing_ball_predicts_from_source_time_with_growing_model_spread():
     assert model.update(900, None, (1000, 800))["status"] == "expired"
 
 
+def test_logical_ball_id_preserves_motion_across_track_changes_and_missing_ids():
+    model = motion_model()
+    for i, track_id in enumerate((5, 12, None, 99)):
+        selected = {**target(100+10*i, 200, track_id=track_id), "logical_target_id":"B1"}
+        result = model.update(i*100, selected, (1000, 800))
+    assert result["status"] == "observed"
+    assert result["velocity_px_s"] == pytest.approx([100, 0], abs=.1)
+    assert result["track_id"] == 99 and result["logical_target_id"] == "B1"
+    predicted = model.update(400, None, (1000, 800))
+    assert predicted["status"] == "predicted" and predicted["logical_target_id"] == "B1"
+    returned = model.update(500, {**target(150, 200, track_id=123), "logical_target_id":"B1"}, (1000, 800))
+    assert returned["status"] == "observed" and returned["track_id"] == 123
+    changed = model.update(600, {**target(160, 200, track_id=123), "logical_target_id":"B2"}, (1000, 800))
+    assert changed["status"] == "warming_up" and changed["reason"] == "target_changed"
+
+
+@pytest.mark.parametrize("logical", [True, 3, "", " ", "B"*101])
+def test_invalid_logical_target_does_not_keep_stale_velocity(logical):
+    model = motion_model()
+    warm(model)
+    with pytest.raises(ValueError, match="Logical target"):
+        model.update(300, {**target(), "logical_target_id":logical}, (1000, 800))
+    assert model.update(400, None, (1000, 800))["velocity_px_s"] is None
+
+
 def test_missing_frames_do_not_count_toward_three_actual_observations():
     model = motion_model()
     model.update(0, target(), (1000, 800))

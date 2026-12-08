@@ -4,6 +4,8 @@
 
 Choose **Run model**, a sports-ball model and an available device, then **Load**. Pause and click the ball on the right if it has not been selected. Play or step forward through at least three observed frames.
 
+The two sports-ball configurations use [single-ball selection](single-ball-tracking.md): the highest-confidence ball observation at or above **0.50** belongs to **B1**, even when its backend T ID changes or is absent. The inspector shows `B1 · T43` and `Single ball ≥0.50`. A confidence-qualified observation resumes the same logical ball automatically; this is a scene assumption, not measured reidentification.
+
 The inspector shows estimated image speed, horizontal/vertical velocity and direction. Positive horizontal velocity points right; positive vertical velocity points down. The arrow follows this direction. Its drawn length is capped for readability, so use the numeric values to compare speed. The playback speed menu (**1×**) controls replay and does not change motion estimates. Hover the motion status to see why an estimate is unavailable.
 
 | Motion status | What it means |
@@ -16,7 +18,7 @@ The inspector shows estimated image speed, horizontal/vertical velocity and dire
 
 The blue cross and dashed ellipse appear only in the annotated view. The ellipse represents twice the model's position standard deviation: it is **not a measured error bound or calibrated probability**. Gap age counts source-video milliseconds since the last observation. A prediction leaves the main target state **Lost**, `target_found` false, `selected` empty and yaw unavailable. It is never supplied as a controller target.
 
-Person and face targets also get image velocity, but gap prediction is currently limited to sports balls. Track IDs may still change; this feature does not automatically attach a new ID to the selected ball. Re-select it explicitly when necessary. Loading, changing targets, clearing selection or seeking nonsequentially restarts motion history. Older saved results remain unchanged; run a new experiment to save motion data.
+Person and face targets also get image velocity, but gap prediction is currently limited to sports balls. In single-ball mode, a changing T ID does not reset motion: continuity follows B1 while the actual latest T ID remains in telemetry. A gap exceeding 500 ms or a large position innovation still restarts velocity warmup without changing the logical ball. Loading, clicking/resetting the target or seeking nonsequentially restarts history. Older saved results remain unchanged; use fresh inference or run a new benchmark for the new policy.
 
 ## How it works
 
@@ -36,7 +38,7 @@ The first two distinct observations initialize velocity; a third is required bef
 
 ## What this cannot establish
 
-Camera-relative angular velocity can be estimated from image velocity once matching calibration exists. It needs the signed velocity vector, the corresponding filtered position and the local derivative of the undistortion mapping; scalar speed alone is insufficient. The [angular-rate implementation plan](plans/2026-11-02-angular-velocity.md) derives this conversion, separates camera-relative/world-relative rates, and defines testing and availability rules. This is proposed work; the current viewer still reports pixel velocity only.
+Camera-relative angular velocity is now computed from the signed velocity vector, its matching filtered position and the local derivative of the undistortion mapping when accepted calibration is supplied. The viewer displays deg/s and rad/s; new benchmark rows store both under `angular_motion`. Scalar speed alone is insufficient. [Operation and implementation](angular-velocity.md) explains the calculation and availability states; the [original plan](plans/2026-11-02-angular-velocity.md) retains the longer derivation. Matching video calibration remains missing for the existing real clips, so their rates remain unavailable. This conversion does not establish world-relative angular velocity or real-camera accuracy.
 
 - A fully hidden ball supplies no new visual observation. A forecast can drift, especially after a bounce, a hand contact or an abrupt direction change. A missing track may also mean a missed detection or a changed ID, rather than physical occlusion.
 - Image velocity includes camera movement, zoom and perspective effects. It is not a camera-motion-compensated ball velocity.

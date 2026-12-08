@@ -1,0 +1,979 @@
+{
+  "date": "2026-11-04",
+  "device": "Original Jetson Nano 2GB, L4T 32.7.1, CUDA 10.2, TensorRT 8.2.1.8",
+  "engine_sha256": "f0ddb0311260cbf8eac85cecd86801b738456d3c3c0d9306440e2aaa2db94686",
+  "settings": {
+    "source": [
+      1920,
+      1080
+    ],
+    "source_format": "MJPG",
+    "requested_fps": 60,
+    "detector_tensor": [
+      1,
+      3,
+      384,
+      640
+    ],
+    "threshold": 0.5,
+    "detector_blur_sigma": 2,
+    "roi": true,
+    "model": "YOLO26s",
+    "tracker": "BoT-SORT"
+  },
+  "stable_phone_basketball": {
+    "method": "Same engine process, alternate original/optimized/original/optimized; 43 seconds per phase; first 15 seconds excluded. Original decoder source hash verified against previous runtime metadata. Camera HDMI restored after operator-confirmed manual reboot.",
+    "scope": "Host decoded-frame read completion to result. Excludes exposure, HDMI/capture-card delay and browser/LCD delay. This stationary phone-picture test had no selected ball in any retained phase; it does not establish moving-ball tracking throughput or recognition accuracy.",
+    "phases": [
+      {
+        "name": "baseline-phone",
+        "format": "MJPG",
+        "opencv_threads": 1,
+        "new_decoder": false,
+        "frames": 202,
+        "selected": 0,
+        "result_fps": 7.16181622931137,
+        "capture_fps": 28.968741147848153,
+        "timings_ms": {
+          "preprocess": {
+            "p50": 39.99968400000853,
+            "p95": 40.35532149991354,
+            "mean": 39.94281877722847
+          },
+          "inference_with_copies": {
+            "p50": 70.98140450000301,
+            "p95": 71.59850714996878,
+            "mean": 71.04913472277482
+          },
+          "decode": {
+            "p50": 7.437335499957953,
+            "p95": 7.740107100062232,
+            "mean": 7.452018232670795
+          },
+          "tracker": {
+            "p50": 12.319811499992284,
+            "p95": 13.2332585500194,
+            "mean": 12.364598955445114
+          },
+          "motion_geometry": {
+            "p50": 0.4014424999922994,
+            "p95": 0.43334660006166814,
+            "mean": 0.4060515742611246
+          },
+          "tracking_motion_geometry": {
+            "p50": 20.18449550001833,
+            "p95": 21.129494849964203,
+            "mean": 20.222668762377033
+          },
+          "total": {
+            "p50": 131.07651849998092,
+            "p95": 132.4000453500048,
+            "mean": 131.21462226238035
+          }
+        },
+        "read_to_result_ms": {
+          "p50": 144.6795989999714,
+          "p95": 164.2405123999083,
+          "mean": 146.36982266831345
+        },
+        "queue_wait_ms": {
+          "p50": 13.473250999993525,
+          "p95": 32.6332783500618,
+          "mean": 14.954246896040065
+        },
+        "capture_decode_ms": {
+          "p50": 34.28407850003623,
+          "p95": 38.44186364998449,
+          "mean": 34.895119529703784
+        },
+        "preview_encode_ms": {
+          "p50": 6.408161499962262,
+          "p95": 6.664383099996485,
+          "mean": 6.468197861389817
+        }
+      },
+      {
+        "name": "optimized-phone",
+        "format": "MJPG",
+        "opencv_threads": 3,
+        "new_decoder": true,
+        "frames": 256,
+        "selected": 0,
+        "result_fps": 9.113419161185522,
+        "capture_fps": 28.468460352696653,
+        "timings_ms": {
+          "preprocess": {
+            "p50": 21.596852500010755,
+            "p95": 25.451668499954394,
+            "mean": 21.91847441015593
+          },
+          "inference_with_copies": {
+            "p50": 70.95539450000388,
+            "p95": 71.64566474997969,
+            "mean": 71.02229612890508
+          },
+          "decode": {
+            "p50": 1.4113860000293244,
+            "p95": 1.5344619999382303,
+            "mean": 1.424983160156934
+          },
+          "tracker": {
+            "p50": 7.03976199997669,
+            "p95": 8.031923749996395,
+            "mean": 7.2564393359351165
+          },
+          "motion_geometry": {
+            "p50": 0.3756854999892312,
+            "p95": 0.4163104999292955,
+            "mean": 0.3816052500003053
+          },
+          "tracking_motion_geometry": {
+            "p50": 8.889273499960382,
+            "p95": 9.880361499966739,
+            "mean": 9.063027746092356
+          },
+          "total": {
+            "p50": 101.8221369999992,
+            "p95": 105.00010350000366,
+            "mean": 102.00379828515338
+          }
+        },
+        "read_to_result_ms": {
+          "p50": 121.20077750000746,
+          "p95": 135.86529300005168,
+          "mean": 120.6222624687503
+        },
+        "queue_wait_ms": {
+          "p50": 19.182957999987593,
+          "p95": 33.602462500084584,
+          "mean": 18.416841128906736
+        },
+        "capture_decode_ms": {
+          "p50": 34.50726500000201,
+          "p95": 37.510944999951334,
+          "mean": 35.381770734370654
+        },
+        "preview_encode_ms": {
+          "p50": 6.0944570000742715,
+          "p95": 6.420058249972271,
+          "mean": 6.159205796880229
+        }
+      },
+      {
+        "name": "baseline-repeat-phone",
+        "format": "MJPG",
+        "opencv_threads": 1,
+        "new_decoder": false,
+        "frames": 204,
+        "selected": 0,
+        "result_fps": 7.22922031466908,
+        "capture_fps": 28.34864267657063,
+        "timings_ms": {
+          "preprocess": {
+            "p50": 40.13224750002564,
+            "p95": 40.44648249993088,
+            "mean": 40.18443779411169
+          },
+          "inference_with_copies": {
+            "p50": 71.01378649997514,
+            "p95": 71.43405300001291,
+            "mean": 71.03834804902206
+          },
+          "decode": {
+            "p50": 7.367048999981307,
+            "p95": 7.669168149942607,
+            "mean": 7.381376867644964
+          },
+          "tracker": {
+            "p50": 11.371607499995662,
+            "p95": 12.873512050066438,
+            "mean": 11.093239534310598
+          },
+          "motion_geometry": {
+            "p50": 0.4032630000097015,
+            "p95": 0.4381858499982627,
+            "mean": 0.4039837941211228
+          },
+          "tracking_motion_geometry": {
+            "p50": 19.19746649997478,
+            "p95": 20.657383599979084,
+            "mean": 18.878600196076686
+          },
+          "total": {
+            "p50": 130.4280859999949,
+            "p95": 132.3016892000453,
+            "mean": 130.10138603921044
+          }
+        },
+        "read_to_result_ms": {
+          "p50": 145.79936650000036,
+          "p95": 165.5393668499869,
+          "mean": 147.6511110343149
+        },
+        "queue_wait_ms": {
+          "p50": 16.58981750000521,
+          "p95": 34.31106355004658,
+          "mean": 17.351390107845692
+        },
+        "capture_decode_ms": {
+          "p50": 36.153019999972,
+          "p95": 38.20951210005887,
+          "mean": 35.93997366666332
+        },
+        "preview_encode_ms": {
+          "p50": 6.392158500034384,
+          "p95": 6.691406849984105,
+          "mean": 6.363525622550339
+        }
+      },
+      {
+        "name": "optimized-repeat-phone",
+        "format": "MJPG",
+        "opencv_threads": 3,
+        "new_decoder": true,
+        "frames": 260,
+        "selected": 0,
+        "result_fps": 9.27295041915431,
+        "capture_fps": 28.788282245151354,
+        "timings_ms": {
+          "preprocess": {
+            "p50": 21.70491049997736,
+            "p95": 25.547983600068846,
+            "mean": 22.048973380769283
+          },
+          "inference_with_copies": {
+            "p50": 70.86884300002794,
+            "p95": 71.45338095002103,
+            "mean": 70.93916038461737
+          },
+          "decode": {
+            "p50": 1.4117695000663844,
+            "p95": 1.5064726999412414,
+            "mean": 1.4174577846163698
+          },
+          "tracker": {
+            "p50": 5.528378500002873,
+            "p95": 6.06925515006651,
+            "mean": 5.520773338459478
+          },
+          "motion_geometry": {
+            "p50": 0.3765950000342855,
+            "p95": 0.4334892999963813,
+            "mean": 0.38386380384211477
+          },
+          "tracking_motion_geometry": {
+            "p50": 7.332183500011524,
+            "p95": 7.834726699923066,
+            "mean": 7.322094926917964
+          },
+          "total": {
+            "p50": 100.04530849994353,
+            "p95": 103.64692465001326,
+            "mean": 100.31022869230459
+          }
+        },
+        "read_to_result_ms": {
+          "p50": 117.24853750001785,
+          "p95": 133.57204900006536,
+          "mean": 117.1873753846171
+        },
+        "queue_wait_ms": {
+          "p50": 15.79657050001515,
+          "p95": 33.194397400006885,
+          "mean": 16.65878774615434
+        },
+        "capture_decode_ms": {
+          "p50": 35.70592599999145,
+          "p95": 36.68001010006492,
+          "mean": 35.6907932884597
+        },
+        "preview_encode_ms": {
+          "p50": 6.0581275000117785,
+          "p95": 6.3305307000916855,
+          "mean": 6.060414426919946
+        }
+      }
+    ],
+    "camera_exposure": "Automatic; final saved control image darker. Alternating live windows are not identical-frame replays."
+  },
+  "gpu_verification": {
+    "driver_load_percent_scaling": "sysfs load divided by 10; sampled device busy fraction, not SM occupancy",
+    "before_no_signal": {
+      "samples": 294,
+      "elapsed_s": 30.075898441005847,
+      "gpu_busy_percent_mean": 51.10612244897961,
+      "gpu_busy_percent_min": 0.0,
+      "gpu_busy_percent_max": 99.7,
+      "cpu_total_busy_percent_mean": 46.03598662247458,
+      "memory_available_kib_last": 228920,
+      "swap_used_kib_last": 2589528
+    },
+    "paused": {
+      "samples": 91,
+      "elapsed_s": 10.016311297003995,
+      "gpu_busy_percent_mean": 0.0,
+      "gpu_busy_percent_min": 0.0,
+      "gpu_busy_percent_max": 0.0,
+      "cpu_total_busy_percent_mean": 13.052389170688858,
+      "memory_available_kib_last": 847960,
+      "swap_used_kib_last": 1850476
+    },
+    "optimized_no_signal": {
+      "samples": 294,
+      "elapsed_s": 30.09417763199599,
+      "gpu_busy_percent_mean": 66.03571428571418,
+      "gpu_busy_percent_min": 0.0,
+      "gpu_busy_percent_max": 99.7,
+      "cpu_total_busy_percent_mean": 46.38477110572156,
+      "memory_available_kib_last": 109956,
+      "swap_used_kib_last": 1413240
+    },
+    "restored_camera": {
+      "samples": 294,
+      "elapsed_s": 30.078290982,
+      "gpu_busy_percent_mean": 58.20612244897961,
+      "gpu_busy_percent_min": 0.0,
+      "gpu_busy_percent_max": 99.7,
+      "cpu_total_busy_percent_mean": 46.962346492685164,
+      "memory_available_kib_last": 261164,
+      "swap_used_kib_last": 152008
+    },
+    "active_process": "libcuda/libnvinfer/cuDNN mapped; GPU descriptors open; no CPU inference fallback in runner",
+    "restored_camera_gpu_clock_mhz": [
+      921.6,
+      921.6
+    ],
+    "restored_camera_cpu_clock_mhz": 1479,
+    "restored_camera_capture_thread_one_core_percent": 98.0,
+    "note": "Different scenes and a manual reboot separate resource windows. Do not attribute lower post-reboot swap solely to code changes."
+  },
+  "capabilities": {
+    "tensorrt": "8.2.1.8",
+    "fast_fp16": true,
+    "fast_int8": false,
+    "dla_cores": 0
+  },
+  "isolated_inference_stage_p50_ms": {
+    "host_input_copy_ms": 1.6180050006369129,
+    "host_to_device_ms": 2.1946335036773235,
+    "tensorrt_execute_v2_ms": 66.58956849423703,
+    "device_to_host_ms": 1.8306670026504435,
+    "output_copy_ms": 1.0308825003448874,
+    "total_ms": 73.29120599752059
+  },
+  "quality_boundaries": [
+    {
+      "image": "capture-000206.png",
+      "input_bit_exact": true,
+      "decoder_exact": true,
+      "raw_ball_score": 0.5544704794883728,
+      "detections": [
+        {
+          "bbox": [
+            333.0,
+            167.0625,
+            427.0,
+            259.9375
+          ],
+          "center_px": [
+            380.0,
+            213.5
+          ],
+          "confidence": 0.5544704794883728,
+          "label": "sports ball",
+          "logical_target_id": "B1",
+          "track_id": null,
+          "identity_id": null
+        }
+      ],
+      "costs": {
+        "old_decoder_p50_ms": 7.031202505459078,
+        "candidate_decoder_p50_ms": 4.499321490584407
+      }
+    },
+    {
+      "image": "capture-000342.png",
+      "input_bit_exact": true,
+      "decoder_exact": true,
+      "raw_ball_score": 0.4493926167488098,
+      "detections": [
+        {
+          "bbox": [
+            340.875,
+            167.25,
+            436.125,
+            260.5
+          ],
+          "center_px": [
+            388.5,
+            213.875
+          ],
+          "confidence": 0.4493926167488098,
+          "label": "sports ball",
+          "logical_target_id": "B1",
+          "track_id": null,
+          "identity_id": null
+        }
+      ],
+      "costs": {
+        "old_decoder_p50_ms": 6.912814496899955,
+        "candidate_decoder_p50_ms": 4.488930004299618
+      }
+    },
+    {
+      "image": "capture-000479.png",
+      "input_bit_exact": true,
+      "decoder_exact": true,
+      "raw_ball_score": 0.37387582659721375,
+      "detections": [
+        {
+          "bbox": [
+            343.875,
+            168.25,
+            439.125,
+            261.5
+          ],
+          "center_px": [
+            391.5,
+            214.875
+          ],
+          "confidence": 0.37387582659721375,
+          "label": "sports ball",
+          "logical_target_id": "B1",
+          "track_id": null,
+          "identity_id": null
+        }
+      ],
+      "costs": {
+        "old_decoder_p50_ms": 6.871459001558833,
+        "candidate_decoder_p50_ms": 4.331165997427888
+      }
+    },
+    {
+      "image": "capture-000618.png",
+      "input_bit_exact": true,
+      "decoder_exact": true,
+      "raw_ball_score": 0.47268348932266235,
+      "detections": [
+        {
+          "bbox": [
+            344.375,
+            169.0625,
+            439.625,
+            262.4375
+          ],
+          "center_px": [
+            392.0,
+            215.75
+          ],
+          "confidence": 0.47268348932266235,
+          "label": "sports ball",
+          "logical_target_id": "B1",
+          "track_id": null,
+          "identity_id": null
+        }
+      ],
+      "costs": {
+        "old_decoder_p50_ms": 7.01182649936527,
+        "candidate_decoder_p50_ms": 4.441923992999364
+      }
+    },
+    {
+      "image": "capture-000752.png",
+      "input_bit_exact": true,
+      "decoder_exact": true,
+      "raw_ball_score": 0.6893056035041809,
+      "detections": [
+        {
+          "bbox": [
+            357.125,
+            169.75,
+            453.875,
+            264.5
+          ],
+          "center_px": [
+            405.5,
+            217.125
+          ],
+          "confidence": 0.6893056035041809,
+          "label": "sports ball",
+          "logical_target_id": "B1",
+          "track_id": null,
+          "identity_id": null
+        }
+      ],
+      "costs": {
+        "old_decoder_p50_ms": 6.859948989585973,
+        "candidate_decoder_p50_ms": 4.386584500025492
+      }
+    },
+    {
+      "image": "capture-002633.png",
+      "input_bit_exact": true,
+      "decoder_exact": true,
+      "raw_ball_score": 0.6926419734954834,
+      "detections": [
+        {
+          "bbox": [
+            317.75,
+            158.3125,
+            407.75,
+            247.1875
+          ],
+          "center_px": [
+            362.75,
+            202.75
+          ],
+          "confidence": 0.6926419734954834,
+          "label": "sports ball",
+          "logical_target_id": "B1",
+          "track_id": null,
+          "identity_id": null
+        }
+      ],
+      "costs": {
+        "old_decoder_p50_ms": 6.9282309996197,
+        "candidate_decoder_p50_ms": 4.363589498098008
+      }
+    }
+  ],
+  "exploratory_capture_paths": {
+    "scope": "28-second phases, first 7 seconds excluded. The original baseline included a startup slate and is excluded from stable-scene claims. Other source frames show a basketball picture on a phone. Counterparts were not identical exposure frames.",
+    "phases": [
+      {
+        "name": "baseline",
+        "format": "MJPG",
+        "opencv_threads": 1,
+        "new_decoder": false,
+        "frames": 157,
+        "selected": 0,
+        "result_fps": 7.412017052027517,
+        "capture_fps": 31.29348596967578,
+        "timings_ms": {
+          "preprocess": {
+            "p50": 39.581138000016836,
+            "p95": 40.70980199999212,
+            "mean": 39.748807331209456
+          },
+          "inference_with_copies": {
+            "p50": 70.85009900001182,
+            "p95": 71.27050959999224,
+            "mean": 70.78040082802573
+          },
+          "decode": {
+            "p50": 7.434853999995994,
+            "p95": 7.688075400017169,
+            "mean": 7.079372343948733
+          },
+          "tracker": {
+            "p50": 11.393005000002177,
+            "p95": 12.32571780001308,
+            "mean": 9.838979101910283
+          },
+          "motion_geometry": {
+            "p50": 0.4040660000157459,
+            "p95": 0.4383997999980238,
+            "mean": 0.40532514012840204
+          },
+          "tracking_motion_geometry": {
+            "p50": 19.287665000007337,
+            "p95": 20.253902200016682,
+            "mean": 17.32367658598742
+          },
+          "total": {
+            "p50": 129.73885799999607,
+            "p95": 130.8267563999891,
+            "mean": 127.85288474522262
+          }
+        },
+        "read_to_result_ms": {
+          "p50": 151.65910799998983,
+          "p95": 163.39440720000198,
+          "mean": 149.89854075159514
+        },
+        "queue_wait_ms": {
+          "p50": 24.13952899999572,
+          "p95": 33.18612880000842,
+          "mean": 21.84555369426884
+        },
+        "capture_decode_ms": {
+          "p50": 33.26653999999962,
+          "p95": 34.568336599988925,
+          "mean": 32.26629429299349
+        },
+        "preview_encode_ms": {
+          "p50": 6.414892999998756,
+          "p95": 6.581479600015427,
+          "mean": 6.217556840763851
+        }
+      },
+      {
+        "name": "threads3",
+        "format": "MJPG",
+        "opencv_threads": 3,
+        "new_decoder": false,
+        "frames": 180,
+        "selected": 0,
+        "result_fps": 8.50653355377595,
+        "capture_fps": 29.0698382164666,
+        "timings_ms": {
+          "preprocess": {
+            "p50": 21.42685899998753,
+            "p95": 25.579636349995383,
+            "mean": 21.895390366667616
+          },
+          "inference_with_copies": {
+            "p50": 70.90362000000994,
+            "p95": 71.50870330000885,
+            "mean": 70.99420204444347
+          },
+          "decode": {
+            "p50": 7.6510795000075404,
+            "p95": 8.029525350012534,
+            "mean": 7.688588127778297
+          },
+          "tracker": {
+            "p50": 8.983459500015556,
+            "p95": 10.046630299993353,
+            "mean": 9.203924861110282
+          },
+          "motion_geometry": {
+            "p50": 0.40508050000198637,
+            "p95": 0.47399695002354736,
+            "mean": 0.4193347500012755
+          },
+          "tracking_motion_geometry": {
+            "p50": 17.19605799999613,
+            "p95": 18.16264235000773,
+            "mean": 17.311847738889856
+          },
+          "total": {
+            "p50": 109.67484099998615,
+            "p95": 113.79172445002581,
+            "mean": 110.20144015000095
+          }
+        },
+        "read_to_result_ms": {
+          "p50": 126.82590200000732,
+          "p95": 142.96418664998356,
+          "mean": 127.1814854944449
+        },
+        "queue_wait_ms": {
+          "p50": 16.566156000010324,
+          "p95": 33.14813554997613,
+          "mean": 16.777043666666692
+        },
+        "capture_decode_ms": {
+          "p50": 35.446378000003165,
+          "p95": 36.46506819998763,
+          "mean": 35.43682717777806
+        },
+        "preview_encode_ms": {
+          "p50": 6.536337000014214,
+          "p95": 6.866400799991368,
+          "mean": 6.583862816665784
+        }
+      },
+      {
+        "name": "optimized",
+        "format": "MJPG",
+        "opencv_threads": 3,
+        "new_decoder": true,
+        "frames": 184,
+        "selected": 0,
+        "result_fps": 8.738167073717497,
+        "capture_fps": 29.050061979453957,
+        "timings_ms": {
+          "preprocess": {
+            "p50": 21.35935299999403,
+            "p95": 25.322563450001212,
+            "mean": 21.72635033695637
+          },
+          "inference_with_copies": {
+            "p50": 70.94378850000282,
+            "p95": 71.42033955000784,
+            "mean": 70.9826011250002
+          },
+          "decode": {
+            "p50": 4.6566584999823135,
+            "p95": 4.996719350005208,
+            "mean": 4.688339461956396
+          },
+          "tracker": {
+            "p50": 9.075632000005385,
+            "p95": 10.37244569999416,
+            "mean": 9.262949701086669
+          },
+          "motion_geometry": {
+            "p50": 0.40468899999268615,
+            "p95": 0.4673276499858048,
+            "mean": 0.41645064130412873
+          },
+          "tracking_motion_geometry": {
+            "p50": 14.203805999997599,
+            "p95": 15.507099299988168,
+            "mean": 14.367739804347194
+          },
+          "total": {
+            "p50": 106.74470899999733,
+            "p95": 110.71032565000962,
+            "mean": 107.07669126630378
+          }
+        },
+        "read_to_result_ms": {
+          "p50": 123.86597649999942,
+          "p95": 139.69431050000196,
+          "mean": 123.80403901087062
+        },
+        "queue_wait_ms": {
+          "p50": 16.8217315000021,
+          "p95": 31.927768699989656,
+          "mean": 16.534331874999957
+        },
+        "capture_decode_ms": {
+          "p50": 35.22271500000329,
+          "p95": 36.3417098000113,
+          "mean": 34.75556377173916
+        },
+        "preview_encode_ms": {
+          "p50": 6.518800000009151,
+          "p95": 6.79090204998829,
+          "mean": 6.5520377826082665
+        }
+      },
+      {
+        "name": "hardware",
+        "format": "HWJPEG",
+        "opencv_threads": 3,
+        "new_decoder": true,
+        "frames": 165,
+        "selected": 15,
+        "result_fps": 7.786236578552264,
+        "capture_fps": 59.84432799082231,
+        "timings_ms": {
+          "preprocess": {
+            "p50": 26.699202000003197,
+            "p95": 28.64276539998513,
+            "mean": 26.01766996969731
+          },
+          "inference_with_copies": {
+            "p50": 76.28327200001195,
+            "p95": 77.45859699997482,
+            "mean": 76.33223619393705
+          },
+          "decode": {
+            "p50": 5.202464999996437,
+            "p95": 6.3296161999858205,
+            "mean": 5.32958216363647
+          },
+          "tracker": {
+            "p50": 11.862801000006584,
+            "p95": 13.215115599996352,
+            "mean": 12.001709763637791
+          },
+          "motion_geometry": {
+            "p50": 0.524502000018856,
+            "p95": 0.9302913999704286,
+            "mean": 0.5581245454522739
+          },
+          "tracking_motion_geometry": {
+            "p50": 17.6683839999896,
+            "p95": 19.239535200006227,
+            "mean": 17.889416472726534
+          },
+          "total": {
+            "p50": 120.46510800001897,
+            "p95": 123.42779959998325,
+            "mean": 120.23932263636088
+          }
+        },
+        "read_to_result_ms": {
+          "p50": 127.77588300002662,
+          "p95": 138.26477680000835,
+          "mean": 128.40282613333451
+        },
+        "queue_wait_ms": {
+          "p50": 7.593619000033414,
+          "p95": 16.704143800006932,
+          "mean": 7.90644660606445
+        },
+        "capture_decode_ms": {
+          "p50": 3.08341999999584,
+          "p95": 4.765635200010365,
+          "mean": 3.295698539392161
+        },
+        "preview_encode_ms": {
+          "p50": 7.134710000002542,
+          "p95": 7.782609000037154,
+          "mean": 7.180802393940088
+        }
+      },
+      {
+        "name": "raw",
+        "format": "YUYV",
+        "opencv_threads": 3,
+        "new_decoder": true,
+        "frames": 171,
+        "selected": 0,
+        "result_fps": 8.086757552641345,
+        "capture_fps": 60.0094091879246,
+        "timings_ms": {
+          "preprocess": {
+            "p50": 25.945761000002676,
+            "p95": 40.7406715000036,
+            "mean": 30.411836450296
+          },
+          "inference_with_copies": {
+            "p50": 74.79281299998775,
+            "p95": 77.21073299998693,
+            "mean": 74.98542680701736
+          },
+          "decode": {
+            "p50": 1.4467110000282446,
+            "p95": 5.205984999975044,
+            "mean": 2.0173774502905895
+          },
+          "tracker": {
+            "p50": 8.194865999996637,
+            "p95": 10.464391499994008,
+            "mean": 8.533090818715257
+          },
+          "motion_geometry": {
+            "p50": 0.4181389999757812,
+            "p95": 0.48241150000194466,
+            "mean": 0.4249315497051814
+          },
+          "tracking_motion_geometry": {
+            "p50": 11.056030999952782,
+            "p95": 14.82747450000943,
+            "mean": 10.975399818711027
+          },
+          "total": {
+            "p50": 113.49580799998193,
+            "p95": 127.46307599999795,
+            "mean": 116.37266307602437
+          }
+        },
+        "read_to_result_ms": {
+          "p50": 128.4352669999862,
+          "p95": 137.55879449999497,
+          "mean": 127.49746095906438
+        },
+        "queue_wait_ms": {
+          "p50": 9.444083999994746,
+          "p95": 21.039938000001257,
+          "mean": 10.903993625728145
+        },
+        "capture_decode_ms": {
+          "p50": 8.644385000025068,
+          "p95": 10.536852999990742,
+          "mean": 8.820362076023047
+        },
+        "preview_encode_ms": {
+          "p50": 6.3105309999968995,
+          "p95": 6.681023499993444,
+          "mean": 6.366780695904312
+        }
+      },
+      {
+        "name": "optimized-repeat",
+        "format": "MJPG",
+        "opencv_threads": 3,
+        "new_decoder": true,
+        "frames": 191,
+        "selected": 0,
+        "result_fps": 9.044200369165507,
+        "capture_fps": 26.296246898044874,
+        "timings_ms": {
+          "preprocess": {
+            "p50": 21.473450000030425,
+            "p95": 25.67384100001391,
+            "mean": 21.957102575918245
+          },
+          "inference_with_copies": {
+            "p50": 70.9242789999962,
+            "p95": 71.5126620000035,
+            "mean": 71.00206062827233
+          },
+          "decode": {
+            "p50": 1.4381610000100409,
+            "p95": 4.799842000011267,
+            "mean": 2.4623964764404294
+          },
+          "tracker": {
+            "p50": 7.353958999999577,
+            "p95": 9.745359999982384,
+            "mean": 7.686004403137699
+          },
+          "motion_geometry": {
+            "p50": 0.3969360000155575,
+            "p95": 0.4500364999842077,
+            "mean": 0.4101740471252129
+          },
+          "tracking_motion_geometry": {
+            "p50": 9.521144000018467,
+            "p95": 14.842986500013922,
+            "mean": 10.558574926703342
+          },
+          "total": {
+            "p50": 102.07075200003146,
+            "p95": 107.55271950000633,
+            "mean": 103.5177381308939
+          }
+        },
+        "read_to_result_ms": {
+          "p50": 124.29778599999963,
+          "p95": 139.6979774999636,
+          "mean": 122.91111956544302
+        },
+        "queue_wait_ms": {
+          "p50": 19.665048000035767,
+          "p95": 35.28960150001126,
+          "mean": 19.19070808900729
+        },
+        "capture_decode_ms": {
+          "p50": 38.325354999983574,
+          "p95": 40.620429000028935,
+          "mean": 37.88144457067902
+        },
+        "preview_encode_ms": {
+          "p50": 6.1488949999670695,
+          "p95": 6.6857214999913595,
+          "mean": 6.291876366494035
+        }
+      }
+    ]
+  },
+  "audio": {
+    "ugreen_pcm_capture_status": "closed",
+    "application": "Video-only V4L2 source; no audio capture/decode branch"
+  },
+  "power": {
+    "supply_operator_report": "5V 3A Raspberry Pi supply; capture card bus-powered by Nano",
+    "observed": "soctherm: OC ALARM 0x00000001 before and after manual reboot; physical voltage not measured",
+    "reboot": "Operator explicitly confirmed manual restart, not a spontaneous power reset"
+  },
+  "validation": {
+    "pytest_passed": 350,
+    "bundle_hash_verification": "All bundle hashes OK",
+    "same_saved_frames": 6,
+    "model_inputs_and_tracker_images_bit_exact": true,
+    "old_and_new_decoder_records_equal": true
+  },
+  "source_sha256": {
+    "deploy/jetson_nano/realtime.py": "79845d70803a60e8d0eb4d448ba58907df4ab88b9936a51251456d5ed1a19493",
+    "deploy/jetson_nano/vision.py": "fcd59eaea89ee1eff699628bbcb23dd2ac23dbc896ccafa5de7ff9e6c9ea113a",
+    "deploy/jetson_nano/start_gh5_live.sh": "eaaa520237a2f634bdc9d9684959ac5e3f1231a669d136e02c255bcfd347ede4",
+    "scripts/profile_nano_resources.py": "4c39b47da11617570e0796b78388404ddf5872cbab10400147c0050226cce0d7"
+  },
+  "artifacts": "Raw records, original frames, baseline source and experiment scripts retained outside Git in results/nano-optimization-20261104/",
+  "final_runtime": {
+    "pid": 8319,
+    "preview_url": "http://127.0.0.1:8878",
+    "fresh_api_verified": true,
+    "observed_result_rate_hz": 9.198600897751774,
+    "log": "~/toad_desktop/gh5-final-optimized-20261104.log",
+    "camera_scene": "Phone basketball picture, selected=None",
+    "read_only_preview_tunnel": "Restored after manual reboot"
+  }
+}

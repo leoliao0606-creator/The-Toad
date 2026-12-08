@@ -1,0 +1,73 @@
+{
+  "device": "/dev/video0",
+  "usb_speed_mbps": 480,
+  "requested": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "fourcc": "MJPG"
+  },
+  "negotiated": {
+    "width": 1920.0,
+    "height": 1080.0,
+    "fps": 30.0,
+    "fourcc": "MJPG"
+  },
+  "received_frames": 298,
+  "receive_fps": 29.703792158389764,
+  "samples": [
+    {
+      "shape": [
+        1080,
+        1920,
+        3
+      ],
+      "mean_luma": 7.0,
+      "std_luma": 0.0
+    },
+    {
+      "shape": [
+        1080,
+        1920,
+        3
+      ],
+      "mean_luma": 7.0,
+      "std_luma": 0.0
+    },
+    {
+      "shape": [
+        1080,
+        1920,
+        3
+      ],
+      "mean_luma": 7.0,
+      "std_luma": 0.0
+    },
+    {
+      "shape": [
+        1080,
+        1920,
+        3
+      ],
+      "mean_luma": 7.0,
+      "std_luma": 0.0
+    },
+    {
+      "shape": [
+        1080,
+        1920,
+        3
+      ],
+      "mean_luma": 7.0,
+      "std_luma": 0.0
+    }
+  ],
+  "scope": "Physical Nano capture receive rate after 2 second settling; no model; no exposure-to-output latency",
+  "checked_at_nano": "2026-11-03 17:43 EST",
+  "usb_path": "1-3.2 via Terminus 1a40:0801 USB 2 hub",
+  "usb_id": "2b89:5389",
+  "image_node": "/dev/video0",
+  "stable_image_node": "/dev/v4l/by-id/usb-MACROSILICON_UGREEN_15389_20210621-video-index0",
+  "signal_assessment": "First sampled frames uniform black; later saved screenshot shows UGREEN standby logo. No valid GH5 scene received.",
+  "inference_tested": false
+}

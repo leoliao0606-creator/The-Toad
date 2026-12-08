@@ -9,6 +9,7 @@ import pytest
 from toad_vision.benchmark import _source_detection, run_benchmark
 from toad_vision.types import BackendResult, Detection
 from toad_vision.video import VideoSource
+from toad_vision.geometry import Calibration
 
 
 class FakeBackend:
@@ -38,6 +39,27 @@ def test_video_source_returns_monotonic_real_timestamps(video):
     assert len(packets) == 5
     assert [p.frame_id for p in packets] == list(range(5))
     assert all(b.timestamp_ms > a.timestamp_ms for a, b in zip(packets, packets[1:]))
+
+
+def test_benchmark_records_observed_angular_rates_and_clears_missing_target(video,tmp_path,monkeypatch):
+    class MovingBackend(FakeBackend):
+        def __init__(self):self.index=0
+        def process(self,image,timestamp_ms):
+            self.index+=1;x=10+2*self.index
+            return BackendResult([Detection((x-2,10,x+2,14),.9,'sports ball',7)] if self.index<=3 else [])
+    monkeypatch.setattr('toad_vision.benchmark.create_backend',lambda config:MovingBackend())
+    c=Calibration(width=100,height=60,K=np.array([[100.,0,50],[0,100.,30],[0,0,1]]),distortion=np.zeros(5),rms=.1,
+                  focal_mm=25.,capture_mode='synthetic_fixture',usable_image_count=12,per_view_errors=(.1,)*12)
+    path=tmp_path/'calibration.json';path.write_text(json.dumps(c.to_dict()))
+    out=tmp_path/'angular'
+    run_benchmark(video,{'backend':'yunet','width':50},out,calibration_path=path,focal_mm=25.,capture_mode='synthetic_fixture',warmup=0)
+    rows=[json.loads(line) for line in (out/'frames.jsonl').read_text().splitlines()]
+    assert rows[0]['angular_motion']['reason']=='warming_up'
+    assert rows[2]['angular_motion']['status']=='available'
+    assert rows[2]['angular_motion']['yaw_rate_rad_s']>0
+    assert rows[2]['angular_motion']['calibration_id']==json.loads((out/'run.json').read_text())['calibration_sha256']
+    assert rows[3]['angular_motion']['yaw_rate_rad_s'] is None
+    assert rows[3]['state']=='lost'
 
 
 def test_replay_restores_source_coordinates_and_reports_unknown_quality(video, tmp_path, monkeypatch):
@@ -127,3 +149,29 @@ def test_source_coordinates_preserve_separate_appearance_identity():
     assert restored["bbox"] == [2, 4, 22, 24]
     assert restored["track_id"] == 19
     assert restored["identity_id"] == 3
+
+
+def test_single_ball_policy_is_shared_by_benchmark_and_motion(video, tmp_path, monkeypatch):
+    class ChangingBackend(FakeBackend):
+        def __init__(self):
+            self.index = 0
+
+        def process(self, image, timestamp_ms):
+            i = self.index
+            self.index += 1
+            score = .69 if i == 3 else .9
+            return BackendResult([Detection((10+2*i,5,20+2*i,15), score, "sports ball", i+5)])
+
+    monkeypatch.setattr("toad_vision.benchmark.create_backend", lambda config: ChangingBackend())
+    output = tmp_path / "single_ball"
+    config = {"backend":"yolo", "classes":[32], "width":100,
+              "target_selection":{"mode":"single_ball", "min_confidence":.7}}
+    run_benchmark(video, config, output, warmup=0)
+    rows = [json.loads(line) for line in (output / "frames.jsonl").read_text().splitlines()]
+    assert [row["state"] for row in rows] == ["tracking", "tracking", "tracking", "lost", "tracking"]
+    assert rows[2]["selected"]["logical_target_id"] == rows[4]["selected"]["logical_target_id"] == "B1"
+    assert rows[2]["selected"]["track_id"] == 7 and rows[4]["selected"]["track_id"] == 9
+    assert rows[2]["motion"]["status"] == rows[4]["motion"]["status"] == "observed"
+    manifest = json.loads((output / "run.json").read_text())
+    assert manifest["target_selection"]["min_confidence"] == .7
+    assert manifest["target_selection"]["identity_verified"] is False

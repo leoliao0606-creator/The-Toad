@@ -1,0 +1,420 @@
+{
+  "status": "running",
+  "physical_camera_input": true,
+  "simulation": false,
+  "record_file": "results/gh5-live-20261103T224619Z.jsonl",
+  "sampled_at_nano": "2026-11-03 17:48:17 EST",
+  "metadata": {
+    "type": "metadata",
+    "simulation": false,
+    "engine_sha256": "f0ddb0311260cbf8eac85cecd86801b738456d3c3c0d9306440e2aaa2db94686",
+    "input_shape": [
+      384,
+      640
+    ],
+    "threshold": 0.5,
+    "tracker_config": {
+      "tracker_type": "botsort",
+      "track_high_thresh": 0.15,
+      "track_low_thresh": 0.05,
+      "new_track_thresh": 0.15,
+      "track_buffer": 30,
+      "match_thresh": 0.8,
+      "fuse_score": true,
+      "gmc_method": "sparseOptFlow",
+      "proximity_thresh": 0.5,
+      "appearance_thresh": 0.25,
+      "with_reid": false,
+      "model": "auto",
+      "nano_gmc_max_corners": 200,
+      "nano_gmc_downscale": 4
+    },
+    "command_options": {
+      "engine": "models/yolo26s_640x384.engine",
+      "tracker_config": "botsort_realtime.json",
+      "device": "/dev/video0",
+      "pipeline": null,
+      "simulate_video": null,
+      "size": "1920x1080",
+      "fps": 60.0,
+      "fourcc": "MJPG",
+      "capture_buffers": null,
+      "seconds": 0,
+      "max_age_ms": 500.0,
+      "threshold": 0.5,
+      "records": "results/gh5-live-20261103T224619Z.jsonl",
+      "roi": true,
+      "calibration": null,
+      "photo_profile": "calibrations/photo_estimates/photo_12mm.json",
+      "photo_mapping": "center_crop",
+      "focal_mm": 12.0,
+      "capture_mode": "gh5ii_hdmi_1080p60_video_mode_fixed12mm",
+      "port": 8878
+    },
+    "capture_reported_properties": {
+      "fourcc": "MJPG",
+      "width": 1920.0,
+      "height": 1080.0,
+      "fps": 60.0
+    },
+    "capture_mode": "gh5ii_hdmi_1080p60_video_mode_fixed12mm",
+    "focal_mm": 12.0,
+    "capture_device": "/dev/video0",
+    "simulation_source": null,
+    "calibration_sha256": null,
+    "photo_profile_sha256": "c0e9fbe1304739ac17d2930a9070ba0379fafcf2c21c799fe4e6d497816162bd",
+    "photo_mapping": "center_crop",
+    "runtime": {
+      "python": "3.6.9",
+      "numpy": "1.13.3",
+      "opencv": "4.1.1"
+    },
+    "runtime_file_sha256": {
+      "realtime.py": "f1991a0039261fa4ddf8df974ac8a18e084c2b5f52492e2b5c4e25d7fda3f8be",
+      "live_preview.py": "b17a67c8d94721fa5dcc04030c9ca172ed3d679803f62271d8e0b799b8c50eda",
+      "live_preview.html": "7052d3273497875d4b1eceb556c8f20fd16dd3cc983d5192dbd2b69b95599988",
+      "trt_runtime.py": "bcc70b5423598316e5623983689dcfb94798c823dce9850676e14735c377a79d",
+      "vision.py": "91dd58edde9083ffe2816aca47dd7658e7474ac34e6732dd48dc9fb04596411f",
+      "tracking.py": "2b9226e8cba88ab515c0cdd5d4d687cbbb695304535df6bfdca34f3b772f5a14"
+    },
+    "capture_timestamp_basis": "host monotonic after read; exposure/driver buffering unmeasured",
+    "max_age_ms": 500.0,
+    "roi_enabled": true,
+    "queue_capacity": 1,
+    "control_eligible": false
+  },
+  "processed_results_so_far": 416,
+  "selected_observations_so_far": 0,
+  "available_angular_observations_so_far": 0,
+  "measurement_tail_count": 300,
+  "measurement_tail_source_sequence": [
+    460,
+    1501
+  ],
+  "tail_capture_span_seconds": 36.91495316500004,
+  "tail_processed_results_per_second": 8.09941084813981,
+  "tail_source_receives_per_second": 28.19995451022263,
+  "tail_processing_ms": {
+    "p50": 116.48154000067734,
+    "p95": 119.16817250039459
+  },
+  "tail_host_frame_age_at_completion_ms": {
+    "p50": 134.89637700149615,
+    "p95": 151.36891124857357
+  },
+  "tail_stages_ms": {
+    "preprocess": {
+      "p50": 27.19400799833238,
+      "p95": 28.030950800166465
+    },
+    "inference_with_copies": {
+      "p50": 71.24772200040752,
+      "p95": 72.04009249835508
+    },
+    "decode": {
+      "p50": 7.290990999536007,
+      "p95": 7.641244648220891
+    },
+    "tracker": {
+      "p50": 10.25630499862018,
+      "p95": 11.08868294795684
+    },
+    "motion_geometry": {
+      "p50": 0.3741474993148586,
+      "p95": 0.4349655488113058
+    },
+    "tracking_motion_geometry": {
+      "p50": 18.003269000473665,
+      "p95": 19.181342551746642
+    },
+    "total": {
+      "p50": 116.48154000067734,
+      "p95": 119.16817250039459
+    }
+  },
+  "usb_devices": [
+    {
+      "path": "/sys/bus/usb/devices/2-1",
+      "speed_mbps": "5000"
+    }
+  ],
+  "latest_calibration": {
+    "approximate": true,
+    "validation_level": "photo_estimate",
+    "interpolated": false,
+    "focal_mm": 12.0,
+    "capture_mode": "photo_estimate_center_crop_1920x1080",
+    "capture_match": "unverified_photo_to_video_assumption",
+    "mapping": "center_crop",
+    "assumed_crop": [
+      0,
+      486,
+      5184,
+      2916
+    ],
+    "source_image_size": [
+      5184,
+      3888
+    ],
+    "video_image_size": [
+      1920,
+      1080
+    ],
+    "usable_image_count": 8,
+    "fit_rms_px": 1.7582284364347427,
+    "fit_image_size": [
+      5184,
+      3888
+    ],
+    "effective_K": [
+      [
+        1398.9163980352353,
+        0.0,
+        953.7107703875217
+      ],
+      [
+        0.0,
+        1402.2755639395932,
+        551.8252781913251
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "distortion": [
+      -0.042662045209427985,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "photo_provenance": {
+      "source_name": "calibration_results/12mm/calibration.json",
+      "source_sha256": "f233c3828bc800e3b805c81dcb38738885d3d5ea730635b96eb0e648900bcfca",
+      "source_model": "radial1",
+      "square_size_mm": 24.0,
+      "status": "measured_still_fit_not_validated_video_calibration"
+    },
+    "zoom_compensated": false,
+    "focal_basis": "operator_declared_fixed_focal",
+    "assumptions": [
+      "Focal length is assumed constant at the selected metadata snapshot or endpoint.",
+      "Photo-to-video mapping uses unverified center_crop and continuous pixel coordinates.",
+      "Focus, stabilization and camera processing differences are not compensated."
+    ],
+    "declared_live_capture_mode": "gh5ii_hdmi_1080p60_video_mode_fixed12mm",
+    "source_route": "GH5 HDMI to USB; mapping unverified",
+    "base_photo_adaptation_sha256": "178f3bc9ecd18244e65a74b5276c32f4f44c67e56bb16f6b8357495e457172e1",
+    "sha256": "2b385ddfd22d646e366973813dff58e08a462c720682a4f22a44264fe63e08d3",
+    "hash_scope": "canonical_photo_profile_and_declared_live_binding"
+  },
+  "latest_state": "waiting",
+  "scope": "Physical GH5 HDMI-to-USB input and Nano TensorRT, tracking, geometry, JSONL and preview; observed desk scene; exposure-to-output latency unmeasured",
+  "browser_validation": {
+    "url": "http://127.0.0.1:8878",
+    "simulation": false,
+    "javascript_errors": [],
+    "first_sequence": 142,
+    "last_sequence": 271,
+    "latest": {
+      "timestamp_ms": 10339.008750001085,
+      "state": "waiting",
+      "selected": null,
+      "target_found": false,
+      "motion": {
+        "status": "unavailable",
+        "reason": "no_selected_target",
+        "center_px": null,
+        "velocity_px_s": null,
+        "speed_px_s": null,
+        "spread_px": null,
+        "age_ms": null,
+        "track_id": null,
+        "identity_id": null,
+        "label": null,
+        "model": "constant_velocity_kalman",
+        "coordinate_system": "source_image_pixels",
+        "prediction_horizon_ms": 500.0,
+        "physical_speed_m_s": null,
+        "control_eligible": false
+      },
+      "angular_motion": {
+        "status": "unavailable",
+        "reason": "no_selected_observation",
+        "reference_frame": "camera_relative",
+        "method": "fixed_focal_undistortion_jacobian",
+        "timestamp_ms": 10339.008750001085,
+        "bearing_yaw_rad_filtered": null,
+        "yaw_rate_rad_s": null,
+        "yaw_rate_deg_s": null,
+        "position_source": "pixel_kalman_posterior",
+        "velocity_source": "pixel_kalman_posterior",
+        "calibration_id": "2b385ddfd22d646e366973813dff58e08a462c720682a4f22a44264fe63e08d3",
+        "control_eligible": false,
+        "calibration_quality": "photo_estimate",
+        "approximate": true,
+        "zoom_compensated": false
+      },
+      "source_size": [
+        1920,
+        1080
+      ],
+      "input_shape": [
+        384,
+        640
+      ],
+      "engine_name": "yolo26s_640x384.engine",
+      "selection_threshold": 0.5,
+      "calibration": {
+        "approximate": true,
+        "validation_level": "photo_estimate",
+        "interpolated": false,
+        "focal_mm": 12.0,
+        "capture_mode": "photo_estimate_center_crop_1920x1080",
+        "capture_match": "unverified_photo_to_video_assumption",
+        "mapping": "center_crop",
+        "assumed_crop": [
+          0,
+          486,
+          5184,
+          2916
+        ],
+        "source_image_size": [
+          5184,
+          3888
+        ],
+        "video_image_size": [
+          1920,
+          1080
+        ],
+        "usable_image_count": 8,
+        "fit_rms_px": 1.7582284364347427,
+        "fit_image_size": [
+          5184,
+          3888
+        ],
+        "effective_K": [
+          [
+            1398.9163980352353,
+            0.0,
+            953.7107703875217
+          ],
+          [
+            0.0,
+            1402.2755639395932,
+            551.8252781913251
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "distortion": [
+          -0.042662045209427985,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "photo_provenance": {
+          "source_name": "calibration_results/12mm/calibration.json",
+          "source_sha256": "f233c3828bc800e3b805c81dcb38738885d3d5ea730635b96eb0e648900bcfca",
+          "source_model": "radial1",
+          "square_size_mm": 24.0,
+          "status": "measured_still_fit_not_validated_video_calibration"
+        },
+        "zoom_compensated": false,
+        "focal_basis": "operator_declared_fixed_focal",
+        "assumptions": [
+          "Focal length is assumed constant at the selected metadata snapshot or endpoint.",
+          "Photo-to-video mapping uses unverified center_crop and continuous pixel coordinates.",
+          "Focus, stabilization and camera processing differences are not compensated."
+        ],
+        "declared_live_capture_mode": "gh5ii_hdmi_1080p60_video_mode_fixed12mm",
+        "source_route": "GH5 HDMI to USB; mapping unverified",
+        "base_photo_adaptation_sha256": "178f3bc9ecd18244e65a74b5276c32f4f44c67e56bb16f6b8357495e457172e1",
+        "sha256": "2b385ddfd22d646e366973813dff58e08a462c720682a4f22a44264fe63e08d3",
+        "hash_scope": "canonical_photo_profile_and_declared_live_binding"
+      },
+      "detector_region": {
+        "mode": "full_frame",
+        "bbox_source_px": [
+          0,
+          0,
+          1920,
+          1080
+        ]
+      },
+      "timings_ms": {
+        "preprocess": 27.189342999918154,
+        "inference_with_copies": 71.25430000087363,
+        "decode": 7.255494998389622,
+        "tracker": 10.174140999879455,
+        "motion_geometry": 0.3771420015254989,
+        "tracking_motion_geometry": 17.806777999794576,
+        "total": 116.25042100058636
+      },
+      "control_eligible": false,
+      "sequence": 271,
+      "capture_monotonic_s": 23802.090501537,
+      "skipped_frames": 209,
+      "simulation": false,
+      "result_rate_hz": 8.092066769757599,
+      "host_frame_age_ms": 229.20557399993413,
+      "max_age_ms": 500.0,
+      "fresh": true
+    },
+    "checks": [
+      "live capture mode",
+      "physical 1920x1080 input",
+      "advancing source sequence",
+      "explicit 12mm approximate binding",
+      "single ball threshold 0.50"
+    ],
+    "basketball_observation_seen_during_browser_test": false,
+    "scope": "Physical GH5 capture and actual Nano inference; no guaranteed ball in scene; exposure-to-output latency unmeasured"
+  },
+  "signal_settling_check": {
+    "device": "/dev/video0",
+    "negotiated": {
+      "width": 1920.0,
+      "height": 1080.0,
+      "fps": 60.0,
+      "fourcc": "MJPG"
+    },
+    "settling_seconds": 5,
+    "samples": [
+      {
+        "seconds_after_open": 5.015459785998246,
+        "file": "frame-05.jpg",
+        "mean_luma": 10.761238908179012,
+        "std_luma": 28.633166236170307
+      },
+      {
+        "seconds_after_open": 10.017367035998177,
+        "file": "frame-10.jpg",
+        "mean_luma": 10.761238908179012,
+        "std_luma": 28.633166236170307
+      },
+      {
+        "seconds_after_open": 15.000660671998048,
+        "file": "frame-15.jpg",
+        "mean_luma": 98.69375144675926,
+        "std_luma": 76.42184203312851
+      },
+      {
+        "seconds_after_open": 20.01125841999965,
+        "file": "frame-20.jpg",
+        "mean_luma": 98.6549184992284,
+        "std_luma": 76.42203327708957
+      }
+    ],
+    "receive_fps_after_settling": 31.929253009430067,
+    "scope": "Physical capture only; signal requires image inspection; not scene latency",
+    "image_inspection": "5s/10s UGREEN standby; 15s/20s actual GH5 desk scene. Source handoff may have changed during this check; not a universal handshake duration."
+  },
+  "basketball_tracking_validation": "Pending an actual basketball in the live scene; no selected observations in the measured desk scene."
+}

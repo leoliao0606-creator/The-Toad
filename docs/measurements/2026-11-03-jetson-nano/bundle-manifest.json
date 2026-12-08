@@ -1,0 +1,45 @@
+{
+  "schema_version": 2,
+  "model": "YOLO26s",
+  "source_model_sha256": "646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b",
+  "export": {
+    "imgsz": 960,
+    "opset": 12,
+    "branch": "one2one_weights_raw_xywh",
+    "postprocess": "CPU global top300 class-anchor pairs",
+    "ultralytics": "8.4.102",
+    "nms": false,
+    "dynamic": false
+  },
+  "tracker": "Ultralytics BoT-SORT 8.4.102 derived Python3.6 adapter, no ReID",
+  "selection": {
+    "logical_target_id": "B1",
+    "threshold": 0.5
+  },
+  "files": {
+    "botsort.json": "ee3834e26859f0f82abb0b8bc44850603afc7b46803d89ff94617a7981e76314",
+    "build_engine.py": "fdabc720afaa961f2ceabfa9121fab814a0d2816e58fa374d8333746710788fe",
+    "motion.py": "cc2cad233a57c9b0a7926f5b3a5f4eb7907f2ca5c156bea1f4cd12b4a9766f8e",
+    "nano_botsort/LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+    "nano_botsort/__init__.py": "f79b57d806aec431500a1fa06b79a8dbdeceadc45e226489b8278b50079f2713",
+    "nano_botsort/basetrack.py": "ac655f386186f2cfc4670e2e895e9898ae8d7776e68f360219887008cef5dc61",
+    "nano_botsort/bot_sort.py": "7ab022cee1cf19abf665cc5f325e8cb9525ed65469e732c6a9f913d66076ae76",
+    "nano_botsort/byte_tracker.py": "d43f7978a5044942d4b8d9c23c4ee5eefd1bafde5cafe43d531f4368c860d60b",
+    "nano_botsort/compat.py": "0595094200b7afe762b7df2fecad068a66ba870d782c4f74ca1a59932ee3a4b7",
+    "nano_botsort/upstream.json": "9211fa41a7ffafcc707d0c2b7869e34824c60a1d88fabe9eb10739fcbc56b32e",
+    "nano_botsort/upstream_math.py": "496d6fecb9a611363e65249dc86aca84eb80afb7e76ffb4b738adbd231fc1057",
+    "nano_botsort/utils/__init__.py": "f79b57d806aec431500a1fa06b79a8dbdeceadc45e226489b8278b50079f2713",
+    "nano_botsort/utils/gmc.py": "a3c35eeaa3ecf78c2c5c18cbda89d14cee2b861fecaf85dba2eb8b935eb66a49",
+    "nano_botsort/utils/kalman_filter.py": "04f4ed379e451084aaa87ef50cafc8d5b8402d9722d2583ac21a5558d16e1f61",
+    "nano_botsort/utils/matching.py": "56f34e2a1f638e3b57dc0702021bc71928782bc6f4a529407feec046048e5411",
+    "nano_botsort/utils/stracks.py": "beeae24832751990cb8835736af535ba9fde7418a344fd5cdb05c64488e6bbf2",
+    "run_video.py": "bf002523a903879b66f7f4fa959d2a28fc9e618ef60e04188edb5131d30a7fe4",
+    "sample.avi": "cc3a429485ac068435fd9a227b0e73f9fa80d47186c6f1ef25597174e9fa0b88",
+    "sample_geometry.json": "8e93ad91dab865c6f3e9c893beffd64b83ffb979f8d18a24c9eefc78a1cfa487",
+    "tracking.py": "2b9226e8cba88ab515c0cdd5d4d687cbbb695304535df6bfdca34f3b772f5a14",
+    "trt_runtime.py": "fa2aab057225d9791a63975e8325edf0a34efbfb6ca8bb70c2b6baf07c8c81d9",
+    "verify_bundle.py": "630813a163a1a633e86b5c4c9b8ae78c885cb656d5affed791b5702f25de409f",
+    "vision.py": "91dd58edde9083ffe2816aca47dd7658e7474ac34e6732dd48dc9fb04596411f",
+    "yolo26s.onnx": "617b8fe7fe8adec013df4ae313527985a9a088a7a539583c04ed4b8c3a56122c"
+  }
+}

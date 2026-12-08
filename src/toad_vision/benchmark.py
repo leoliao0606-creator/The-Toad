@@ -18,10 +18,11 @@ import numpy as np
 import psutil
 
 from .backends import create_backend
+from .angular_motion import estimate_angular_motion
 from .metrics import evaluate_quality, load_annotations, operational_metrics
 from .motion import TargetMotion
 from .motion_overlay import draw_motion
-from .selection import TargetSelector
+from .selection import create_selector, is_selected_detection
 from .video import VideoSource
 
 
@@ -96,7 +97,7 @@ def _source_detection(detection, scale_x: float, scale_y: float) -> dict:
     box = detection.bbox
     restored = [float(box[0] / scale_x), float(box[1] / scale_y),
                 float(box[2] / scale_x), float(box[3] / scale_y)]
-    return {
+    restored_detection = {
         "bbox": restored,
         "center_px": [(restored[0] + restored[2]) / 2, (restored[1] + restored[3]) / 2],
         "confidence": float(detection.confidence),
@@ -104,6 +105,9 @@ def _source_detection(detection, scale_x: float, scale_y: float) -> dict:
         "track_id": int(detection.track_id) if detection.track_id is not None else None,
         "identity_id": int(detection.identity_id) if getattr(detection, "identity_id", None) is not None else None,
     }
+    if detection.logical_target_id is not None:
+        restored_detection["logical_target_id"] = detection.logical_target_id
+    return restored_detection
 
 
 def _gpu_snapshot() -> str | None:
@@ -120,7 +124,7 @@ def _draw_overlay(frame, detections, selected, state, yaw, frame_id, timestamp_m
     cv2.drawMarker(image, (width // 2, height // 2), (255, 255, 255), cv2.MARKER_CROSS, 12, 1)
     for item in detections:
         x1, y1, x2, y2 = (round(value) for value in item["bbox"])
-        chosen = selected is not None and item["track_id"] == selected["track_id"]
+        chosen = is_selected_detection(item, selected)
         color = (0, 255, 0) if chosen else (0, 190, 255)
         cv2.rectangle(image, (x1, y1), (x2, y2), color, 2)
         identity = f' P{item["identity_id"]}' if item.get("identity_id") is not None else ""
@@ -186,6 +190,7 @@ def run_benchmark(video: str | Path, config: dict | str | Path, output: str | Pa
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise ValueError("Output directory must be absent or empty")
     loaded_config = _load_config(config)
+    policy = create_selector(loaded_config, track_id=target_id)
     if device is not None:
         loaded_config["device"] = device
     width_config = loaded_config.get("width", 640)
@@ -206,6 +211,7 @@ def run_benchmark(video: str | Path, config: dict | str | Path, output: str | Pa
     manifest = {"status": "running", "started_utc": datetime.now(timezone.utc).isoformat(),
                 "config": loaded_config, "source_video": str(Path(video).resolve()),
                 "motion_estimation": motion.metadata,
+                "target_selection": policy.metadata,
                 "code_sha256": _code_hashes(),
                 "options": {"max_frames": max_frames, "warmup": warmup, "overlay": overlay,
                             "target_id": target_id, "target_point_source_px": target_point,
@@ -244,7 +250,7 @@ def run_benchmark(video: str | Path, config: dict | str | Path, output: str | Pa
                 selection_point = (target_point[0] * scale_x, target_point[1] * scale_y)
             else:
                 selection_point = None
-            selector = TargetSelector(track_id=target_id, point=selection_point)
+            selector = create_selector(loaded_config, track_id=target_id, point=selection_point)
             calibration = None
             yaw_from_pixel = None
             if calibration_path is not None:
@@ -314,6 +320,9 @@ def run_benchmark(video: str | Path, config: dict | str | Path, output: str | Pa
                     motion_ms = (perf_counter() - stage_start) * 1000
                     stage_start = perf_counter()
                     yaw = yaw_from_pixel(*selected["center_px"]) if selected is not None and yaw_from_pixel else None
+                    angular = estimate_angular_motion(packet.timestamp_ms, selected, motion_row, calibration,
+                                                       manifest.get("calibration_sha256"),
+                                                       continuous_zoom=loaded_config.get("continuous_zoom", False))
                     geometry_ms = (perf_counter() - stage_start) * 1000
                     algorithm_ms = (perf_counter() - frame_start) * 1000
                     if packet.frame_id >= warmup and measured_loop_start is None:
@@ -323,6 +332,7 @@ def run_benchmark(video: str | Path, config: dict | str | Path, output: str | Pa
                            "warmup": packet.frame_id < warmup, "target_found": selected is not None,
                            "state": selection.state, "selected": selected, "detections": detections,
                            "motion": motion_row,
+                           "angular_motion": angular,
                            "focal_mm": focal_mm, "capture_mode": capture_mode,
                            "calibration_status": "measured_fixed_focal" if calibration else "unavailable",
                            "yaw_error_rad": yaw, "processing_latency_ms": algorithm_ms,

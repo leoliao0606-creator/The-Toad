@@ -1,0 +1,22 @@
+{
+  "device": "toad@192.168.120.32",
+  "checked_at_nano_local": "2026-11-03 17:41:24 EST",
+  "ugreen_present": false,
+  "video_nodes": [],
+  "usb_devices": [
+    "1d6b:0003",
+    "1a40:0801",
+    "1d6b:0002"
+  ],
+  "pending": "Move the GH5 HDMI-to-USB capture card from laptop to Nano USB 3.0 for physical capture/inference validation.",
+  "implemented": "Automatic VID:PID 2b89:5389 and sysfs index 0 selection; fail before engine load on missing/ambiguous device.",
+  "validation": {
+    "pytest": "341 passed",
+    "bundle_hashes": "All bundle hashes OK"
+  },
+  "files_sha256": {
+    "capture_devices.py": "5e8603d6cd34ba6ed7986acad0ef22f8cd10801fee8e2816b844aa04a2dc331c",
+    "realtime.py": "f1991a0039261fa4ddf8df974ac8a18e084c2b5f52492e2b5c4e25d7fda3f8be",
+    "start_gh5_live.sh": "0b948b0b668fe8d30d8a4eaeddd6213acaca6ca16abce93230adfb091fa8e309"
+  }
+}

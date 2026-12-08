@@ -1,0 +1,133 @@
+{
+  "device": "NVIDIA Jetson Nano 2GB Developer Kit",
+  "l4t": "32.7.1",
+  "cuda": "10.2",
+  "runtime": {
+    "python": "3.6.9",
+    "numpy": "1.13.3",
+    "opencv": "4.1.1"
+  },
+  "model": "YOLO26s",
+  "imgsz": 960,
+  "selection_threshold": 0.5,
+  "tracker": {
+    "tracker_type": "botsort",
+    "track_high_thresh": 0.15,
+    "track_low_thresh": 0.05,
+    "new_track_thresh": 0.15,
+    "track_buffer": 30,
+    "match_thresh": 0.8,
+    "fuse_score": true,
+    "gmc_method": "sparseOptFlow",
+    "proximity_thresh": 0.5,
+    "appearance_thresh": 0.25,
+    "with_reid": false,
+    "model": "auto"
+  },
+  "baseline": {
+    "model": "YOLO26n",
+    "imgsz": 320,
+    "tracker": null,
+    "frames": 150,
+    "selected_frames": 13,
+    "angular_rate_frames": 9,
+    "wall_seconds_rounded": 48.7,
+    "offline_fps_approx": 3.0800821355236137,
+    "stored_video_size": [
+      640,
+      360
+    ]
+  },
+  "nano_result": {
+    "frames": 150,
+    "selected_frames": 75,
+    "angular_rate_frames": 67,
+    "confirmed_selection_frames": 47,
+    "stored_video_size": [
+      1280,
+      720
+    ],
+    "wall_seconds_including_engine_load": 138.1314761069998,
+    "offline_fps": 1.0859219363138244,
+    "stages_ms": {
+      "decode": {
+        "mean": 18.8919754600344,
+        "p50": 15.408021999974153,
+        "p95": 18.925852300026236
+      },
+      "preprocess": {
+        "mean": 56.566213380016656,
+        "p50": 46.73691899961341,
+        "p95": 50.599089900015315
+      },
+      "inference_with_copies": {
+        "mean": 522.8115717132945,
+        "p50": 270.70263950008666,
+        "p95": 274.4757650502379
+      },
+      "postprocess_tracking": {
+        "mean": 85.44632559338424,
+        "p50": 69.6217350000552,
+        "p95": 77.49604360019475
+      },
+      "geometry_overlay": {
+        "mean": 3.0529049666741535,
+        "p50": 0.8813869999357848,
+        "p95": 2.5055836002138654
+      },
+      "encode_records": {
+        "mean": 116.8163069000002,
+        "p50": 111.58191300000908,
+        "p95": 122.84179180005593
+      }
+    },
+    "timing_scope": "Sequential offline pipeline; inference includes host/device copies; not capture latency"
+  },
+  "engine": {
+    "tensorrt": "8.2.1.8",
+    "architecture": "aarch64",
+    "onnx_sha256": "617b8fe7fe8adec013df4ae313527985a9a088a7a539583c04ed4b8c3a56122c",
+    "engine_sha256": "931e9413961717436579ed98845e84cd98f53c9d36993362fa7e5769cfeecc96",
+    "workspace_mib": 128,
+    "imgsz": 960,
+    "fp16_enabled": true,
+    "note": "Workspace is not a cap on total host/device memory."
+  },
+  "source_model_sha256": "646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b",
+  "source_video_sha256": "79be8cc13e1b5311e570e624b97f3aceec49b4dff8d9cb41d6cc766f32e553cd",
+  "sample_sha256": "cc3a429485ac068435fd9a227b0e73f9fa80d47186c6f1ef25597174e9fa0b88",
+  "geometry": {
+    "approximate": true,
+    "focal_mm": 27,
+    "zoom_compensated": false,
+    "mapping": "unverified photo center crop and resize"
+  },
+  "checks": {
+    "tests_passed": 330,
+    "desktop_end2end_detection_frames_checked": 150,
+    "legacy_desktop_tracker_frames_checked": 150,
+    "nano_build_exit": 0,
+    "nano_run_exit": 0
+  },
+  "commands": {
+    "build": "python3 -u build_engine.py --onnx yolo26s.onnx --engine yolo26s.engine --imgsz 960 --workspace-mib 128",
+    "run": "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -u run_video.py --engine yolo26s.engine --video sample.avi --geometry sample_geometry.json --head one2one --tracker-config botsort.json --threshold 0.5 --output annotated.avi --records observations.jsonl"
+  },
+  "cautions": [
+    "Single measured run includes startup, decoding, inference, postprocessing, BoT-SORT and file output.",
+    "Coverage is not labeled accuracy; occluded objects should have no measured target.",
+    "Baseline and replacement share source/frame span but use different stored sizes and model input sizes.",
+    "Angular geometry is approximate and unvalidated for continuous zoom.",
+    "No live camera, browser service or motor actuation was tested."
+  ],
+  "artifact_sha256": {
+    "annotated.avi": "15770f7ddfa35c66b6e71ef25ca0ad747903c93426d86a1a3e3596127913b71f",
+    "run.log": "ab52efe38b6c158f363f3fca8b2d63dd6f471af75cc0d82fe04d760b182e730a",
+    "yolo26s.engine.json": "c0beeaaa3cd346c2f9de8eb8c6ec0e4b44da5e030d262a1775c8e6cf514de672",
+    "observations.jsonl": "54bdbc7153faf00468a02f7c601de6bccb5ed374a32b32c36f51e22a050194f0",
+    "build.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "run.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "build.log": "0b6000588610475e021f417c6667e2d134d89cb4703c4bc753a2fe3ad1a65156",
+    "observations.jsonl.summary.json": "c8afbcf5b0c1875fc7748e6b1fb27d1177e8f53e68a96e8b9d6180af976951fe"
+  }
+}

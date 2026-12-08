@@ -1,0 +1,704 @@
+{
+  "device": "NVIDIA RTX PRO 2000 Blackwell Generation Laptop GPU",
+  "runtime": {
+    "python": "3.13.5",
+    "torch": "2.9.1+cu128",
+    "opencv": "4.14.0"
+  },
+  "source_frames_sha256": {
+    "results/nano-ball-fix/results/screen-final-frames/capture-000206.png": "2f49d0d96b0e435fbca2856e56da7c9e867cbd1663a029b699048e0e18368755",
+    "results/nano-ball-fix/results/screen-final-frames/capture-000342.png": "0726d09b2631325267151ab5938052d11046840f7525f954e0a2c1bc7d054817",
+    "results/nano-ball-fix/results/screen-final-frames/capture-000479.png": "8157de4d0cdbb9d1c0ef18feb800f5813645e9c05e5ba3bb2dbf674a65a1d8ad",
+    "results/nano-ball-fix/results/screen-final-frames/capture-000618.png": "1cf9af13194652fba1ef9e9f8cb4e3d7a58495a64106474666efea4aed8bb92c",
+    "results/nano-ball-fix/results/screen-final-frames/capture-000752.png": "48ddba15f7d3db4c21e3cae31f427a621ac9b53c56b8ef57f2c8f505071e2d73",
+    "results/nano-ball-fix/results/screen-final-frames/capture-002633.png": "9bdbd54a9beea32664a9415a5ea96233c608c4fe10407a9dbc75aef725b905f9"
+  },
+  "model_sha256": "646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b",
+  "tracker_sha256": "416d8a2434f1dd619de4c673b0a10653826276c357359aa8c2d389deca92298c",
+  "runs": [
+    {
+      "input_width": 320,
+      "measured_frames": 200,
+      "warmup_frames": 20,
+      "model_load_ms": 429.99736000092526,
+      "first_frame": {
+        "resize_ms": 1.260472001376911,
+        "model_and_botsort_ms": 488.9528089988744,
+        "selection_motion_geometry_ms": 0.07880700104578864,
+        "viewer_render_jpeg_ms": 4.15721499848587,
+        "total_ms": 494.44930299978296
+      },
+      "source_resize": [
+        320,
+        180
+      ],
+      "actual_tensor_shape": [
+        1,
+        3,
+        192,
+        320
+      ],
+      "stages": {
+        "resize_ms": {
+          "p50": 1.2408555003275978,
+          "p95": 1.3617818503917078,
+          "mean": 1.2590444450961513
+        },
+        "model_and_botsort_ms": {
+          "p50": 5.019477999667288,
+          "p95": 7.612511949355392,
+          "mean": 5.311631374925128
+        },
+        "selection_motion_geometry_ms": {
+          "p50": 0.05372649957280373,
+          "p95": 0.06391245005943344,
+          "mean": 0.054326960007529124
+        },
+        "viewer_render_jpeg_ms": {
+          "p50": 2.243122999971092,
+          "p95": 2.52083284967739,
+          "mean": 2.2602354350419773
+        },
+        "total_ms": {
+          "p50": 8.55320800019399,
+          "p95": 11.248303199408836,
+          "mean": 8.885238215070785
+        }
+      },
+      "compute_throughput_fps": 112.54622282426149,
+      "config": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "width": 320,
+        "imgsz": 320,
+        "confidence": 0.1,
+        "classes": [
+          32
+        ],
+        "evaluation_label": "sports ball",
+        "target_selection": {
+          "mode": "single_ball",
+          "min_confidence": 0.5
+        },
+        "opencv_threads": 1
+      },
+      "backend_metadata": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "requested_device": "0",
+        "classes": [
+          32
+        ],
+        "imgsz": 320,
+        "confidence": 0.1,
+        "timing_scope": "coupled_detection_tracking",
+        "identity_verified": false
+      }
+    },
+    {
+      "input_width": 480,
+      "measured_frames": 200,
+      "warmup_frames": 20,
+      "model_load_ms": 25.823650999882375,
+      "first_frame": {
+        "resize_ms": 1.7349669997202,
+        "model_and_botsort_ms": 75.23225099976116,
+        "selection_motion_geometry_ms": 0.05617299939331133,
+        "viewer_render_jpeg_ms": 2.2593049998249626,
+        "total_ms": 79.28269599869964
+      },
+      "source_resize": [
+        480,
+        270
+      ],
+      "actual_tensor_shape": [
+        1,
+        3,
+        288,
+        480
+      ],
+      "stages": {
+        "resize_ms": {
+          "p50": 1.5001710007709335,
+          "p95": 1.6094029494524875,
+          "mean": 1.5174903950446605
+        },
+        "model_and_botsort_ms": {
+          "p50": 5.630468999697769,
+          "p95": 6.507247249828651,
+          "mean": 5.686073904962541
+        },
+        "selection_motion_geometry_ms": {
+          "p50": 0.050397999984852504,
+          "p95": 0.06406119964594835,
+          "mean": 0.051611094995678286
+        },
+        "viewer_render_jpeg_ms": {
+          "p50": 2.250159999675816,
+          "p95": 2.525898450130626,
+          "mean": 2.2833835799610824
+        },
+        "total_ms": {
+          "p50": 9.508353499768418,
+          "p95": 10.575556649837381,
+          "mean": 9.538558974963962
+        }
+      },
+      "compute_throughput_fps": 104.83763874865366,
+      "config": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "width": 480,
+        "imgsz": 480,
+        "confidence": 0.1,
+        "classes": [
+          32
+        ],
+        "evaluation_label": "sports ball",
+        "target_selection": {
+          "mode": "single_ball",
+          "min_confidence": 0.5
+        },
+        "opencv_threads": 1
+      },
+      "backend_metadata": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "requested_device": "0",
+        "classes": [
+          32
+        ],
+        "imgsz": 480,
+        "confidence": 0.1,
+        "timing_scope": "coupled_detection_tracking",
+        "identity_verified": false
+      }
+    },
+    {
+      "input_width": 640,
+      "measured_frames": 200,
+      "warmup_frames": 20,
+      "model_load_ms": 22.41672499985725,
+      "first_frame": {
+        "resize_ms": 2.2768819999328116,
+        "model_and_botsort_ms": 70.1174269997864,
+        "selection_motion_geometry_ms": 0.05736599996453151,
+        "viewer_render_jpeg_ms": 2.225525000540074,
+        "total_ms": 74.67720000022382
+      },
+      "source_resize": [
+        640,
+        360
+      ],
+      "actual_tensor_shape": [
+        1,
+        3,
+        384,
+        640
+      ],
+      "stages": {
+        "resize_ms": {
+          "p50": 1.860309000221605,
+          "p95": 1.9833973511595104,
+          "mean": 1.8790343851105717
+        },
+        "model_and_botsort_ms": {
+          "p50": 6.5139619991896325,
+          "p95": 7.259289499688746,
+          "mean": 6.558988085034798
+        },
+        "selection_motion_geometry_ms": {
+          "p50": 0.0493159996040049,
+          "p95": 0.058805599019251524,
+          "mean": 0.050310759970670915
+        },
+        "viewer_render_jpeg_ms": {
+          "p50": 2.2647899995718035,
+          "p95": 2.5225615997442214,
+          "mean": 2.2908791749796364
+        },
+        "total_ms": {
+          "p50": 10.7181400007903,
+          "p95": 11.642994099929638,
+          "mean": 10.779212405095677
+        }
+      },
+      "compute_throughput_fps": 92.7711564090961,
+      "config": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "width": 640,
+        "imgsz": 640,
+        "confidence": 0.1,
+        "classes": [
+          32
+        ],
+        "evaluation_label": "sports ball",
+        "target_selection": {
+          "mode": "single_ball",
+          "min_confidence": 0.5
+        },
+        "opencv_threads": 1
+      },
+      "backend_metadata": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "requested_device": "0",
+        "classes": [
+          32
+        ],
+        "imgsz": 640,
+        "confidence": 0.1,
+        "timing_scope": "coupled_detection_tracking",
+        "identity_verified": false
+      }
+    },
+    {
+      "input_width": 800,
+      "measured_frames": 200,
+      "warmup_frames": 20,
+      "model_load_ms": 21.0351060013636,
+      "first_frame": {
+        "resize_ms": 3.8783870004408527,
+        "model_and_botsort_ms": 73.47060099891678,
+        "selection_motion_geometry_ms": 0.05868500011274591,
+        "viewer_render_jpeg_ms": 2.3489600007451372,
+        "total_ms": 79.75663300021552
+      },
+      "source_resize": [
+        800,
+        450
+      ],
+      "actual_tensor_shape": [
+        1,
+        3,
+        480,
+        800
+      ],
+      "stages": {
+        "resize_ms": {
+          "p50": 3.8224445006562746,
+          "p95": 4.013425249468128,
+          "mean": 3.8524334599424037
+        },
+        "model_and_botsort_ms": {
+          "p50": 7.968520500980958,
+          "p95": 8.975387948703428,
+          "mean": 8.111411504978605
+        },
+        "selection_motion_geometry_ms": {
+          "p50": 0.05464750029204879,
+          "p95": 0.06393925050360849,
+          "mean": 0.05537396004910988
+        },
+        "viewer_render_jpeg_ms": {
+          "p50": 2.236674499727087,
+          "p95": 2.4582517995440867,
+          "mean": 2.261971964962868
+        },
+        "total_ms": {
+          "p50": 14.152545999422728,
+          "p95": 15.36302949889432,
+          "mean": 14.281190889932986
+        }
+      },
+      "compute_throughput_fps": 70.0221716597118,
+      "config": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "width": 800,
+        "imgsz": 800,
+        "confidence": 0.1,
+        "classes": [
+          32
+        ],
+        "evaluation_label": "sports ball",
+        "target_selection": {
+          "mode": "single_ball",
+          "min_confidence": 0.5
+        },
+        "opencv_threads": 1
+      },
+      "backend_metadata": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "requested_device": "0",
+        "classes": [
+          32
+        ],
+        "imgsz": 800,
+        "confidence": 0.1,
+        "timing_scope": "coupled_detection_tracking",
+        "identity_verified": false
+      }
+    },
+    {
+      "input_width": 960,
+      "measured_frames": 200,
+      "warmup_frames": 20,
+      "model_load_ms": 19.826571999146836,
+      "first_frame": {
+        "resize_ms": 0.5829170004290063,
+        "model_and_botsort_ms": 75.22140800028865,
+        "selection_motion_geometry_ms": 0.07881599958636798,
+        "viewer_render_jpeg_ms": 2.6481590011826484,
+        "total_ms": 78.53130000148667
+      },
+      "source_resize": [
+        960,
+        540
+      ],
+      "actual_tensor_shape": [
+        1,
+        3,
+        544,
+        960
+      ],
+      "stages": {
+        "resize_ms": {
+          "p50": 0.44423000053939177,
+          "p95": 0.5384518503888102,
+          "mean": 0.46012483500817325
+        },
+        "model_and_botsort_ms": {
+          "p50": 9.759081499396416,
+          "p95": 10.721305149854743,
+          "mean": 9.884096784981011
+        },
+        "selection_motion_geometry_ms": {
+          "p50": 0.0564144993404625,
+          "p95": 0.06833729912614213,
+          "mean": 0.05775624496891396
+        },
+        "viewer_render_jpeg_ms": {
+          "p50": 2.1538875007536262,
+          "p95": 2.406862949919741,
+          "mean": 2.178002705104518
+        },
+        "total_ms": {
+          "p50": 12.455106000743399,
+          "p95": 13.599072500983308,
+          "mean": 12.579980570062617
+        }
+      },
+      "compute_throughput_fps": 79.49137873708358,
+      "config": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "width": 960,
+        "imgsz": 960,
+        "confidence": 0.1,
+        "classes": [
+          32
+        ],
+        "evaluation_label": "sports ball",
+        "target_selection": {
+          "mode": "single_ball",
+          "min_confidence": 0.5
+        },
+        "opencv_threads": 1
+      },
+      "backend_metadata": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "requested_device": "0",
+        "classes": [
+          32
+        ],
+        "imgsz": 960,
+        "confidence": 0.1,
+        "timing_scope": "coupled_detection_tracking",
+        "identity_verified": false
+      }
+    },
+    {
+      "input_width": 1280,
+      "measured_frames": 200,
+      "warmup_frames": 20,
+      "model_load_ms": 21.337756001230446,
+      "first_frame": {
+        "resize_ms": 4.8158769986912375,
+        "model_and_botsort_ms": 72.57959799972014,
+        "selection_motion_geometry_ms": 0.06164800106489565,
+        "viewer_render_jpeg_ms": 2.33522000053199,
+        "total_ms": 79.79234300000826
+      },
+      "source_resize": [
+        1280,
+        720
+      ],
+      "actual_tensor_shape": [
+        1,
+        3,
+        736,
+        1280
+      ],
+      "stages": {
+        "resize_ms": {
+          "p50": 4.06933999965986,
+          "p95": 4.296038449592743,
+          "mean": 4.098907219940884
+        },
+        "model_and_botsort_ms": {
+          "p50": 15.305315000659903,
+          "p95": 17.283902849794686,
+          "mean": 15.625921784994716
+        },
+        "selection_motion_geometry_ms": {
+          "p50": 0.05950149989075726,
+          "p95": 0.06969905098230811,
+          "mean": 0.061512295023931074
+        },
+        "viewer_render_jpeg_ms": {
+          "p50": 2.186239999900863,
+          "p95": 2.46337360013058,
+          "mean": 2.2094493800432247
+        },
+        "total_ms": {
+          "p50": 21.682256000531197,
+          "p95": 23.76465305023885,
+          "mean": 21.995790680002756
+        }
+      },
+      "compute_throughput_fps": 45.46324406101662,
+      "config": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "width": 1280,
+        "imgsz": 1280,
+        "confidence": 0.1,
+        "classes": [
+          32
+        ],
+        "evaluation_label": "sports ball",
+        "target_selection": {
+          "mode": "single_ball",
+          "min_confidence": 0.5
+        },
+        "opencv_threads": 1
+      },
+      "backend_metadata": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "requested_device": "0",
+        "classes": [
+          32
+        ],
+        "imgsz": 1280,
+        "confidence": 0.1,
+        "timing_scope": "coupled_detection_tracking",
+        "identity_verified": false
+      }
+    },
+    {
+      "input_width": 1600,
+      "measured_frames": 200,
+      "warmup_frames": 20,
+      "model_load_ms": 19.638277000922244,
+      "first_frame": {
+        "resize_ms": 6.434862998503377,
+        "model_and_botsort_ms": 90.21197000038228,
+        "selection_motion_geometry_ms": 0.06119700083218049,
+        "viewer_render_jpeg_ms": 2.147401999536669,
+        "total_ms": 98.8554319992545
+      },
+      "source_resize": [
+        1600,
+        900
+      ],
+      "actual_tensor_shape": [
+        1,
+        3,
+        928,
+        1600
+      ],
+      "stages": {
+        "resize_ms": {
+          "p50": 6.418817500161822,
+          "p95": 6.847365250177971,
+          "mean": 6.486492729982274
+        },
+        "model_and_botsort_ms": {
+          "p50": 24.299575001350604,
+          "p95": 27.04050420143176,
+          "mean": 24.61291814004653
+        },
+        "selection_motion_geometry_ms": {
+          "p50": 0.06179449974297313,
+          "p95": 0.07418544910251512,
+          "mean": 0.06303830994511372
+        },
+        "viewer_render_jpeg_ms": {
+          "p50": 2.1925774999544956,
+          "p95": 2.5412299994968635,
+          "mean": 2.235017319981125
+        },
+        "total_ms": {
+          "p50": 33.12027450010646,
+          "p95": 35.790379350055446,
+          "mean": 33.397466499955044
+        }
+      },
+      "compute_throughput_fps": 29.942390989488562,
+      "config": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "width": 1600,
+        "imgsz": 1600,
+        "confidence": 0.1,
+        "classes": [
+          32
+        ],
+        "evaluation_label": "sports ball",
+        "target_selection": {
+          "mode": "single_ball",
+          "min_confidence": 0.5
+        },
+        "opencv_threads": 1
+      },
+      "backend_metadata": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "requested_device": "0",
+        "classes": [
+          32
+        ],
+        "imgsz": 1600,
+        "confidence": 0.1,
+        "timing_scope": "coupled_detection_tracking",
+        "identity_verified": false
+      }
+    },
+    {
+      "input_width": 1920,
+      "measured_frames": 200,
+      "warmup_frames": 20,
+      "model_load_ms": 21.319501000107266,
+      "first_frame": {
+        "resize_ms": 0.9189640004478861,
+        "model_and_botsort_ms": 111.67566199947032,
+        "selection_motion_geometry_ms": 0.06638700142502785,
+        "viewer_render_jpeg_ms": 2.13401899964083,
+        "total_ms": 114.79503200098407
+      },
+      "source_resize": [
+        1920,
+        1080
+      ],
+      "actual_tensor_shape": [
+        1,
+        3,
+        1088,
+        1920
+      ],
+      "stages": {
+        "resize_ms": {
+          "p50": 0.41903300007106736,
+          "p95": 0.535195397606003,
+          "mean": 0.4368883350343822
+        },
+        "model_and_botsort_ms": {
+          "p50": 34.82366300158901,
+          "p95": 37.94173030064485,
+          "mean": 35.212803354988864
+        },
+        "selection_motion_geometry_ms": {
+          "p50": 0.06317550014500739,
+          "p95": 0.07425309768223085,
+          "mean": 0.06461222501457087
+        },
+        "viewer_render_jpeg_ms": {
+          "p50": 2.275477500006673,
+          "p95": 2.578884748436394,
+          "mean": 2.3079989847883553
+        },
+        "total_ms": {
+          "p50": 37.63014999913139,
+          "p95": 40.807158748248185,
+          "mean": 38.02230289982617
+        }
+      },
+      "compute_throughput_fps": 26.300353311965534,
+      "config": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "width": 1920,
+        "imgsz": 1920,
+        "confidence": 0.1,
+        "classes": [
+          32
+        ],
+        "evaluation_label": "sports ball",
+        "target_selection": {
+          "mode": "single_ball",
+          "min_confidence": 0.5
+        },
+        "opencv_threads": 1
+      },
+      "backend_metadata": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "requested_device": "0",
+        "classes": [
+          32
+        ],
+        "imgsz": 1920,
+        "confidence": 0.1,
+        "timing_scope": "coupled_detection_tracking",
+        "identity_verified": false
+      }
+    }
+  ],
+  "scope": "Preloaded 1080p original physical GH5 frames, cycled; native desktop backend, geometry and two-panel JPEG. CUDA synchronized by backend. Excludes acquisition, source decode, HTTP/browser and sensor/display latency.",
+  "limitations": [
+    "Steady compute throughput, not sensor-to-output latency.",
+    "Repeated cached frames do not establish tracking accuracy or arbitrary-scene performance.",
+    "No optional screen smoothing applied; default desktop configuration.",
+    "Full desktop BoT-SORT optical-flow settings, not the reduced Nano configuration."
+  ],
+  "script_sha256": "d1397a7ba287a1fcd0b59af6d5eee3238edfa7dc23132e009cf938242730fb52",
+  "interpretation": {
+    "resolution_meaning": "Model input content resized from the same 1920x1080 source, then stride-32 letterboxed; capture mode is not changed.",
+    "viewer": "Actual shared two-panel viewer with 960 pixels per panel; held fixed for every run.",
+    "latency_scope": "Compute only, no sensor/acquisition decode, HTTP or physical display.",
+    "timing_notes": [
+      "20 warmup and 200 measured iterations per width.",
+      "Backend synchronizes CUDA before/after actual native model+BoT-SORT.",
+      "Integer-ratio resize can make full pipeline timing non-monotonic even while model timing increases.",
+      "No optional screen smoothing applied; same source frames and default desktop tracker settings."
+    ],
+    "live_total_estimate": "Earlier 250.2ms laptop optical capture reference plus computation and additional buffering/display. Approximately 0.3s at moderate widths, not a freshly measured full local-camera chain."
+  }
+}

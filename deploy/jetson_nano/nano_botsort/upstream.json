@@ -1,0 +1,22 @@
+{
+  "version": "8.4.102",
+  "source": "https://github.com/ultralytics/ultralytics/tree/v8.4.102/ultralytics",
+  "upstream_sha256": {
+    "trackers/basetrack.py": "9ef094b9a54ff2f52c9118b5bd1a2f84ba331aa557277f54186de11728c2f7e8",
+    "trackers/byte_tracker.py": "f1ede617fcbbe669935a9fe4dcc2d5c7e82f6a5d6403b62a4652a6a6b87f3ecb",
+    "trackers/bot_sort.py": "9a07853b71c20b21a3ac3ed123571bfa0add86a8049045887c90dcfe59d5d593",
+    "trackers/utils/stracks.py": "b219717726be42eedb5c711428f7ca51050f8ad722291a43ccd98194f5b1ce4e",
+    "trackers/utils/kalman_filter.py": "a9a8cd04d37d68e1e9fb669072d5dc979970d0979edb4cd6d0a4404604373fae",
+    "trackers/utils/gmc.py": "fcca16fc8212bf8c5501bc55f625bf1d0afcc244059ebd6a8e8c870be6b92654",
+    "utils/ops.py": "3138933eda1076ad91d680e57b08c881f937fd9bd07e8f6daf85efa6545239c5",
+    "utils/metrics.py": "0d0754ad72a1a80654a6a40e179f02c37a20c9bd7ff1fc6fbd4d497944a6a38c",
+    "trackers/utils/matching.py": "0c5dcddde75ce343ca9626273e3d95e2ea061bcf69f2e0ac0ef519ac1aaffe07"
+  },
+  "transform": "scripts/vendor_nano_botsort.py",
+  "changes": [
+    "Python 3.6 syntax; docstrings removed",
+    "NumPy-only cost-limited assignment replaces lap",
+    "No-ReID, axis-aligned boxes only; unsupported features raise errors",
+    "GMC, XYWH Kalman and association logic retained"
+  ]
+}

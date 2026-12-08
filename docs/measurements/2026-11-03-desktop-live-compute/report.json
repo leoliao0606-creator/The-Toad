@@ -1,0 +1,196 @@
+{
+  "device": "NVIDIA RTX PRO 2000 Blackwell Generation Laptop GPU",
+  "runtime": {
+    "python": "3.13.5",
+    "torch": "2.9.1+cu128",
+    "opencv": "4.14.0"
+  },
+  "source_frames_sha256": {
+    "results/nano-ball-fix/results/screen-final-frames/capture-000206.png": "2f49d0d96b0e435fbca2856e56da7c9e867cbd1663a029b699048e0e18368755",
+    "results/nano-ball-fix/results/screen-final-frames/capture-000342.png": "0726d09b2631325267151ab5938052d11046840f7525f954e0a2c1bc7d054817",
+    "results/nano-ball-fix/results/screen-final-frames/capture-000479.png": "8157de4d0cdbb9d1c0ef18feb800f5813645e9c05e5ba3bb2dbf674a65a1d8ad",
+    "results/nano-ball-fix/results/screen-final-frames/capture-000618.png": "1cf9af13194652fba1ef9e9f8cb4e3d7a58495a64106474666efea4aed8bb92c",
+    "results/nano-ball-fix/results/screen-final-frames/capture-000752.png": "48ddba15f7d3db4c21e3cae31f427a621ac9b53c56b8ef57f2c8f505071e2d73",
+    "results/nano-ball-fix/results/screen-final-frames/capture-002633.png": "9bdbd54a9beea32664a9415a5ea96233c608c4fe10407a9dbc75aef725b905f9"
+  },
+  "model_sha256": "646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b",
+  "tracker_sha256": "416d8a2434f1dd619de4c673b0a10653826276c357359aa8c2d389deca92298c",
+  "runs": [
+    {
+      "input_width": 640,
+      "measured_frames": 200,
+      "warmup_frames": 20,
+      "model_load_ms": 488.5551540010056,
+      "first_frame": {
+        "resize_ms": 2.174983999793767,
+        "model_and_botsort_ms": 550.8659750012157,
+        "selection_motion_geometry_ms": 0.06842000038886908,
+        "viewer_render_jpeg_ms": 3.951269000026514,
+        "total_ms": 557.0606480014249
+      },
+      "stages": {
+        "resize_ms": {
+          "p50": 1.868223499513988,
+          "p95": 2.0234751002135454,
+          "mean": 1.8876015501064103
+        },
+        "model_and_botsort_ms": {
+          "p50": 6.262480998884712,
+          "p95": 7.238409000547108,
+          "mean": 6.426080919954984
+        },
+        "selection_motion_geometry_ms": {
+          "p50": 0.047387999984493945,
+          "p95": 0.05479369974636938,
+          "mean": 0.04809400999874924
+        },
+        "viewer_render_jpeg_ms": {
+          "p50": 2.2542155002156505,
+          "p95": 2.5026242498825013,
+          "mean": 2.282605915033855
+        },
+        "total_ms": {
+          "p50": 10.467729500305722,
+          "p95": 11.77138269858915,
+          "mean": 10.644382395093999
+        }
+      },
+      "compute_throughput_fps": 93.94626788876924,
+      "config": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "width": 640,
+        "imgsz": 640,
+        "confidence": 0.1,
+        "classes": [
+          32
+        ],
+        "evaluation_label": "sports ball",
+        "target_selection": {
+          "mode": "single_ball",
+          "min_confidence": 0.5
+        },
+        "opencv_threads": 1
+      },
+      "backend_metadata": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "requested_device": "0",
+        "classes": [
+          32
+        ],
+        "imgsz": 640,
+        "confidence": 0.1,
+        "timing_scope": "coupled_detection_tracking",
+        "identity_verified": false
+      }
+    },
+    {
+      "input_width": 960,
+      "measured_frames": 200,
+      "warmup_frames": 20,
+      "model_load_ms": 27.6262110000971,
+      "first_frame": {
+        "resize_ms": 1.0602639995340724,
+        "model_and_botsort_ms": 92.03355399949942,
+        "selection_motion_geometry_ms": 0.059022000641562045,
+        "viewer_render_jpeg_ms": 2.074747999358806,
+        "total_ms": 95.22758799903386
+      },
+      "stages": {
+        "resize_ms": {
+          "p50": 0.44268999954510946,
+          "p95": 0.5669092007337895,
+          "mean": 0.45932993490168883
+        },
+        "model_and_botsort_ms": {
+          "p50": 9.76013299987244,
+          "p95": 10.820176300785533,
+          "mean": 9.90192602001116
+        },
+        "selection_motion_geometry_ms": {
+          "p50": 0.05529349982680287,
+          "p95": 0.0652407997222326,
+          "mean": 0.056530085112171946
+        },
+        "viewer_render_jpeg_ms": {
+          "p50": 2.1602719998554676,
+          "p95": 2.380492849533766,
+          "mean": 2.1825539699602814
+        },
+        "total_ms": {
+          "p50": 12.466947500797687,
+          "p95": 13.692439348869812,
+          "mean": 12.600340009985302
+        }
+      },
+      "compute_throughput_fps": 79.36293776259507,
+      "config": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "width": 960,
+        "imgsz": 960,
+        "confidence": 0.1,
+        "classes": [
+          32
+        ],
+        "evaluation_label": "sports ball",
+        "target_selection": {
+          "mode": "single_ball",
+          "min_confidence": 0.5
+        },
+        "opencv_threads": 1
+      },
+      "backend_metadata": {
+        "backend": "yolo",
+        "model": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/models/yolo26s.pt",
+        "tracker": "/home/cliao/Documents/Olin/Sem3/PIE/FinalProject/The-Toad/configs/ball_botsort.yaml",
+        "device": "0",
+        "requested_device": "0",
+        "classes": [
+          32
+        ],
+        "imgsz": 960,
+        "confidence": 0.1,
+        "timing_scope": "coupled_detection_tracking",
+        "identity_verified": false
+      }
+    }
+  ],
+  "scope": "Preloaded 1080p original physical GH5 frames, cycled; native desktop backend, geometry and two-panel JPEG. CUDA synchronized by backend. Excludes acquisition, source decode, HTTP/browser and sensor/display latency.",
+  "limitations": [
+    "Steady compute throughput, not sensor-to-output latency.",
+    "Repeated cached frames do not establish tracking accuracy or arbitrary-scene performance.",
+    "No optional screen smoothing applied; default desktop configuration.",
+    "Full desktop BoT-SORT optical-flow settings, not the reduced Nano configuration."
+  ],
+  "laptop_capture_reference": {
+    "artifact": "results/capture_latency/latency_20261103_170301.json",
+    "sha256": "88f1b8913347cd8d1cab9ef537bdfb44c1addf667f93e620e86206689b88a5f3",
+    "median_ms": 250.2,
+    "includes": "Stimulus display/compositor + GH5 + HDMI + capture card + USB + laptop decode; display delay not removed",
+    "live_route_retested_now": false
+  },
+  "estimated_live_preview_latency_ms": {
+    "rough_range": [
+      270,
+      350
+    ],
+    "central_estimate": 300,
+    "status": "Estimate, not a fresh physical end-to-end test",
+    "assumptions": [
+      "Capture card connected directly to this laptop at the previously tested 1080p60 MJPG mode.",
+      "Prewarmed GPU and a latest-frame capture thread.",
+      "New-frame UI delivery without the previous fixed 200ms polling delay.",
+      "Camera/output/exposure settings comparable to the earlier laptop capture measurement."
+    ],
+    "note": "Range is an engineering allowance, not a statistical confidence interval."
+  },
+  "measurement_script_sha256": "1753caa01b8f16e94c3d12a3ce398d7a54c1f6c7b29352732a5838000f241cb6"
+}
