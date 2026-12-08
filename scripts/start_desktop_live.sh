@@ -38,18 +38,19 @@ case "${TOAD_GIMBAL:-off}" in
       echo "TOAD_GIMBAL=serial requires TOAD_PAN_SIGN=1 or -1 (measure it with TOAD_GIMBAL=observe)" >&2; exit 2
     fi
     gimbal_args=(--gimbal "$TOAD_GIMBAL" --pan-path "${TOAD_PAN_PATH:-position}" --pan-axis "${TOAD_PAN_AXIS:-1}"
-                 --pan-capture-lead-ms "${TOAD_PAN_CAPTURE_LEAD_MS:-80}" --pan-capture-time "${TOAD_PAN_CAPTURE_TIME:-host}"
+                 --pan-capture-lead-ms "${TOAD_PAN_CAPTURE_LEAD_MS:-80}" --pan-lead-detect "${TOAD_PAN_LEAD_DETECT:-on}" --pan-capture-time "${TOAD_PAN_CAPTURE_TIME:-host}"
                  --pan-smooth-ms "${TOAD_PAN_SMOOTH_MS:-0}" --pan-velocity-gain "${TOAD_PAN_VELOCITY_GAIN:-2}"
                  --pan-max-step-deg "${TOAD_PAN_MAX_STEP_DEG:-10}" --pan-max-rate-deg-s "${TOAD_PAN_MAX_RATE_DEG_S:-120}"
                  --pan-rate-mode "${TOAD_PAN_RATE_MODE:-kalman}" --pan-correction-gain "${TOAD_PAN_CORRECTION_GAIN:-0.5}"
                  --pan-kalman-tau-ms "${TOAD_PAN_KALMAN_TAU_MS:-120}" --pan-kalman-sigma-deg "${TOAD_PAN_KALMAN_SIGMA_DEG:-0.2}"
                  --pan-kalman-accel "${TOAD_PAN_KALMAN_ACCEL:-10}" --pan-kalman-feed-forward "${TOAD_PAN_KALMAN_FEED_FORWARD:-current}"
                  --pan-kalman-ff-deadband-deg-s "${TOAD_PAN_KALMAN_FF_DEADBAND_DEG_S:-0}" --pan-bearing-scale "${TOAD_PAN_BEARING_SCALE:-0.81}"
-                 --pan-kalman-stop-sigma "${TOAD_PAN_KALMAN_STOP_SIGMA:-0}" --pan-kalman-stop-keep "${TOAD_PAN_KALMAN_STOP_KEEP:-0.3}"
+                 --pan-kalman-stop-sigma "${TOAD_PAN_KALMAN_STOP_SIGMA:-0}" --pan-kalman-stop-keep "${TOAD_PAN_KALMAN_STOP_KEEP:-0.3}" --pan-kalman-min-updates "${TOAD_PAN_KALMAN_MIN_UPDATES:-0}"
                  --pan-setpoint-mode "${TOAD_PAN_SETPOINT_MODE:-ramp}" --pan-ramp-hold-ms "${TOAD_PAN_RAMP_HOLD_MS:-250}" --pan-ramp-refresh-ms "${TOAD_PAN_RAMP_REFRESH_MS:-40}"
-                 --pan-still-window-ms "${TOAD_PAN_STILL_WINDOW_MS:-0}" --pan-still-band-deg "${TOAD_PAN_STILL_BAND_DEG:-2}" --pan-correction-deadband-deg "${TOAD_PAN_CORRECTION_DEADBAND_DEG:-0}"
+                 --pan-still-window-ms "${TOAD_PAN_STILL_WINDOW_MS:-0}" --pan-still-band-deg "${TOAD_PAN_STILL_BAND_DEG:-2}" --pan-correction-deadband-deg "${TOAD_PAN_CORRECTION_DEADBAND_DEG:-0}" --pan-correction-deadband-gain "${TOAD_PAN_CORRECTION_DEADBAND_GAIN:-0}"
                  --pan-limit-deg "${TOAD_PAN_LIMIT_DEG:-85}")
     if [ -n "${TOAD_PAN_SIGN:-}" ]; then gimbal_args+=(--pan-sign "$TOAD_PAN_SIGN"); fi
+    if [ "${TOAD_PAN_RAMP_HOLD_ON_LOSS:-0}" = 1 ]; then gimbal_args+=(--pan-ramp-hold-on-loss); fi
     if [ "$TOAD_GIMBAL" != dry-run ]; then
       gimbal_args+=(--gimbal-port "${TOAD_GIMBAL_PORT:-auto}" --motor-supply-v "${TOAD_MOTOR_SUPPLY_V:-12}"
                     --motor-pos-p "${TOAD_MOTOR_POS_P:-20}" --motor-vel-p "${TOAD_MOTOR_VEL_P:-1.0}"
@@ -61,7 +62,8 @@ case "${TOAD_GIMBAL:-off}" in
   *) echo "TOAD_GIMBAL must be off, dry-run, observe or serial" >&2; exit 2 ;;
 esac
 exec "$python" -u deploy/jetson_nano/realtime.py --backend desktop \
-  --desktop-device "${TOAD_DESKTOP_DEVICE:-0}" "${source_args[@]}" --threshold 0.5 \
+  --desktop-device "${TOAD_DESKTOP_DEVICE:-0}" "${source_args[@]}" --threshold "${TOAD_THRESHOLD:-0.5}" --status-interval-s "${TOAD_STATUS_S:-1}" \
+  --pan-figure "${TOAD_PAN_FIGURE:-on}" \
   --opencv-threads "${TOAD_OPENCV_THREADS:-3}" \
   --detector-blur-sigma "${TOAD_DETECTOR_BLUR_SIGMA:-0}" \
   --photo-profile calibrations/photo_estimates/photo_12mm.json \

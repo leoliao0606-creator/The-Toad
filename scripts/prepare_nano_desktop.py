@@ -122,7 +122,7 @@ def available_devices():
     (package/'__init__.py').write_text('"""Shared desktop viewer with a Nano TensorRT backend."""\n')
     shutil.copytree(SOURCE/'viewer_assets',package/'viewer_assets',dirs_exist_ok=True)
     for name in ('trt_runtime.py','tracking.py','vision.py','build_engine.py','verify_bundle.py',
-                 'realtime.py','capture_devices.py','latency_probe.py','benchmark_realtime.py','benchmark_flow_cadence.py','live_preview.py','live_preview.html','botsort_realtime.json','bytetrack_realtime.json','flow_roi.py','gimbal_bridge.py','replay_preview.py','start_gh5_live.sh'):
+                 'realtime.py','capture_devices.py','latency_probe.py','benchmark_realtime.py','benchmark_flow_cadence.py','live_preview.py','live_preview.html','botsort_realtime.json','bytetrack_realtime.json','flow_roi.py','gpu_preprocess.py','verify_gpu_preprocess.py','ball_tracker.py','benchmark_ball_tracker.py','benchmark_crop_engine.py','record_capture.sh','gimbal_bridge.py','pan_metrics.py','pipeline_latency.py','pid_calibrate.py','replay_preview.py','start_gh5_live.sh','run_live.sh'):
         shutil.copy2(ROOT/'deploy/jetson_nano'/name,OUT/name)
     for name in ('analyze_nano_profile.py','profile_nano_resources.py'):
         shutil.copy2(ROOT/'scripts'/name,OUT/name)

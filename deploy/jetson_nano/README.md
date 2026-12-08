@@ -157,10 +157,21 @@ python3 replay_preview.py --records results/gh5-live-....jsonl --pan-path veloci
 `scripts/check_pan_preview_ui.py` replays the paced-simulation record with its
 source video into the page and saves screenshots under `results/pan-preview-ui/`.
 
-### Launcher defaults (since 2026-11-11)
+### Launcher defaults (since 2026-11-14)
 
-`start_gh5_live.sh` now defaults to the settings measured on this rig: capture
-lead 130 ms, bearing scale 0.84, `kalman` rate mode with `current` feed-forward,
+The vision defaults changed on 2026-11-14 to the fast path: 720p capture, 448x256
+engine, pipelined inference, ByteTrack and the GPU letterbox (`TOAD_GPU_PREPROCESS=1`).
+Capture lead, time stamp source and bearing scale follow the capture size (720p:
+85 ms, V4L2 driver time stamp, 0.80; 1080p: 130 ms, host read time, 0.84), and the
+motor is polled at 50 Hz. Two opt-in switches shorten the result delay further:
+`TOAD_TRACK_BETWEEN=1` (template tracking between detections) and
+`TOAD_CROP_ENGINE_SIZE=256x256` (a small detector on a crop around the ball). See
+[tracking between detections](../../docs/nano-tracking-between-detections.md) for the
+design, measurements and the `verify_gpu_preprocess.py`, `record_capture.sh`,
+`benchmark_ball_tracker.py` and `benchmark_crop_engine.py` tools.
+
+The planner defaults below date from 2026-11-11: capture
+lead 130 ms (1080p), bearing scale 0.84, `kalman` rate mode with `current` feed-forward,
 `ramp` set point, correction gain 0.5, step limit 10°, rate limit 120°/s and
 motor speed 3 rad/s. `TOAD_PAN_SIGN` and `TOAD_MOTOR_ALLOW_WEAK` remain explicit,
 so a serial run on this rig is:
@@ -379,7 +390,7 @@ Order of first use:
    with the real pan angle, axis disabled and ESTOP latched. With the ball
    still, turn the gimbal by hand; the page's *Sign check slope* tends to +1 or
    −1, which is `--pan-sign`. A magnitude far from 1 points at the angular
-   calibration or the capture lead. POS samples go to `<records>.motor.jsonl`.
+   calibration or the capture lead. POS samples go to `<records>.motor.jsonl`; in serial mode the acknowledged TARGET lines also go to `<records>.commands.jsonl` (stage latencies: `pipeline_latency.py`).
 4. **Serial.** `TOAD_GIMBAL=serial TOAD_PAN_SIGN=<measured> bash start_gh5_live.sh auto`
    runs the teammate's `setup_axis` (saved calibration, ZERO at the current
    angle, default gains), ENABLEs when capture starts and sends only the newest

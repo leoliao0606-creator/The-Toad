@@ -9,8 +9,9 @@
 #   bash scripts/sync_nano.sh --check   # compare and check only, copy nothing
 #
 # Connection: host toad-nano in ~/.ssh/toad_nano_config (192.168.120.32); if that does
-# not answer, the direct-cable IPv6 link-local address TOAD_NANO_LINK_LOCAL on
-# TOAD_NANO_IFACE. Nothing here opens the camera or the STM32 serial port.
+# not answer, the alias toad-nano-cable there, then the direct-cable IPv6 link-local
+# address TOAD_NANO_LINK_LOCAL on TOAD_NANO_IFACE. Nothing here opens the camera or the
+# STM32 serial port.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=sync
@@ -22,9 +23,10 @@ esac
 
 local_paths=() remote_paths=()
 add() { local_paths+=("$1"); remote_paths+=("$2"); }
-for name in realtime.py gimbal_bridge.py gimbal_link.py pan_smoke_test.py live_preview.py \
-            live_preview.html replay_preview.py start_gh5_live.sh capture_devices.py latency_probe.py \
-            flow_roi.py tracking.py vision.py trt_runtime.py botsort_realtime.json bytetrack_realtime.json; do
+for name in realtime.py gimbal_bridge.py gimbal_link.py pan_metrics.py pipeline_latency.py pan_smoothness.py pan_figure.py gain_sweep.py pan_sim.py pid_calibrate.py pan_smoke_test.py motor_test.py live_preview.py \
+            live_preview.html replay_preview.py start_gh5_live.sh run_live.sh capture_devices.py latency_probe.py \
+            flow_roi.py tracking.py vision.py trt_runtime.py gpu_preprocess.py verify_gpu_preprocess.py \
+            ball_tracker.py benchmark_ball_tracker.py benchmark_crop_engine.py record_capture.sh botsort_realtime.json bytetrack_realtime.json; do
   add "deploy/jetson_nano/$name" "$name"
 done
 for path in deploy/jetson_nano/nano_botsort/*.py; do add "$path" "nano_botsort/$(basename "$path")"; done
@@ -34,8 +36,12 @@ add Stm32H7Driver/usb_control.py usb_control.py
 add calibrations/photo_estimates/photo_12mm.json calibrations/photo_estimates/photo_12mm.json
 
 ssh_opts=(-F "$HOME/.ssh/toad_nano_config" -o ConnectTimeout=5 -o BatchMode=yes)
+host=toad-nano
 if ssh "${ssh_opts[@]}" toad-nano true 2>/dev/null; then
   echo "Connected to the Nano over IPv4 (192.168.120.32)"
+elif ssh "${ssh_opts[@]}" toad-nano-cable true 2>/dev/null; then
+  host=toad-nano-cable  # the direct-cable alias in ~/.ssh/toad_nano_config (the laptop's USB Ethernet adapter)
+  echo "Connected to the Nano over the direct cable (toad-nano-cable)"
 else
   address="${TOAD_NANO_LINK_LOCAL:-fe80::9cad:f84b:6098:305e}" iface="${TOAD_NANO_IFACE:-enp0s31f6}"
   # ssh expands % in HostName, so the zone separator is written %%.
@@ -47,7 +53,7 @@ else
   fi
   echo "Connected to the Nano over the direct-cable IPv6 link-local address"
 fi
-nano() { ssh "${ssh_opts[@]}" toad-nano "$@"; }
+nano() { ssh "${ssh_opts[@]}" "$host" "$@"; }
 
 remote_sums=$(nano "cd ~/toad_desktop && sha256sum ${remote_paths[*]} 2>/dev/null" || true)
 changed=()
@@ -75,7 +81,8 @@ if [ "$mode" = sync ] && [ "${#changed[@]}" -gt 0 ]; then
   backup="sync-backups/before-$(date -u +%Y%m%dT%H%M%SZ).tgz"
   nano "cd ~/toad_desktop && mkdir -p sync-backups && existing=\$(ls -d ${changed[*]} 2>/dev/null || true) &&
         if [ -n \"\$existing\" ]; then tar -czf $backup \$existing && echo \"Backed up the replaced files to ~/toad_desktop/$backup\"; fi"
-  tar -C "$stage" -cf - "${changed[@]}" | nano "cd ~/toad_desktop && tar -xf -"
+  # COPYFILE_DISABLE: macOS tar would otherwise add ._name AppleDouble files for extended attributes.
+  COPYFILE_DISABLE=1 tar -C "$stage" -cf - "${changed[@]}" | nano "cd ~/toad_desktop && tar -xf -"
   echo "Copied ${#changed[@]} files to ~/toad_desktop"
 fi
 
@@ -88,7 +95,7 @@ fail() { echo "  FAIL  $*"; failed=1; }
 failed=0
 err=$(mktemp)
 show() { tail -n "$1" "$err" | awk '{print "        " $0}'; }
-if python3 -m py_compile realtime.py gimbal_bridge.py gimbal_link.py pan_smoke_test.py live_preview.py \
+if python3 -m py_compile realtime.py gimbal_bridge.py gimbal_link.py pan_smoothness.py pan_metrics.py pan_smoke_test.py live_preview.py \
      replay_preview.py capture_devices.py stm32h7_driver.py usb_control.py 2>"$err"; then
   pass "$(python3 --version 2>&1) compiles the runtime files"
 else fail "py_compile:"; show 5; fi

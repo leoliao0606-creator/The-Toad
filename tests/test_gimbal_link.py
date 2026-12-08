@@ -263,6 +263,25 @@ def test_sender_refreshes_a_ramp_between_frames_then_holds_its_end_point_once():
     assert link_module._target_line(1, .123456789, -.5) == bridge.format_target(1, .123456789, -.5)
 
 
+def test_sender_logs_each_acknowledged_line_with_its_hand_over_write_and_ok_times(tmp_path):
+    driver = RecordingDriver()
+    log = tmp_path / 'run.jsonl.commands.jsonl'
+    sender = link_module.CommandSender(driver, log_path=str(log))
+    sender.start()
+    try:
+        t0 = time.monotonic()
+        sender.submit('TARGET 1 0.1 0.5', {'axis': 1, 'angle': .1, 'rate': .5, 't0': t0, 'until': t0 + .08,
+                                           'limit': 1.5, 'period': .02})
+        assert wait_until(lambda: driver.sent and driver.sent[-1][1].endswith(' 0'))
+    finally:
+        sender.close()
+    entries = [json.loads(line) for line in log.read_text().splitlines()]
+    assert [e['line'] for e in entries] == [line for _, line in driver.sent]
+    first, refreshes = entries[0], entries[1:]
+    assert not first['refresh'] and t0 <= first['submitted'] <= first['write'] <= first['ack']
+    assert refreshes and all(e['refresh'] and e['submitted'] is None and e['write'] <= e['ack'] for e in refreshes)
+
+
 def test_two_segment_ramp_switches_to_the_follow_rate_and_matches_the_planner_formula():
     driver = RecordingDriver()
     sender = link_module.CommandSender(driver)
@@ -588,3 +607,14 @@ def test_serial_link_sends_the_tuned_gains_and_records_them(board):
         assert link.metadata['gains'] == {'velocity_pi': [.3, .5], 'position_p': 15.}
     finally:
         link.close()
+
+
+def test_position_history_looks_up_many_times_like_single_lookups():
+    history = link_module.PositionHistory()
+    for index in range(20):
+        history.add(100. + index * .02, .1 * index, .5)
+    times = [99.9, 100.005, 100.13, 100.38, 100.45, 100.52]
+    many = history.positions_at(times)
+    for t, value in zip(times, many):
+        single = history.at(t)[0]
+        assert (math.isnan(value) and math.isnan(single)) or value == pytest.approx(single)
