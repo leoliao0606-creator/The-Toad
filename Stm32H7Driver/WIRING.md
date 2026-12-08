@@ -1,126 +1,96 @@
-# Three-axis wiring: NUCLEO-H753ZI + Mini v1 + AS5600
+# Wiring
 
-This allocation uses the MB1364 NUCLEO-H753ZI's CN11/CN12 Morpho headers.
-Labels below are MCU port names, not Arduino D numbers. Header pin numbers are
-physical pin numbers from ST's UM2407 Table 22. Identify pin 1 on the board;
-do not count by orientation from an unverified photo.
+A Teensy 4.1 drives three SimpleFOC Mini v1 boards from a 20 V motor
+supply. The diagram with every wire tagged is
+[docs/teensy41-wiring.html](docs/teensy41-wiring.html), generated from the
+pin table in `include/board_config.h` by
+`python tools/make_teensy_wiring.py docs/teensy41-wiring.html`.
 
-## Axis 1 using the top female headers
+## Pins
 
-All connections for axis 1 are also exposed on CN7/CN8/CN10, the ST Zio female
-headers on top of the board (male contacts underneath). Use male jumper ends
-at these female sockets. These are the same electrical signals as the Morpho
-pins below; the firmware pin assignment is unchanged.
-
-| Device signal | Female-header label | MCU signal | Physical header pin |
+| Connection | Axis 1 · base | Axis 2 · first joint | Axis 3 · second joint |
 |---|---|---|---|
-| Mini IN1 | D6 | PE9 | CN10-4 |
-| Mini IN2 | D5 | PE11 | CN10-6 |
-| Mini IN3 | D3 | PE13 | CN10-10 |
-| Mini EN | D49 | PG2 | CN8-14 |
-| Encoder SCL | D15 / SCL | PB8 | CN7-2 |
-| Encoder SDA | D14 / SDA | PB9 | CN7-4 |
-| Compatible encoder 3.3 V supply | 3V3 | 3.3 V rail | CN8-7 |
-| Encoder and Mini logic GND | GND | Ground | CN8-11 |
+| Motor | GM5208-12 | GM5208-12 | DFRobot FIT1036 (4015) |
+| Mini IN1 | 2 | 5 | 7 |
+| Mini IN2 | 3 | 6 | 8 |
+| Mini IN3 | 4 | 9 | 22 |
+| Mini EN | 10 | 11 | 12 |
+| Encoder | AS5048A, white PWM lead → 14 | AS5048A, white PWM lead → 15 | AS5600: SDA → 18, SCL → 19 (Wire) |
+| Encoder power | red → 3.3 V, black → GND | red → 3.3 V, black → GND | VCC → 3.3 V, GND → GND |
 
-D49 is on the Zio extension row. Use the dedicated D14/D15 SDA/SCL contacts;
-A4/A5 depend on solder-bridge settings and need not carry I2C by default.
-Mini motor-power + and - still connect to the external motor supply.
+- Each axis's phase pins are FlexPWM channels on their own timer
+  submodules, so the three run synchronized center-aligned PWM and never
+  share a timer. Carriers: 24 / 25 / 25 kHz, fixed at boot.
+- Pins 14 and 15 are GPIO interrupts with pull-downs, so an unplugged
+  encoder can't flood the interrupt.
+- Free pins: 0, 1, 13 (LED), 16, 17, 20, 21, 23, 24–41.
+- The same pin plan builds for a Teensy 4.0 (`.\build.ps1 -Board teensy40`):
+  pins 0–23 sit in the same places.
 
-## All axes using the male Morpho headers
+## Power and grounds
 
-| Connection | Axis 1 MCU / header pin | Axis 2 MCU / header pin | Axis 3 MCU / header pin |
-|---|---|---|---|
-| Mini IN1 | PE9 / CN12-52 | PC6 / CN12-4 | PD12 / CN12-43 |
-| Mini IN2 | PE11 / CN12-56 | PC7 / CN12-19 | PD13 / CN12-41 |
-| Mini IN3 | PE13 / CN12-55 | PC8 / CN12-2 | PD14 / CN12-46 |
-| Mini EN | PG2 / CN11-42 | PG3 / CN11-44 | PD4 / CN11-39 |
-| AS5600 SCL | PB8 / CN12-3 | PF1 / CN11-51 | PA8 / CN12-23 |
-| AS5600 SDA | PB9 / CN12-5 | PF0 / CN11-53 | PC9 / CN12-1 |
-| Encoder bus | I2C1 | I2C2 | I2C3 |
-| PWM timer options | TIM1 CH1/2/3 | TIM3 or TIM8 CH1/2/3 | TIM4 CH1/2/3 |
+- **The Teensy is 3.3 V only and not 5 V tolerant.** Power all three
+  encoders from 3.3 V. An AS5048A's PWM output swings to its own supply, so
+  one on 5 V can damage pin 14 or 15. The encoders draw about 40 mA in
+  total.
+- The motor supply (20 V) goes only to the Minis' power inputs. Never to
+  the Teensy: leave VIN open; the Teensy runs from USB.
+- Tie every Mini's signal-header GND to the Teensy's GND rail. Without it
+  the Minis can't read IN or EN and the motors don't move. Keep motor
+  return current out of the thin encoder and logic grounds.
+- Leave each Mini's 3.3 V pin unconnected: it is the driver chip's own
+  regulator output.
+- Fit a 10 kΩ pull-down from each Mini EN to GND, so the motors stay off
+  while the Teensy boots or is reprogrammed.
+- The Teensy 4.1 has two 3.3 V pins and three GNDs. Use them or a
+  breadboard rail.
+- `CONFIG` must state the real supply (20 V): the firmware turns every
+  voltage, caps included, into PWM duty with it. Setup does this from
+  `motor_profiles.SUPPLY_V`.
 
-The STM32duino/SimpleFOC pin mapper selects a supported timer for each PWM group.
-PC6/7/8 can all use TIM3 or TIM8; this project does not reserve either for another
-task. All three channels of a motor must have distinct channel numbers.
+## Axis 3's I2C line
 
-## Power and signals
+The AS5600 sits about 1.5 m from the Teensy, with the bus running past the
+motors on the Teensy's internal 22 kΩ pull-ups. It sees about 3 failed
+reads per second with the motors driving (many more while `TONE` plays).
+The firmware bridges these by extrapolating from the last good angle and
+faults only after 10 ms without a good sample; observed gaps stay under
+0.7 ms. To make the line itself clean:
 
-- Connect each Mini's three motor outputs to that axis's three phase wires.
-  Leave their order fixed after calibration. Changing phase order or moving the
-  encoder/magnet requires recalibration.
-- Connect all Mini grounds, encoder grounds, and Nucleo GND together. CN11-19,
-  CN11-20, and CN12-9 are example ground pins. Keep motor power return currents
-  out of thin encoder/logic ground leads.
-- Connect each Mini's power input to a suitable external motor supply, never to
-  the Nucleo's 3.3 V or USB 5 V output. Start with a current-limited 12 V supply
-  for this motor, if available, and enter the actual measured voltage in CONFIG.
-- Use a 3.3 V-compatible supply arrangement for each AS5600 breakout and pull
-  SDA/SCL up to **3.3 V**, not 5 V. Follow the actual breakout's supply labels;
-  a pin marked VCC may feed a regulator and may not accept 3.3 V correctly.
-  Verify encoder connector pin order from its markings, not wire colors.
-- Use the Nucleo's 3.3 V rail (CN11-16) for compatible bare/3.3 V encoder boards.
-  Do not tie multiple regulator outputs together or rely on Mini v1's small
-  3.3 V regulator to power the Nucleo.
-- The current firmware enables the MCU's internal SDA/SCL pull-ups on all three
-  buses at startup and after CLEAR restarts a bus. Firmware 12 runs I2C at
-  400 kHz (axis 1 was error-free at 400 kHz and 1 MHz with the motor driven);
-  use `I2CHZ n 100000` for a marginal harness. When adding the planned protoboard,
-  fit suitable external pull-ups to 3.3 V. (1 MHz working with only weak internal
-  pulls implies the encoder board already carries its own.)
-- Add a **10 kohm pull-down from each Mini EN to GND** so resets/unplugging the
-  Nucleo keep drivers disabled. Software also drives EN low at startup.
-- Mini v1.0 and v1.1 have different connector orders. Use the printed signal
-  labels; this table does not imply a physical Mini connector orientation.
+- 2.2–4.7 kΩ pull-ups from SDA (18) and SCL (19) to 3.3 V at the Teensy;
+- twist SDA and SCL each with a ground wire, away from the phase leads.
 
-## Jetson / PC USB connection
+## USB
 
-Connect the Jetson's USB-A host port to the Nucleo's **ST-LINK USB connector
-(CN1)** with a data-capable cable. The Nucleo's default ST-LINK VCP connects
-USART3 TX=PD8 and RX=PD9 internally. Firmware uses 115200 baud, 8N1.
-No separate UART wires or USB CDC firmware are needed.
+The Teensy's own USB port is both its power and the serial console:
+`COM5` on the bench PC, `/dev/ttyACM0` on Linux (or a stable
+`/dev/serial/by-id/...` path). On Linux, add your user to `dialout` if the
+port is refused.
 
-Leave the other USB connector (CN13, user USB) unused. PA8 is allocated to
-I2C3 clock. Leave the default ST-LINK serial solder bridges in place, and do
-not attach another transmitter to PD9. Power the Nucleo using its normal
-ST-LINK USB configuration; motor power is external.
+## Motors
 
-## Motor-specific limits
+| | GM5208-12 (axes 1–2) | FIT1036 4015 (axis 3) |
+|---|---|---|
+| Pole pairs | 7 | 11 |
+| Phase resistance | 15.2 Ω | 7.2 Ω (listed) |
+| Seller rating | 1 A at 20 V | 0.65 A at 12 V |
+| Firmware voltage cap | 10 V (base), 11.5 V (first joint) | 6 V |
+| Encoder | AS5048A, PWM lead (~1 kHz frames) | Built-in AS5600, I2C (weak field: needs `ALLOWWEAK 3 ON`) |
 
-The motor is DFRobot FIT1036, "4015 BLDC Motor w/ AS5600 Encoder"
-([product page](https://www.dfrobot.com/product-3006.html),
-[wiki](https://wiki.dfrobot.com/fit1036/)). DFRobot lists:
-
-| Spec | Listed value |
-|---|---|
-| Pole pairs / slots | 11 / "24N22P" |
-| Supply | 12–36 V (rated 12 V / 24 V) |
-| Rated current | 0.65 A @ 12 V, 1.4 A @ 24 V; maximum 4 A |
-| Rated speed / torque | 610 RPM, 0.15 N·m @ 12 V; 1100 RPM, 0.35 N·m @ 24 V |
-| Phase resistance | 7.2 Ω ("winding resistance" separately listed as 4.8 Ω; not stated which is line-to-line) |
-| Phase inductance | 2.6 mH |
-| KV | 61 |
-| Encoder | AS5600, 12-bit, **3.3 V**, I2C default, GH1.25 4-pin |
-
-Bench measurements agree: 11 pole pairs (calibration), and an effective KV of
-about 60 in SimpleFOC's convention (q-voltage 0.091 V per rad/s). These remain
-seller ratings, not current or thermal measurements on this rig.
-
-The Mini v1 is documented for gimbal motors above 10 Ω, so with this motor the
-voltage cap is the only current limit. The firmware allows 6 V continuously,
-matching DFRobot's own SimpleFOC example. That is roughly 0.8–1.7 A at a full
-stall, against 0.65 A rated at 12 V and the Mini's 5 A absolute maximum. Timed
-TEST bursts may reach 8 V. **Do not use 36 V with a Mini v1** (its documented
-maximum is 35 V). Configured bus voltage is limited to 8–30 V. The firmware
-does not measure current or driver temperature: check motor temperature during
-long stalled holds. A bench supply's current limit does not directly limit each
-phase current.
+- Phase order doesn't matter: calibration finds the direction. After
+  changing phase wires, a motor or a magnet, recalibrate that axis
+  (`setup_motor(n, profile, recalibrate=True)`). It sweeps the rotor about
+  ±50° on a GM5208 and ±33° on the FIT1036.
+- Nothing measures current or temperature: the voltage caps are the only
+  limit. 11.5 V across 15.2 Ω is about 0.76 A; the FIT1036 draws roughly
+  0.8–1.7 A at a 6 V stall. Feel the motors during long holds away from
+  rest.
+- Don't run a Mini v1 above 35 V. The firmware accepts `CONFIG` 8–30 V.
 
 ## Sources
 
-- [ST UM2407, especially Tables 10 and 22](https://www.st.com/resource/en/user_manual/um2407-stm32h7-nucleo144-boards-mb1364-stmicroelectronics.pdf)
-- [STM32H753 datasheet, alternate-function tables](https://www.st.com/resource/en/datasheet/stm32h753zi.pdf)
-- [AS5600 datasheet](https://www.mouser.com/datasheet/3/5912/1/AS5600_DS000365_5_00.pdf)
-- [SimpleFOC Mini v1 wiring and limitations](https://docs.simplefoc.com/mini_v1_connect_hardware)
-- [User-provided motor listing](https://www.amazon.com/dp/B0G2LPC1C7)
-
+- [SimpleFOC Mini v1 wiring and limits](https://docs.simplefoc.com/mini_v1_connect_hardware)
+- [Teensy 4.1 pinout](https://www.pjrc.com/teensy/pinout.html)
+- [DFRobot FIT1036 wiki](https://wiki.dfrobot.com/fit1036/)
+- [AS5600 datasheet](https://ams-osram.com/products/sensor-solutions/position-sensors/ams-as5600-position-sensor)
+- [AS5048A datasheet](https://ams-osram.com/products/sensor-solutions/position-sensors/ams-as5048a-high-resolution-position-sensor)

@@ -1,0 +1,39 @@
+{
+  "axis": 1,
+  "port": "COM4",
+  "motor_tests_requested": true,
+  "weak_field_override_requested": true,
+  "reused_calibration": true,
+  "evaluation_revision": 3,
+  "supply_V": 12.0,
+  "pole_pairs": 11,
+  "firmware_version": 12,
+  "outcome": "aborted",
+  "sensor_velocity_interval_s": 0.005,
+  "noise": {
+    "samples": 149,
+    "position_pp_rad": 0.001534,
+    "position_std_rad": 0.0007168369722040754,
+    "raw_velocity_rms": 0.4882038333084317,
+    "filtered_velocity_rms": 0.02827685278378244,
+    "weak_field": true,
+    "acceptable": true
+  },
+  "trial_voltage_V": 6.0,
+  "post_cal_noise": {
+    "samples": 149,
+    "position_pp_rad": 0.003068,
+    "position_std_rad": 0.0007555657547475989,
+    "raw_velocity_rms": 0.19575455762306365,
+    "filtered_velocity_rms": 0.025878977060372288,
+    "weak_field": true,
+    "acceptable": true
+  },
+  "trials": [],
+  "velocity_candidate": {
+    "P": 0.4,
+    "I": 0.2,
+    "source": "operator seed"
+  },
+  "reason": "ERR DISABLE_CONFIG_CALIBRATE_CLEAR_FIRST"
+}

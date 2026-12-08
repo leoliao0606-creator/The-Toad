@@ -1,0 +1,114 @@
+{
+  "axis": 1,
+  "port": "COM4",
+  "motor_tests_requested": true,
+  "weak_field_override_requested": true,
+  "reused_calibration": true,
+  "evaluation_revision": 3,
+  "supply_V": 12.0,
+  "pole_pairs": 11,
+  "firmware_version": 12,
+  "outcome": "candidate_validated_at_small_test_amplitude",
+  "sensor_velocity_interval_s": 0.005,
+  "noise": {
+    "samples": 149,
+    "position_pp_rad": 0.003068,
+    "position_std_rad": 0.0006971979739709793,
+    "raw_velocity_rms": 0.5159869454379792,
+    "filtered_velocity_rms": 0.02624686311714093,
+    "weak_field": true,
+    "acceptable": true
+  },
+  "trial_voltage_V": 6.0,
+  "post_cal_noise": {
+    "samples": 149,
+    "position_pp_rad": 0.003068,
+    "position_std_rad": 0.0005482671234908759,
+    "raw_velocity_rms": 0.19264582793859736,
+    "filtered_velocity_rms": 0.024963494770182712,
+    "weak_field": true,
+    "acceptable": true
+  },
+  "trials": [
+    {
+      "mode": "POS",
+      "P": 60.0,
+      "I": 0.0,
+      "D": 0.0,
+      "tracking_rms": 0.005514799902498889,
+      "velocity_ripple": 0.056091273691588346,
+      "reverse_fraction": 0.0,
+      "excursion_rad": 0.081301,
+      "saturated_fraction": 0,
+      "unstable": false,
+      "usable": true,
+      "terminal_position_error": 0.0053690000000000005,
+      "score": 0.3256269720899329
+    },
+    {
+      "mode": "POS",
+      "P": 45.0,
+      "I": 0.0,
+      "D": 0.0,
+      "tracking_rms": 0.007263192355007591,
+      "velocity_ripple": 0.04606948408862354,
+      "reverse_fraction": 0.0,
+      "excursion_rad": 0.064427,
+      "saturated_fraction": 0,
+      "unstable": false,
+      "usable": true,
+      "terminal_position_error": 0.006442799999999999,
+      "score": 0.31300938961939123
+    },
+    {
+      "mode": "POS",
+      "P": 75.0,
+      "I": 0.0,
+      "D": 0.0,
+      "tracking_rms": 0.004755049595416146,
+      "velocity_ripple": 0.07557414818354646,
+      "reverse_fraction": 0.0,
+      "excursion_rad": 0.090505,
+      "saturated_fraction": 0,
+      "unstable": false,
+      "usable": true,
+      "terminal_position_error": 0.003856599999999999,
+      "score": 0.39414311068837937
+    }
+  ],
+  "velocity_candidate": {
+    "P": 0.4,
+    "I": 0.2,
+    "source": "operator seed"
+  },
+  "position_candidate": {
+    "mode": "POS",
+    "P": 45.0,
+    "I": 0.0,
+    "D": 0.0,
+    "tracking_rms": 0.007263192355007591,
+    "velocity_ripple": 0.04606948408862354,
+    "reverse_fraction": 0.0,
+    "excursion_rad": 0.064427,
+    "saturated_fraction": 0,
+    "unstable": false,
+    "usable": true,
+    "terminal_position_error": 0.006442799999999999,
+    "score": 0.31300938961939123
+  },
+  "confirmation": {
+    "tracking_rms": 0.0068507172533214195,
+    "velocity_ripple": 0.04348643316193637,
+    "reverse_fraction": 0.0,
+    "excursion_rad": 0.065961,
+    "saturated_fraction": 0,
+    "unstable": false,
+    "usable": true,
+    "terminal_position_error": 0.006463400000000003,
+    "score": 0.29537209239675855
+  },
+  "apply_commands": [
+    "PID 1 VEL 0.4 0.2 0 50",
+    "PID 1 POS 45.0 0 0 0"
+  ]
+}

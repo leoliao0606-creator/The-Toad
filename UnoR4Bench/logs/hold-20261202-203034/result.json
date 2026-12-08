@@ -1,0 +1,47 @@
+{
+ "vmax": 6.9,
+ "rows": [
+  {
+   "vlimit": 1.348,
+   "peak_deflection_deg": 0.14896902673401402,
+   "peak_uq": 0.0857
+  },
+  {
+   "vlimit": 2.148,
+   "peak_deflection_deg": 0.7929735884610594,
+   "peak_uq": 0.0933
+  },
+  {
+   "vlimit": 2.948,
+   "peak_deflection_deg": 0.8204755626273388,
+   "peak_uq": 0.1771
+  },
+  {
+   "vlimit": 3.748,
+   "peak_deflection_deg": 0.29736509567289726,
+   "peak_uq": 0.0957
+  },
+  {
+   "vlimit": 4.547,
+   "peak_deflection_deg": 0.09511099399171666,
+   "peak_uq": 0.1001
+  },
+  {
+   "vlimit": 5.348,
+   "peak_deflection_deg": 0.13407212406061264,
+   "peak_uq": 0.0678
+  },
+  {
+   "vlimit": 6.148,
+   "peak_deflection_deg": 0.15985522484149967,
+   "peak_uq": 0.1107
+  },
+  {
+   "vlimit": 6.884,
+   "peak_deflection_deg": 0.7322400621771921,
+   "peak_uq": 0.2455
+  }
+ ],
+ "model_peak_nm": 0.3132236842105264,
+ "model_rated_nm": 0.5503819342472158
+}

@@ -1,10 +1,14 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <SimpleFOC.h>
+#if defined(ARDUINO_ARCH_STM32)
 #include <IWatchdog.h>
 #include <drivers/hardware_specific/stm32/stm32_timerutils.h>
 #include "pinmap.h"
 #include "pinconfig.h"
+#else
+#include <EEPROM.h>
+#endif
 #include <math.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -14,45 +18,104 @@
 #include "trial_policy.h"
 #include "stress_policy.h"
 #include "open_test_policy.h"
+#include "tone_policy.h"
 
-static_assert(STRESS_HIGH_VOLTAGE == CONTINUOUS_VOLTAGE_LIMIT,
-              "Untimed TEST profiles must not exceed the continuous ENABLE ceiling");
-static_assert(ALIGN_MAX_VOLTAGE <= CONTINUOUS_VOLTAGE_LIMIT && CONTINUOUS_VOLTAGE_LIMIT <= HARD_VOLTAGE_LIMIT,
-              "Voltage caps must be ordered");
+constexpr bool capsOrdered(int i) {
+  return AXIS_ALIGN_V[i] <= AXIS_CONTINUOUS_V[i] && AXIS_CONTINUOUS_V[i] <= AXIS_BURST_V[i];
+}
+static_assert(capsOrdered(0) && capsOrdered(1) && capsOrdered(2), "Voltage caps must be ordered per axis");
+#if defined(ARDUINO_ARCH_STM32)
 // ST-LINK VCP is already wired to USART3. Do not attach external TX to PD9.
 HardwareSerial console(CONSOLE_RX_PIN, CONSOLE_TX_PIN); // RX, TX
 TwoWire encoderBus1(ENCODER_SDA_PINS[0], ENCODER_SCL_PINS[0]); // I2C1
 TwoWire encoderBus2(ENCODER_SDA_PINS[1], ENCODER_SCL_PINS[1]); // I2C2
 TwoWire encoderBus3(ENCODER_SDA_PINS[2], ENCODER_SCL_PINS[2]); // I2C3
 
-// An explicit AS5600 reader makes I2C errors observable instead of treating
-// a stale angle as valid feedback. Sensor handles multi-turn unwrapping.
-class CheckedAS5600 : public Sensor {
+void watchdogBegin() { IWatchdog.begin(1000000); } // microseconds
+void watchdogFeed() { IWatchdog.reload(); }
+#else
+// Teensy 4.1: native USB serial (the baud rate is ignored) and the fixed-pin
+// LPI2C peripherals, which configure their own 22 kohm pull-ups.
+usb_serial_class& console = Serial;
+// Each axis gets the fixed-pin bus its SDA pin belongs to.
+TwoWire& wireFor(int sda) { return sda == 17 ? Wire1 : sda == 25 ? Wire2 : Wire; }
+TwoWire& encoderBus1 = wireFor(ENCODER_SDA_PINS[0]); // Wire 18/19, Wire1 17/16, Wire2 25/24
+TwoWire& encoderBus2 = wireFor(ENCODER_SDA_PINS[1]);
+TwoWire& encoderBus3 = wireFor(ENCODER_SDA_PINS[2]);
+
+// WDOG1 times out after (WT + 1) * 0.5 s and resets the chip; WT = 1 is 1 s.
+void watchdogBegin() {
+  CCM_CCGR3 |= CCM_CCGR3_WDOG1(CCM_CCGR_ON);
+  WDOG1_WMCR = 0; // disable the separate 16 s power-down counter
+  // SRS and WDA are active-low: writing 0 asserts a software reset / WDOG_B
+  // immediately, so both must be written as 1.
+  WDOG1_WCR = WDOG_WCR_WT(1) | WDOG_WCR_WDE | WDOG_WCR_SRE | WDOG_WCR_SRS | WDOG_WCR_WDA;
+}
+void watchdogFeed() { WDOG1_WSR = 0x5555; WDOG1_WSR = 0xAAAA; }
+#endif
+
+void reply(const char* format, ...);
+class CheckedAS5600;
+
+// Per-axis encoder readers. Each validates every sample and latches `failed`
+// rather than passing a stale angle to FOC. Sensor handles multi-turn unwrapping.
+class CheckedEncoder : public Sensor {
+ public:
+  bool failed = false;
+  bool allowWeak = false;
+  uint8_t magneticStatus = 0; // AS5600 STATUS layout: MD 0x20, ML 0x10, MH 0x08
+  uint32_t errors = 0;
+  // Missed-sample bookkeeping (AS5600 only): samples skipped and bridged by
+  // extrapolation, reads rejected as implausible, the longest gap since the
+  // last CLEAR, and bus clears.
+  uint32_t misses = 0, rejects = 0, gapMaxUs = 0, busResets = 0;
+  // Cached by Sensor::getVelocity(); telemetry must not alter estimator timing.
+  float cachedVelocity() const { return velocity; }
+  virtual void begin() = 0;
+  virtual bool probe() = 0;   // fresh validity check; clears `failed` when usable
+  virtual bool recover() = 0; // restart the interface, then probe
+  virtual const char* kind() const = 0;
+  virtual CheckedAS5600* i2c() { return nullptr; }
+  virtual uint32_t busHz() const { return 0; }
+  virtual void reportDiagnostics(int axis) = 0;
+};
+
+#if defined(__IMXRT1062__)
+// The LPI2C peripheral behind each Teensy 4.0/4.1 Wire object.
+IMXRT_LPI2C_t* lpi2cFor(TwoWire& bus) {
+  return &bus == &Wire ? &IMXRT_LPI2C1 : &bus == &Wire1 ? &IMXRT_LPI2C3 : &IMXRT_LPI2C4;
+}
+#endif
+
+// An explicit AS5600 reader makes I2C errors observable. Single bad samples
+// are bridged by extrapolation (encoder_policy.h); only a gap longer than
+// AS5600_MAX_GAP_US fails the sensor.
+class CheckedAS5600 : public CheckedEncoder {
  public:
   CheckedAS5600(TwoWire& bus, uint32_t sda, uint32_t scl)
       : bus_(bus), sda_(sda), scl_(scl) {}
-  bool failed = false;
-  bool allowWeak = false;
-  uint8_t magneticStatus = 0;
-  uint32_t errors = 0;
   uint32_t clockHz = I2C_CLOCK_HZ;
-  // Cached by Sensor::getVelocity(); telemetry must not alter estimator timing.
-  float cachedVelocity() const { return velocity; }
+  const char* kind() const override { return "AS5600_I2C"; }
+  CheckedAS5600* i2c() override { return this; }
+  uint32_t busHz() const override { return clockHz; }
+  void reportDiagnostics(int axis) override;
 
-  void begin() {
+  void begin() override {
     startBus();
     probe();
     Sensor::init();
   }
 
-  bool probe() {
+  // Strict: a fresh read must succeed (no extrapolation from older samples).
+  bool probe() override {
     failed = false;
+    haveGood_ = false; haveCandidate_ = false;
     uint8_t status = 0;
-    if (!readRegisters(0x0B, &status, 1)) return false;
+    if (!readRegisters(0x0B, &status, 1)) { failed = true; return false; }
     magneticStatus = status;
     if (!encoderStatusUsable(status, allowWeak)) { failed = true; return false; }
     uint8_t conf[2];
-    if (!readRegisters(0x07, conf, 2)) return false;
+    if (!readRegisters(0x07, conf, 2)) { failed = true; return false; }
     // Volatile CONF only: normal power mode, SF=2x for lower sensor latency.
     // Never write the AS5600 OTP/BURN register.
     const uint8_t desiredHigh = (conf[0] & uint8_t(~0x20)) | 0x03;
@@ -66,7 +129,8 @@ class CheckedAS5600 : public Sensor {
     return !failed;
   }
 
-  bool recover() {
+  bool recover() override {
+    gapMaxUs = 0;
     restartBus();
     return probe();
   }
@@ -86,26 +150,116 @@ class CheckedAS5600 : public Sensor {
   // STATUS (0x0B) and RAW ANGLE (0x0C/0x0D) are contiguous: one transaction
   // validates the magnet on every sample instead of a separate periodic poll.
   float getSensorAngle() override {
+    const uint32_t now = micros();
+    const uint32_t gap = now - goodUs_;
     uint8_t bytes[3];
-    if (readRegisters(0x0B, bytes, 3)) {
-      magneticStatus = bytes[0];
-      if (!encoderStatusUsable(bytes[0], allowWeak)) {
-        failed = true;
-      } else {
+    if (busReady() && readRegisters(0x0B, bytes, 3)) {
+      lastRawStatus_ = bytes[0];
+      if (encoderStatusUsable(bytes[0], allowWeak)) {
         const uint16_t raw = ((uint16_t(bytes[1]) << 8) | bytes[2]) & 0x0FFF;
-        lastAngle_ = float(raw) * (_2PI / 4096.0f);
+        const float angle = float(raw) * (_2PI / 4096.0f);
+        if (haveGood_ && gap <= AS5600_MAX_GAP_US &&
+            fabsf(wrapPi(angle - predict(gap))) > as5600JumpLimit(gap * 1e-6f)) {
+          // Implausible: corrupt, unless the next read agrees with it.
+          const bool confirmed = haveCandidate_ &&
+              fabsf(wrapPi(angle - candidate_)) <= as5600JumpLimit((now - candidateUs_) * 1e-6f);
+          candidate_ = angle; candidateUs_ = now; haveCandidate_ = true;
+          if (!confirmed) { ++rejects; return bridge(gap); }
+        }
+        haveCandidate_ = false;
+        magneticStatus = bytes[0];
+        goodAngle_ = angle; goodUs_ = now; haveGood_ = true;
+        lastAngle_ = angle;
+        return lastAngle_;
       }
     }
-    return lastAngle_;
+    return bridge(gap);
   }
 
  private:
   TwoWire& bus_;
   uint32_t sda_, scl_;
+#if defined(__IMXRT1062__)
+  IMXRT_LPI2C_t* port_ = lpi2cFor(bus_);
+#endif
   float lastAngle_ = 0.0f;
+  float goodAngle_ = 0.0f, candidate_ = 0.0f;
+  uint32_t goodUs_ = 0, candidateUs_ = 0;
+  bool haveGood_ = false, haveCandidate_ = false;
+  uint8_t lastRawStatus_ = 0;
+
+  // Extrapolate with Sensor's own velocity: it spans SENSOR_DT (5 ms), so a
+  // single bad sample barely moves it.
+  float predict(uint32_t gap) const {
+    const float v = constrain(velocity, -AS5600_MAX_SPEED, AS5600_MAX_SPEED);
+    return goodAngle_ + v * (gap * 1e-6f);
+  }
+
+  // No usable sample this time: extrapolate, or fail once the gap is too long.
+  float bridge(uint32_t gap) {
+    ++misses;
+    if (!haveGood_ || gap > AS5600_MAX_GAP_US) {
+      failed = true;
+      if (!encoderStatusUsable(lastRawStatus_, allowWeak)) magneticStatus = lastRawStatus_;
+      return lastAngle_;
+    }
+    if (gap > gapMaxUs) gapMaxUs = gap;
+    float angle = predict(gap);
+    angle -= _2PI * floorf(angle / _2PI);
+    lastAngle_ = angle;
+    return lastAngle_;
+  }
+
+  // A glitch can leave the AS5600 mid-byte, holding SDA low. The Wire library
+  // would then wait 16 ms for the bus; skip samples instead, and clear the
+  // bus if it stays busy. After any (re)start the LPI2C reports busy until it
+  // has seen ~150-250 us of idle lines, so only a longer busy spell counts.
+  bool busReady() {
+    const uint32_t now = micros();
+    if (clearPending_) { clearPending_ = false; clearBus(); busySince_ = now; busySeen_ = true; return false; }
+#if defined(__IMXRT1062__)
+    const uint32_t msr = port_->MSR;
+    if ((msr & LPI2C_MSR_BBF) && !(msr & LPI2C_MSR_MBF)) {
+      if (!busySeen_) { busySeen_ = true; busySince_ = now; }
+      else if (now - busySince_ > AS5600_BUSY_CLEAR_US) { clearBus(); busySince_ = micros(); }
+      return false;
+    }
+#endif
+    busySeen_ = false;
+    return true;
+  }
+  uint32_t busySince_ = 0;
+  bool busySeen_ = false;
+
+  // Clock out a stuck byte (up to 9 SCL pulses), send a STOP, then restart
+  // the peripheral. About 120 us.
+  void clearBus() {
+    ++busResets;
+    bus_.end();
+    // Emulated open drain: released = input with pull-up, low = driven low.
+    auto line = [](uint32_t pin, bool high) {
+      if (high) { pinMode(pin, INPUT_PULLUP); } else { pinMode(pin, OUTPUT); digitalWrite(pin, LOW); }
+      delayMicroseconds(5);
+    };
+    line(sda_, true); line(scl_, true);
+    for (int k = 0; k < 9 && !digitalRead(sda_); ++k) { line(scl_, false); line(scl_, true); }
+    line(sda_, false); line(sda_, true); // STOP: SDA rises while SCL is high
+    startBus();
+  }
+
   void startBus() {
     bus_.begin();
     bus_.setClock(clockHz);
+#if defined(__IMXRT1062__)
+    // Flag SCL or SDA held low after AS5600_PIN_LOW_TIMEOUT_US (Wire sets
+    // 15 ms, SCL only). Configuration registers need the master disabled.
+    const uint32_t ticksPerUs = clockHz < 400000 ? 12 : 24; // 24 MHz, prescale 1 / 0
+    port_->MCR = 0;
+    port_->MCFGR1 |= LPI2C_MCFGR1_TIMECFG;
+    port_->MCFGR3 = LPI2C_MCFGR3_PINLOW(AS5600_PIN_LOW_TIMEOUT_US * ticksPerUs / 256 + 1);
+    port_->MCR = LPI2C_MCR_MEN;
+#endif
+#if defined(ARDUINO_ARCH_STM32)
     if (USE_INTERNAL_I2C_PULLUPS) {
       // Modify only pull selection after Wire configures alternate-function
       // open-drain mode. INPUT_PULLUP via pinMode would remove the I2C function.
@@ -115,25 +269,172 @@ class CheckedAS5600 : public Sensor {
         pin_PullConfig(get_GPIO_Port(STM_PORT(pin)), STM_LL_GPIO_PIN(pin), GPIO_PULLUP);
       }
     }
+#endif
   }
+
+  // Counts failures; the caller decides whether one is fatal.
   bool readRegisters(uint8_t reg, uint8_t* data, uint8_t count) {
     bus_.beginTransmission(0x36);
     bus_.write(reg);
     if (bus_.endTransmission(false) != 0 ||
         bus_.requestFrom(uint8_t(0x36), count) != count) {
-      failed = true;
       ++errors;
+      clearPending_ = true;
       while (bus_.available()) bus_.read();
       return false;
     }
     for (uint8_t i = 0; i < count; ++i) data[i] = bus_.read();
     return true;
   }
+  bool clearPending_ = false;
 };
 
-CheckedAS5600 sensor1(encoderBus1, ENCODER_SDA_PINS[0], ENCODER_SCL_PINS[0]);
-CheckedAS5600 sensor2(encoderBus2, ENCODER_SDA_PINS[1], ENCODER_SCL_PINS[1]);
-CheckedAS5600 sensor3(encoderBus3, ENCODER_SDA_PINS[2], ENCODER_SCL_PINS[2]);
+// AS5048 PWM output (3-lead red/black/white cable). Each ~1 kHz frame is 4119
+// encoder clocks: 12 init high + 4 error_n + 4095 data + 8 exit low, so the
+// angle in counts is high/period * 4119 - 16. Each rising edge is timestamped
+// with the time of the falling edge before it, independent of loop timing:
+// STM32 uses a 32-bit timer's input capture, Teensy 4 a pin-change interrupt
+// read against the 600 MHz cycle counter. Angles are up to one frame old.
+class CheckedPwmEncoder : public CheckedEncoder {
+ public:
+  CheckedPwmEncoder(int pin, int slot) : pin_(pin), slot_(slot) {}
+  const char* kind() const override { return "AS5048_PWM"; }
+  void reportDiagnostics(int axis) override;
+
+  void begin() override {
+#if defined(ARDUINO_ARCH_STM32)
+    const PinName name = digitalPinToPinName(pin_);
+    auto* instance = static_cast<TIM_TypeDef*>(pinmap_peripheral(name, PinMap_TIM));
+    if (instance && IS_TIM_32B_COUNTER_INSTANCE(instance)) {
+      const uint32_t channel = STM_PIN_CHANNEL(pinmap_function(name, PinMap_TIM));
+      const uint32_t highChannel = channel == 1 ? 2 : 1;
+      timer_ = new HardwareTimer(instance);
+      timer_->setMode(channel, TIMER_INPUT_FREQ_DUTY_MEASUREMENT, pin_);
+      timer_->setPrescaleFactor(1);
+      timer_->setOverflow(0xFFFFFFFF);
+      instance->ARR = 0xFFFFFFFF; // full 2^32 wrap so timestamp differences stay exact
+      // STM32duino leaves the counter free running (no reset on the rising
+      // edge), so the capture registers hold absolute timestamps.
+      timer_->attachInterrupt(channel, [this, channel, highChannel] {
+        onRise(timer_->getCaptureCompare(channel), timer_->getCaptureCompare(highChannel));
+      });
+      timer_->resume();
+      clockHz_ = timer_->getTimerClkFreq();
+      ready_ = true;
+    }
+#else
+    // Pull-down: an unplugged encoder must read as missing, not as a floating
+    // input whose noise floods this interrupt (that starved USB on first boot).
+    pinMode(pin_, INPUT_PULLDOWN);
+    inputReg_ = portInputRegister(pin_);
+    inputMask_ = digitalPinToBitMask(pin_);
+    clockHz_ = F_CPU_ACTUAL;
+    slots_[slot_] = this;
+    static void (*const isrs[AXES])() = {isr<0>, isr<1>, isr<2>};
+    attachInterrupt(digitalPinToInterrupt(pin_), isrs[slot_], CHANGE);
+    // Ahead of USB so edge timestamps carry little interrupt latency.
+    NVIC_SET_PRIORITY(IRQ_GPIO6789, 32);
+    ready_ = true;
+#endif
+    probe();
+    Sensor::init();
+  }
+
+  bool probe() override {
+    failed = false;
+    const uint32_t before = frames_, start = millis();
+    while (ready_ && frames_ == before && millis() - start < 5) {}
+    if (!ready_ || frames_ == before) { markLost(); return false; }
+    getSensorAngle();
+    return !failed;
+  }
+
+  bool recover() override { return probe(); }
+
+  // Stamp the sample with its capture time so velocity uses true frame spacing.
+  void update() override {
+    Sensor::update();
+    angle_prev_ts = long(sampleUs_);
+  }
+
+  float getSensorAngle() override {
+    noInterrupts();
+    const uint32_t frames = frames_, at = frameUs_;
+    const float counts = counts_;
+    interrupts();
+    if (!frames || micros() - at > STALE_US) { markLost(); return lastAngle_; }
+    magneticStatus = 0x20; // signal present; PWM carries no field-strength flags
+    lastAngle_ = constrain(counts, 0.0f, 4095.0f) * (_2PI / 4096.0f);
+    sampleUs_ = at;
+    return lastAngle_;
+  }
+
+ private:
+  static constexpr uint32_t STALE_US = 5000; // five missed ~1 ms frames
+  int pin_, slot_;
+  bool ready_ = false;
+  uint32_t clockHz_ = 0;
+  volatile uint32_t frames_ = 0, badFrames_ = 0, frameUs_ = 0, periodTicks_ = 0, highTicks_ = 0;
+  volatile float counts_ = 0;
+  volatile uint32_t badPeriod_ = 0, badHigh_ = 0; // last rejected frame, for DIAG
+  uint32_t lastRise_ = 0;
+  bool haveRise_ = false;
+  uint32_t sampleUs_ = 0;
+  float lastAngle_ = 0.0f;
+#if defined(ARDUINO_ARCH_STM32)
+  HardwareTimer* timer_ = nullptr;
+#else
+  volatile uint32_t* inputReg_ = nullptr;
+  uint32_t inputMask_ = 0;
+  volatile uint32_t lastFall_ = 0;
+  static CheckedPwmEncoder* slots_[AXES];
+  template <int K> static void isr() {
+    CheckedPwmEncoder* e = slots_[K];
+    const uint32_t now = ARM_DWT_CYCCNT;
+    if (*e->inputReg_ & e->inputMask_) e->onRise(now, e->lastFall_);
+    else e->lastFall_ = now;
+  }
+#endif
+
+  void markLost() {
+    if (!failed) ++errors;
+    failed = true;
+    magneticStatus = 0;
+  }
+
+  // period = rise - previous rise, high = fall - previous rise (wrap-safe).
+  void onRise(uint32_t rise, uint32_t fall) {
+    const uint32_t period = rise - lastRise_, high = fall - lastRise_;
+    lastRise_ = rise;
+    if (!haveRise_) { haveRise_ = true; return; }
+    const float counts = period && high < period ? float(high) * 4119.0f / float(period) - 16.0f : -100.0f;
+    // Accept 0.5-2 ms frames whose high time lies in the data window; error
+    // frames (error_n low) and noise are counted and skipped.
+    if (period < clockHz_ / 2000 || period > clockHz_ / 500 || counts < -2.0f || counts > 4097.0f) {
+      ++badFrames_;
+      badPeriod_ = period; badHigh_ = high;
+      return;
+    }
+    periodTicks_ = period; highTicks_ = high; counts_ = counts;
+    frameUs_ = micros();
+    ++frames_;
+  }
+};
+#if !defined(ARDUINO_ARCH_STM32)
+CheckedPwmEncoder* CheckedPwmEncoder::slots_[AXES] = {};
+#endif
+
+CheckedPwmEncoder pwmSensor1(ENCODER_PWM_PINS[0], 0);
+CheckedPwmEncoder pwmSensor2(ENCODER_PWM_PINS[1], 1);
+CheckedPwmEncoder pwmSensor3(ENCODER_PWM_PINS[2], 2);
+CheckedEncoder* const PWM_SENSORS[AXES] = {&pwmSensor1, &pwmSensor2, &pwmSensor3};
+
+CheckedAS5600 i2cSensor1(encoderBus1, ENCODER_SDA_PINS[0], ENCODER_SCL_PINS[0]);
+CheckedAS5600 i2cSensor2(encoderBus2, ENCODER_SDA_PINS[1], ENCODER_SCL_PINS[1]);
+CheckedAS5600 i2cSensor3(encoderBus3, ENCODER_SDA_PINS[2], ENCODER_SCL_PINS[2]);
+CheckedEncoder* encoderFor(int i, CheckedAS5600& i2c) {
+  return ENCODER_KINDS[i] == EncoderKind::AS5048_PWM && PWM_SENSORS[i] ? PWM_SENSORS[i] : &i2c;
+}
 BLDCDriver3PWM driver1(PWM_PINS[0][0], PWM_PINS[0][1], PWM_PINS[0][2], ENABLE_PINS[0]);
 BLDCDriver3PWM driver2(PWM_PINS[1][0], PWM_PINS[1][1], PWM_PINS[1][2], ENABLE_PINS[1]);
 BLDCDriver3PWM driver3(PWM_PINS[2][0], PWM_PINS[2][1], PWM_PINS[2][2], ENABLE_PINS[2]);
@@ -144,7 +445,7 @@ enum class Fault : uint8_t { NONE, SENSOR, DRIVER, TIMEOUT, CALIBRATION, ESTOP, 
 struct Axis {
   BLDCMotor* motor;
   BLDCDriver3PWM* driver;
-  CheckedAS5600* sensor;
+  CheckedEncoder* sensor;
   bool hardwareReady = false;
   bool configured = false;
   bool calibrated = false;
@@ -161,6 +462,8 @@ struct Axis {
   // Position targets may carry a rate (rad/s): it feeds the velocity loop and
   // extrapolates the target between host updates for a bounded time.
   float ffGain = 1.0f;
+  float velocityI = 0.0f; // configured velocity I; the loop zeroes it while saturated
+  float brakeAccel = 0.0f; // rad/s^2 braking curve for position moves; 0 = off
   float targetBase = 0, targetRate = 0;
   uint32_t targetStampUs = 0;
   bool fullBus = false;
@@ -170,9 +473,9 @@ struct Axis {
   bool cooling = false;
 };
 Axis axes[AXES] = {
-    {&motor1, &driver1, &sensor1},
-    {&motor2, &driver2, &sensor2},
-    {&motor3, &driver3, &sensor3}
+    {&motor1, &driver1, encoderFor(0, i2cSensor1)},
+    {&motor2, &driver2, encoderFor(1, i2cSensor2)},
+    {&motor3, &driver3, encoderFor(2, i2cSensor3)}
 };
 
 bool estopLatched = false;
@@ -263,6 +566,9 @@ struct Telemetry {
   uint32_t started = 0, duration = 0, period = 20, last = 0, sequence = 0;
 };
 Telemetry telemetry;
+// Audible tone per axis (TONE command, firmware 17); duration 0 = silent.
+struct Tone { uint32_t started = 0, duration = 0; float hz = 0, volts = 0; bool dAxis = false; };
+Tone tones[AXES];
 
 bool allDisabled() {
   if (cal.axis >= 0 || pwmTest.axis >= 0 || trial.axis >= 0 || openTest.axis >= 0 || stress.axis >= 0) return false;
@@ -298,11 +604,13 @@ void extrapolateTarget(Axis& a) {
 void stopAxis(int i, Fault fault) {
   Axis& a = axes[i];
   a.active = false;
+  tones[i] = Tone{};
+  a.motor->voltage.d = 0;
   clearTargetRate(a);
   if (a.hardwareReady) a.motor->disable();
   digitalWrite(ENABLE_PINS[i], LOW);
   if (stress.axis == i) {
-    if (a.voltageLimit > STRESS_HIGH_VOLTAGE) { a.highStoppedAt = millis(); a.cooling = true; }
+    if (a.voltageLimit > AXIS_CONTINUOUS_V[i]) { a.highStoppedAt = millis(); a.cooling = true; }
     a.positionMode = stress.originalPositionMode;
     a.motor->controller = a.positionMode ? MotionControlType::angle : MotionControlType::velocity;
     stress.axis = -1;
@@ -469,7 +777,7 @@ void runStress() {
   if (elapsed >= stress.duration) {
     const bool original = stress.originalPositionMode;
     stress.axis = -1;
-    if (a.voltageLimit > STRESS_HIGH_VOLTAGE) { a.highStoppedAt = now; a.cooling = true; }
+    if (a.voltageLimit > AXIS_CONTINUOUS_V[i]) { a.highStoppedAt = now; a.cooling = true; }
     stopAxis(i, Fault::NONE);
     a.positionMode = original;
     a.motor->controller = original ? MotionControlType::angle : MotionControlType::velocity;
@@ -510,7 +818,7 @@ void status(int i) {
         "vlim=%.3f vellim=%.3f align=%.3f sensor_ok=%d weak=%d allow_weak=%d mag=0x%02X i2c_errors=%lu "
         "velpid=%.6f,%.6f,%.6f,%.6f pospid=%.6f,%.6f,%.6f,%.6f "
         "filter=%.6f loop_us=%lu worst_us=%lu tx_dropped=%lu power=%s test_travel=%.3f test_speed=%.3f "
-        "ff_gain=%.3f i2c_hz=%lu",
+        "ff_gain=%.3f i2c_hz=%lu encoder=%s brake=%.3f enc_misses=%lu enc_rejects=%lu enc_gap_max_us=%lu bus_resets=%lu",
         i + 1, a.configured, a.calibrated, a.active, pwmTest.axis == i,
         a.positionMode ? "POS" : "VEL", faultName(a.fault), position(a),
         // Cached: calling getVelocity() here would shift the estimator window.
@@ -519,13 +827,15 @@ void status(int i) {
         a.voltageLimit, a.velocityLimit, a.alignmentVoltage,
         !a.sensor->failed, !!(a.sensor->magneticStatus & 0x10), a.sensor->allowWeak,
         a.sensor->magneticStatus, (unsigned long)a.sensor->errors,
-        a.motor->PID_velocity.P, a.motor->PID_velocity.I, a.motor->PID_velocity.D,
+        a.motor->PID_velocity.P, a.velocityI, a.motor->PID_velocity.D,
         a.motor->PID_velocity.output_ramp,
         a.motor->P_angle.P, a.motor->P_angle.I, a.motor->P_angle.D,
         a.motor->P_angle.output_ramp, a.motor->LPF_velocity.Tf,
         (unsigned long)loopLastUs, (unsigned long)loopWorstUs, (unsigned long)txDropped,
         a.fullBus ? "FULL" : "HALF", a.testTravel, a.testSpeed,
-        a.ffGain, (unsigned long)a.sensor->clockHz);
+        a.ffGain, (unsigned long)a.sensor->busHz(), a.sensor->kind(), a.brakeAccel,
+        (unsigned long)a.sensor->misses, (unsigned long)a.sensor->rejects,
+        (unsigned long)a.sensor->gapMaxUs, (unsigned long)a.sensor->busResets);
 }
 
 // Compact all-axis feedback for a tracking host; STATUS is ~600 bytes per axis.
@@ -560,23 +870,22 @@ void finishPwmTestIfExpired() {
   reply("EVENT PWMTEST %d DONE", i + 1);
 }
 
-void diagnoseEncoder(int i) {
-  Axis& a = axes[i];
-  a.sensor->restartBus();
-  reply("DIAG %d bus_hz=%lu internal_pullups=%d sda_idle=%d scl_idle=%d ack_0x36=%d",
-        i + 1, (unsigned long)a.sensor->clockHz, USE_INTERNAL_I2C_PULLUPS,
-        a.sensor->sdaLevel(), a.sensor->sclLevel(), a.sensor->respondsAt(0x36));
+// DIAG: read-only encoder diagnostics with all motors disabled.
+void CheckedAS5600::reportDiagnostics(int i) {
+  restartBus();
+  reply("DIAG %d encoder=AS5600_I2C bus_hz=%lu internal_pullups=%d sda_idle=%d scl_idle=%d ack_0x36=%d",
+        i + 1, (unsigned long)clockHz, USE_INTERNAL_I2C_PULLUPS, sdaLevel(), sclLevel(), respondsAt(0x36));
   for (int sample = 0; sample < 3; ++sample) {
     uint8_t angle[3] = {}, field[3] = {}, conf[2] = {};
-    bool angleOk = a.sensor->diagnosticRead(0x0B, angle, 3);
-    bool fieldOk = a.sensor->diagnosticRead(0x1A, field, 3);
-    bool confOk = a.sensor->diagnosticRead(0x07, conf, 2);
+    bool angleOk = diagnosticRead(0x0B, angle, 3);
+    bool fieldOk = diagnosticRead(0x1A, field, 3);
+    bool confOk = diagnosticRead(0x07, conf, 2);
     if (!angleOk || !fieldOk || !confOk) {
       reply("DIAG %d sample=%d READ_ERROR angle_ok=%d field_ok=%d conf_ok=%d",
             i + 1, sample + 1, angleOk, fieldOk, confOk);
     } else {
-      a.sensor->magneticStatus = angle[0];
-      if (!encoderStatusUsable(angle[0], a.sensor->allowWeak)) a.sensor->failed = true;
+      magneticStatus = angle[0];
+      if (!encoderStatusUsable(angle[0], allowWeak)) failed = true;
       reply("DIAG %d sample=%d status=0x%02X detected=%d weak=%d strong=%d "
             "other_bits=0x%02X raw=%u raw_msb=0x%02X agc=%u magnitude=%u conf=0x%02X%02X",
             i + 1, sample + 1, angle[0], !!(angle[0] & 0x20), !!(angle[0] & 0x10),
@@ -585,29 +894,53 @@ void diagnoseEncoder(int i) {
             ((unsigned(field[1]) << 8) | field[2]) & 0x0FFF, conf[0], conf[1]);
     }
   }
+}
+
+void CheckedPwmEncoder::reportDiagnostics(int i) {
+  reply("DIAG %d encoder=AS5048_PWM pin=%d pin_level=%d capture=%d clock_hz=%lu",
+        i + 1, pin_, digitalRead(pin_), ready_, (unsigned long)clockHz_);
+  for (int sample = 0; sample < 3; ++sample) {
+    delay(3);
+    noInterrupts();
+    const uint32_t frames = frames_, bad = badFrames_, at = frameUs_, period = periodTicks_, high = highTicks_;
+    const uint32_t badPeriod = badPeriod_, badHigh = badHigh_;
+    const float counts = counts_;
+    interrupts();
+    const float tick = clockHz_ ? 1e6f / float(clockHz_) : 0.0f;
+    reply("DIAG %d sample=%d frames=%lu bad_frames=%lu period_us=%.2f high_us=%.2f "
+          "duty=%.5f counts=%.1f angle_deg=%.2f age_us=%lu last_bad_period_us=%.2f last_bad_high_us=%.2f",
+          i + 1, sample + 1, (unsigned long)frames, (unsigned long)bad, period * tick, high * tick,
+          period ? float(high) / float(period) : 0.0f, counts,
+          constrain(counts, 0.0f, 4095.0f) * (360.0f / 4096.0f), (unsigned long)(micros() - at),
+          badPeriod * tick, badHigh * tick);
+  }
+  if (!frames_ || micros() - frameUs_ > STALE_US) markLost();
+}
+
+void diagnoseEncoder(int i) {
+  Axis& a = axes[i];
+  a.sensor->reportDiagnostics(i);
   if (a.sensor->failed) { a.fault = Fault::SENSOR; a.calibrated = false; }
   reply("OK DIAG %d", i + 1);
 }
 
 void scanEncoderBus(int i) {
-  Axis& a = axes[i];
-  a.sensor->restartBus();
+  CheckedAS5600* bus = axes[i].sensor->i2c();
+  if (!bus) { reply("ERR SCAN_NEEDS_I2C_ENCODER encoder=%s", axes[i].sensor->kind()); return; }
+  bus->restartBus();
   int found = 0;
   // Include 0x06 because some alternative motor-encoder ICs use that address.
   for (uint8_t address = 0x06; address <= 0x77; ++address) {
-    IWatchdog.reload();
-    if (a.sensor->respondsAt(address)) {
+    watchdogFeed();
+    if (bus->respondsAt(address)) {
       ++found;
       reply("SCAN %d address=0x%02X", i + 1, address);
     }
   }
   reply("OK SCAN %d found=%d sda_idle=%d scl_idle=%d", i + 1, found,
-        a.sensor->sdaLevel(), a.sensor->sclLevel());
+        bus->sdaLevel(), bus->sclLevel());
 }
 
-// H753ZI bank 2, sector 7. Append one H7 flashword per explicit save.
-constexpr uintptr_t CAL_FLASH_START = 0x081E0000;
-constexpr uintptr_t CAL_FLASH_END = 0x08200000;
 constexpr uint32_t CAL_MAGIC = 0x43414C31;
 struct alignas(32) SavedCalibration {
   uint32_t magic, axis, poles;
@@ -624,6 +957,16 @@ uint32_t calibrationChecksum(const SavedCalibration& record) {
   return hash;
 }
 
+bool calibrationValid(const SavedCalibration& record, int axis) {
+  return record.magic == CAL_MAGIC && record.axis == uint32_t(axis) &&
+      record.checksum == calibrationChecksum(record);
+}
+
+#if defined(ARDUINO_ARCH_STM32)
+// H753ZI bank 2, sector 7. Append one H7 flashword per explicit save.
+constexpr uintptr_t CAL_FLASH_START = 0x081E0000;
+constexpr uintptr_t CAL_FLASH_END = 0x08200000;
+
 uintptr_t findCalibration(int axis, SavedCalibration& latest) {
   latest = {};
   for (uintptr_t addr = CAL_FLASH_START; addr < CAL_FLASH_END; addr += sizeof(latest)) {
@@ -633,11 +976,45 @@ uintptr_t findCalibration(int axis, SavedCalibration& latest) {
     bool blank = true;
     for (size_t i = 0; i < sizeof(record); ++i) blank &= bytes[i] == 0xff;
     if (blank) return addr;
-    if (record.magic == CAL_MAGIC && record.axis == uint32_t(axis) &&
-        record.checksum == calibrationChecksum(record)) latest = record;
+    if (calibrationValid(record, axis)) latest = record;
   }
   return CAL_FLASH_END;
 }
+
+void loadCalibration(int axis, SavedCalibration& latest) { findCalibration(axis, latest); }
+
+// Returns nullptr on success, otherwise the ERR token.
+const char* storeCalibration(const SavedCalibration& record) {
+  SavedCalibration latest;
+  const uintptr_t next = findCalibration(int(record.axis), latest);
+  if (next == CAL_FLASH_END) return "CAL_STORAGE_FULL";
+  if (HAL_FLASH_Unlock() != HAL_OK) return "CAL_FLASH_WRITE";
+  const auto result = HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, next,
+                                         reinterpret_cast<uintptr_t>(&record));
+  HAL_FLASH_Lock();
+  SCB_InvalidateDCache_by_Addr(reinterpret_cast<uint32_t*>(next), sizeof(record));
+  if (result != HAL_OK || memcmp(&record, reinterpret_cast<const void*>(next), sizeof(record))) {
+    return "CAL_FLASH_WRITE";
+  }
+  return nullptr;
+}
+#else
+// Teensy 4.1: one record per axis in the core's wear-levelled flash EEPROM.
+// Survives reset and ordinary uploads.
+int calibrationAddress(int axis) { return (axis - 1) * int(sizeof(SavedCalibration)); }
+
+void loadCalibration(int axis, SavedCalibration& latest) {
+  EEPROM.get(calibrationAddress(axis), latest);
+  if (!calibrationValid(latest, axis)) latest = {};
+}
+
+const char* storeCalibration(const SavedCalibration& record) {
+  EEPROM.put(calibrationAddress(int(record.axis)), record);
+  SavedCalibration readBack;
+  EEPROM.get(calibrationAddress(int(record.axis)), readBack);
+  return memcmp(&record, &readBack, sizeof(record)) ? "CAL_FLASH_WRITE" : nullptr;
+}
+#endif
 
 void startCalibration(int i) {
   Axis& a = axes[i];
@@ -740,25 +1117,30 @@ void command(char* line) {
     lastHeartbeat = millis(); reply("PONG"); return;
   }
   if (!strcmp(cmd, "INFO") && count == 1) {
-    reply("INFO THREE_AXIS_FOC version=12 continuous_voltage=%.2f feed_forward=1 target_extrapolate_ms=%lu targets_skip=1 pos_query=1 i2c_hz_cmd=1 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=%.2f telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_voltage=%.2f max_reference_speed=%.2f high_voltage=%.2f high_max_ms=%lu cooldown_ms=%lu hold_motion_guard_optout=1 saved_calibration=1",
-          CONTINUOUS_VOLTAGE_LIMIT, (unsigned long)TARGET_EXTRAPOLATE_MS, TRIAL_MAX_VOLTAGE, HARD_VOLTAGE_LIMIT, HARD_VELOCITY_LIMIT, STRESS_HIGH_VOLTAGE,
-          (unsigned long)STRESS_HIGH_MAX_MS, (unsigned long)STRESS_COOLDOWN_MS); return;
+    reply("INFO THREE_AXIS_FOC version=18 zero_value=1 tone=1 tone_hz=50..2000 tone_max_ms=3000 board=%s encoders=%s,%s,%s continuous_voltage=%g,%g,%g burst_voltage=%g,%g,%g align_voltage=%g,%g,%g anti_windup=1 brake_cmd=1 feed_forward=1 target_extrapolate_ms=%lu targets_skip=1 pos_query=1 i2c_hz_cmd=1 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=%.2f telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_reference_speed=%.2f high_max_ms=%lu cooldown_ms=%lu hold_motion_guard_optout=1 saved_calibration=1 i2c_bridge_us=%lu",
+          FIRMWARE_BOARD, axes[0].sensor->kind(), axes[1].sensor->kind(), axes[2].sensor->kind(),
+          AXIS_CONTINUOUS_V[0], AXIS_CONTINUOUS_V[1], AXIS_CONTINUOUS_V[2],
+          AXIS_BURST_V[0], AXIS_BURST_V[1], AXIS_BURST_V[2],
+          AXIS_ALIGN_V[0], AXIS_ALIGN_V[1], AXIS_ALIGN_V[2],
+          (unsigned long)TARGET_EXTRAPOLATE_MS, TRIAL_MAX_VOLTAGE, HARD_VELOCITY_LIMIT,
+          (unsigned long)STRESS_HIGH_MAX_MS, (unsigned long)STRESS_COOLDOWN_MS,
+          (unsigned long)AS5600_MAX_GAP_US); return;
   }
   if (!strcmp(cmd, "HELP") && count == 1) {
     reply("HELP PING | STATUS [axis] | CONFIG axis supply_V pole_pairs | "
           "LIMIT axis phase_V velocity_rad_s align_V | PID axis POS|VEL P I D ramp | "
           "FILTER axis seconds | MODE axis POS|VEL | CAL axis | ENABLE axis | "
-          "DISABLE axis | ZERO axis | TARGET axis value | TARGETS value1 value2 value3 | "
+          "DISABLE axis | ZERO axis [position] | TARGET axis value | TARGETS value1 value2 value3 | "
           "CLEAR axis | DIAG axis | SCAN axis | PWMTEST axis | "
           "ALLOWWEAK axis ON|OFF | STREAM axis hz duration_ms | STREAM OFF | "
           "TRIAL axis POS|VEL amplitude duration_ms | SENSOR_DT axis seconds | INFO | ESTOP | CLEARSTOP");
     reply("HELP OPEN axis [volts [rad_s]]: 0.3..1.5 V, speed 0.5..2 rad/s, no encoder/PID | HOLD axis duration_ms: fixed position 500..30000 ms");
     reply("HELP POWER axis HALF|FULL | GUARD axis travel_rad measured_speed_rad_s | TEST axis SPEED|REV|STEP|SNAP|SINE|HOLD amplitude duration_ms [frequency_hz]");
-    reply("HELP TEST axis HOLD 0 duration_ms NO_MOTION_GUARD : timed hold without travel or speed trip at <=%.0f V",
-          CONTINUOUS_VOLTAGE_LIMIT);
+    reply("HELP TEST axis HOLD 0 duration_ms NO_MOTION_GUARD : timed hold without travel or speed trip at or below the axis's continuous voltage (INFO continuous_voltage)");
+    reply("HELP TONE axis hz volts duration_ms [Q|D] | TONE axis OFF : audible tone on an enabled axis, 50..2000 Hz, volts up to the continuous cap, at most 3000 ms per note");
     reply("HELP PWMHZ 1 [24000|25000|32000] : read or change axis 1 PWM carrier while all axes are disabled");
     reply("HELP TARGET axis pos [rate_rad_s] | TARGETS p1 p2 p3 [r1 r2 r3] ('-' skips an axis) | POS | "
-          "FFGAIN axis 0..1.5 | I2CHZ axis [100000|400000|1000000]"); return;
+          "FFGAIN axis 0..1.5 | BRAKE axis rad_s2 (0=off) | I2CHZ axis [100000|400000|1000000]"); return;
   }
   if (!strcmp(cmd, "ESTOP") && count == 1) {
     estopLatched = true;
@@ -810,6 +1192,12 @@ void command(char* line) {
     reply("ERR TEST_ACTIVE"); return;
   }
   if (!strcmp(cmd, "PWMHZ") && (count == 2 || count == 3)) {
+#if !defined(ARDUINO_ARCH_STM32)
+    // The Teensy center-aligned FlexPWM setup is fixed at boot; edit
+    // PWM_FREQUENCY_HZ in board_config.h to change it.
+    if (count == 3) { reply("ERR PWMHZ_FIXED_SET_PWM_FREQUENCY_HZ_IN_BOARD_CONFIG"); return; }
+    reply("OK PWMHZ %d requested_hz=%ld fixed=1", id, long(a.driver->pwm_frequency)); return;
+#else
     if (id != 1) { reply("ERR PWMHZ_AXIS_1_ONLY"); return; }
     if (!allDisabled()) { reply("ERR DISABLE_ALL_FIRST"); return; }
     if (!a.hardwareReady) { reply("ERR DRIVER_NOT_INITIALIZED"); return; }
@@ -850,6 +1238,7 @@ void command(char* line) {
           pwm->pwm_frequency, (unsigned long)stm32_getTimerClockFreq(timer),
           (unsigned long)timer->Instance->PSC, (unsigned long)timer->Instance->ARR);
     return;
+#endif
   }
   if (!strcmp(cmd, "POWER") && count == 3) {
     if (!allDisabled()) { reply("ERR DISABLE_ALL_FIRST"); return; }
@@ -881,12 +1270,12 @@ void command(char* line) {
     }
     float amplitude = 0, frequency = 1; int duration = 0;
     const bool noMotionGuard = count == 6 && !strcmp(tokens[5], "NO_MOTION_GUARD");
-    if (noMotionGuard && (profile != StressProfile::HOLD || !found || a.voltageLimit > CONTINUOUS_VOLTAGE_LIMIT)) {
-      reply("ERR NO_MOTION_GUARD_REQUIRES_HOLD_AT_MOST_%.0fV", CONTINUOUS_VOLTAGE_LIMIT); return;
+    if (noMotionGuard && (profile != StressProfile::HOLD || !found || a.voltageLimit > AXIS_CONTINUOUS_V[i])) {
+      reply("ERR NO_MOTION_GUARD_REQUIRES_HOLD_AT_MOST_%.0fV", AXIS_CONTINUOUS_V[i]); return;
     }
     if (!found || !number(tokens[3], amplitude) || !integer(tokens[4], 500, 30000, duration) ||
         (count == 6 && !noMotionGuard && !number(tokens[5], frequency)) ||
-        !stressValid(profile, amplitude, duration, frequency, a.voltageLimit, a.velocityLimit) ||
+        !stressValid(profile, amplitude, duration, frequency, a.voltageLimit, a.velocityLimit, AXIS_CONTINUOUS_V[i]) ||
         (stressPosition(profile) && fabsf(amplitude) > a.testTravel)) {
       reply("ERR TEST_RANGE_HIGH_VOLTAGE_MAX_2000MS"); return;
     }
@@ -984,18 +1373,23 @@ void command(char* line) {
     diagnoseEncoder(i); return;
   }
   if (!strcmp(cmd, "I2CHZ") && (count == 2 || count == 3)) {
+    CheckedAS5600* bus = a.sensor->i2c();
+    if (!bus) {
+      // Accept and ignore, so one setup sequence works for every axis.
+      reply("OK I2CHZ %d hz=0 encoder=%s not_applicable=1", id, a.sensor->kind()); return;
+    }
     if (count == 3) {
       int hz = 0;
       if (!allDisabled()) { reply("ERR DISABLE_ALL_FIRST"); return; }
       if (!integer(tokens[2], 100000, 1000000, hz) || (hz != 100000 && hz != 400000 && hz != 1000000)) {
         reply("ERR I2CHZ_100000_400000_OR_1000000"); return;
       }
-      a.sensor->clockHz = uint32_t(hz);
+      bus->clockHz = uint32_t(hz);
       // Restart at the new clock and require a clean probe; calibration is
       // unaffected because the encoder reading itself does not change.
       if (!a.sensor->recover()) { a.fault = Fault::SENSOR; a.calibrated = false; }
     }
-    reply("OK I2CHZ %d hz=%lu sensor_ok=%d i2c_errors=%lu", id, (unsigned long)a.sensor->clockHz,
+    reply("OK I2CHZ %d hz=%lu sensor_ok=%d i2c_errors=%lu", id, (unsigned long)bus->clockHz,
           !a.sensor->failed, (unsigned long)a.sensor->errors); return;
   }
   if (!strcmp(cmd, "FFGAIN") && count == 3) {
@@ -1004,6 +1398,13 @@ void command(char* line) {
     a.ffGain = gain;
     a.motor->feed_forward_velocity = gain * a.targetRate;
     reply("OK FFGAIN %d %.3f", id, gain); return;
+  }
+  if (!strcmp(cmd, "BRAKE") && count == 3) {
+    float accel = 0;
+    if (!number(tokens[2], accel) || accel < 0 || accel > 1000.0f) { reply("ERR BRAKE_RANGE_0_TO_1000"); return; }
+    a.brakeAccel = accel;
+    if (accel == 0) a.motor->velocity_limit = a.velocityLimit;
+    reply("OK BRAKE %d %.3f", id, accel); return;
   }
   if (!strcmp(cmd, "SCAN") && count == 2) {
     if (!allDisabled()) { reply("ERR DISABLE_ALL_FIRST"); return; }
@@ -1034,6 +1435,7 @@ void command(char* line) {
       reply("ERR SENSOR_OR_MAGNET"); return;
     }
     a.fault = Fault::NONE;
+    loopWorstUs = 0; // so STATUS worst_us covers the run that follows
     reply("OK CLEAR %d", id); return;
   }
   if (!strcmp(cmd, "CONFIG") && count == 4) {
@@ -1053,8 +1455,8 @@ void command(char* line) {
     float voltage = 0, velocity = 0, align = 0;
     if (!allDisabled()) { reply("ERR DISABLE_ALL_FIRST"); return; }
     if (!number(tokens[2], voltage) || !number(tokens[3], velocity) || !number(tokens[4], align) ||
-        voltage <= 0 || voltage > HARD_VOLTAGE_LIMIT || velocity <= 0 || velocity > HARD_VELOCITY_LIMIT ||
-        align <= 0 || align > voltage || align > ALIGN_MAX_VOLTAGE ||
+        voltage <= 0 || voltage > AXIS_BURST_V[i] || velocity <= 0 || velocity > HARD_VELOCITY_LIMIT ||
+        align <= 0 || align > voltage || align > AXIS_ALIGN_V[i] ||
         voltage > a.driver->voltage_limit * INV_SQRT_3) { reply("ERR LIMIT_RANGE_OR_PWM_HEADROOM"); return; }
     if (a.alignmentVoltage != align) a.calibrated = false;
     a.voltageLimit = voltage; a.velocityLimit = velocity; a.alignmentVoltage = align;
@@ -1072,6 +1474,7 @@ void command(char* line) {
     if (cal.axis >= 0) { reply("ERR CALIBRATING"); return; }
     PIDController& pid = pos ? a.motor->P_angle : a.motor->PID_velocity;
     pid.P = p; pid.I = integral; pid.D = d; pid.output_ramp = ramp; pid.reset();
+    if (vel) a.velocityI = integral;
     reply("OK PID %d %s", id, tokens[2]); return;
   }
   if (!strcmp(cmd, "FILTER") && count == 3) {
@@ -1092,23 +1495,15 @@ void command(char* line) {
       reply("ERR DISABLE_CONFIG_CLEAR_FIRST"); return;
     }
     SavedCalibration saved;
-    const uintptr_t next = findCalibration(id, saved);
+    loadCalibration(id, saved);
     if (!strcmp(cmd, "SAVE_CAL")) {
       if (!a.calibrated) { reply("ERR CALIBRATE_FIRST"); return; }
       SavedCalibration record = {CAL_MAGIC, uint32_t(id), uint32_t(a.motor->pole_pairs),
                                  int32_t(a.motor->sensor_direction), a.motor->zero_electric_angle, {}, 0};
       record.checksum = calibrationChecksum(record);
-      if (memcmp(&record, &saved, sizeof(record)) != 0) {
-        if (next == CAL_FLASH_END) { reply("ERR CAL_STORAGE_FULL"); return; }
-        if (HAL_FLASH_Unlock() != HAL_OK) { reply("ERR CAL_FLASH_WRITE"); return; }
-        const auto result = HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, next,
-                                               reinterpret_cast<uintptr_t>(&record));
-        HAL_FLASH_Lock();
-        SCB_InvalidateDCache_by_Addr(reinterpret_cast<uint32_t*>(next), sizeof(record));
-        if (result != HAL_OK || memcmp(&record, reinterpret_cast<const void*>(next), sizeof(record))) {
-          reply("ERR CAL_FLASH_WRITE"); return;
-        }
-      }
+      // Re-saving the current record writes nothing.
+      const char* error = memcmp(&record, &saved, sizeof(record)) ? storeCalibration(record) : nullptr;
+      if (error) { reply("ERR %s", error); return; }
       reply("OK SAVE_CAL %d", id); return;
     }
     if (saved.magic != CAL_MAGIC || saved.poles != uint32_t(a.motor->pole_pairs) ||
@@ -1135,7 +1530,7 @@ void command(char* line) {
     startCalibration(i); return;
   }
   if (!strcmp(cmd, "ENABLE") && count == 2) {
-    if (a.voltageLimit > CONTINUOUS_VOLTAGE_LIMIT) { reply("ERR HIGH_VOLTAGE_REQUIRES_TIMED_TEST"); return; }
+    if (a.voltageLimit > AXIS_CONTINUOUS_V[i]) { reply("ERR HIGH_VOLTAGE_REQUIRES_TIMED_TEST"); return; }
     if (estopLatched || cal.axis >= 0 || pwmTest.axis >= 0 || a.fault != Fault::NONE || !a.calibrated || !a.configured) {
       reply("ERR CONFIG_CALIBRATE_CLEAR_FAULT_FIRST"); return;
     }
@@ -1149,13 +1544,34 @@ void command(char* line) {
     a.motor->enable(); a.active = true;
     lastHeartbeat = millis(); reply("OK ENABLE %d", id); return;
   }
-  if (!strcmp(cmd, "ZERO") && count == 2) {
+  if (!strcmp(cmd, "ZERO") && (count == 2 || count == 3)) {
+    // ZERO axis [position]: the current pose reads as position (rad, default 0),
+    // e.g. a counterweighted joint that rests at 90 deg (2026-12-04).
+    float here = 0;
+    if (count == 3 && (!number(tokens[2], here) || fabsf(here) > 2 * PI)) { reply("ERR ZERO_VALUE"); return; }
     if (a.active || cal.axis >= 0 || pwmTest.axis >= 0 || a.sensor->failed) { reply("ERR DISABLE_AND_CHECK_SENSOR_FIRST"); return; }
     a.sensor->update();
     if (a.sensor->failed) { reply("ERR SENSOR_OR_MAGNET"); return; }
-    a.origin = mechanicalAngle(a);
-    setTarget(a, 0, 0);
+    a.origin = mechanicalAngle(a) - here;
+    setTarget(a, here, 0);
     resetControllers(a); reply("OK ZERO %d", id); return;
+  }
+  if (!strcmp(cmd, "TONE") && count == 3 && !strcmp(tokens[2], "OFF")) {
+    tones[i] = Tone{}; reply("OK TONE %d OFF", id); return;
+  }
+  if (!strcmp(cmd, "TONE") && (count == 5 || count == 6)) {
+    // Plays only on top of continuous control: ENABLE the axis first.
+    float hz = 0, volts = 0; int ms = 0;
+    if (!a.active || trial.axis == i || stress.axis == i) { reply("ERR ENABLE_FIRST"); return; }
+    const float cap = fminf(AXIS_CONTINUOUS_V[i], a.voltageLimit);
+    const bool dAxis = count == 6 && !strcmp(tokens[5], "D");
+    if (!number(tokens[2], hz) || !number(tokens[3], volts) ||
+        !integer(tokens[4], int(TONE_MIN_MS), int(TONE_MAX_MS), ms) ||
+        (count == 6 && !dAxis && strcmp(tokens[5], "Q")) || !toneValid(hz, volts, uint32_t(ms), cap)) {
+      reply("ERR TONE_RANGE max_volts=%.3f", cap); return;
+    }
+    tones[i] = Tone{micros(), uint32_t(ms) * 1000u, hz, volts, dAxis};
+    reply("OK TONE %d hz=%.2f volts=%.3f duration_ms=%d axis=%s", id, hz, volts, ms, dAxis ? "D" : "Q"); return;
   }
   if (!strcmp(cmd, "TARGET") && (count == 3 || count == 4)) {
     float value = 0, rate = 0;
@@ -1236,14 +1652,14 @@ void setup() {
   lastHeartbeat = millis();
   // A stalled main loop must not leave hardware PWM applying a frozen vector.
   // Physical EN pull-downs keep drivers off during the resulting reset.
-  IWatchdog.begin(1000000); // microseconds; enabled after blocking boot setup
-  reply("READY THREE_AXIS_FOC 12 baud=115200 units=rad,rad/s timeout_ms=1000 "
+  watchdogBegin(); // enabled after blocking boot setup
+  reply("READY THREE_AXIS_FOC 13 baud=115200 units=rad,rad/s timeout_ms=1000 "
         "volatile_settings=1 i2c_hz=%lu internal_pullups=%d",
         (unsigned long)I2C_CLOCK_HZ, USE_INTERNAL_I2C_PULLUPS);
 }
 
 void loop() {
-  IWatchdog.reload();
+  watchdogFeed();
   const uint32_t started = micros();
   receiveCommands();
   const uint32_t now = millis();
@@ -1294,7 +1710,35 @@ void loop() {
       stopAxis(i, Fault::SENSOR);
     } else if (a.active) {
       extrapolateTarget(a);
+      // Clamping anti-windup: while the drive sits at its voltage cap, hold the
+      // velocity integral instead of growing it. Integral built up during a
+      // saturated push or a big step otherwise unwinds as a large rebound
+      // (90 deg step on the loaded base: 38 deg overshoot before this).
+      a.motor->PID_velocity.I =
+          fabsf(a.motor->voltage.q) >= 0.98f * a.motor->voltage_limit ? 0.0f : a.velocityI;
+      // Braking curve: cap the speed setpoint at the speed from which the axis
+      // can still stop at the target with BRAKE deceleration, sqrt(2*a*|err|).
+      // A plain P loop holds full speed until P*err falls below the cap, too
+      // late for a loaded axis to stop, so large steps overshoot.
+      if (a.positionMode && a.brakeAccel > 0) {
+        const float err = fabsf(a.motor->target - a.motor->shaft_angle);
+        a.motor->velocity_limit = fminf(a.velocityLimit,
+            sqrtf(2.0f * a.brakeAccel * err) + fabsf(a.motor->feed_forward_velocity));
+      } else {
+        a.motor->velocity_limit = a.velocityLimit;
+      }
       a.motor->move();
+      Tone& t = tones[i];
+      if (t.duration) {
+        const uint32_t elapsed = micros() - t.started;
+        if (elapsed >= t.duration) t = Tone{}; // move() already reset voltage.d
+        else {
+          const float s = toneSample(t.hz, t.volts, elapsed, t.duration);
+          const float limit = a.motor->voltage_limit;
+          if (t.dAxis) a.motor->voltage.d = toneClampD(a.motor->voltage.q, s, limit);
+          else a.motor->voltage.q = toneClampQ(a.motor->voltage.q, s, limit);
+        }
+      }
     }
   }
   runCalibration();

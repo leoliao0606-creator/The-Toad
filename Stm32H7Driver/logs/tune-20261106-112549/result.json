@@ -1,0 +1,14 @@
+{
+  "axis": 1,
+  "port": "COM4",
+  "motor_tests_requested": true,
+  "weak_field_override_requested": true,
+  "reused_calibration": true,
+  "evaluation_revision": 3,
+  "supply_V": 12.0,
+  "pole_pairs": 11,
+  "firmware_version": 12,
+  "outcome": "aborted",
+  "sensor_velocity_interval_s": 0.002,
+  "reason": "Telemetry gap: cannot assess this trial reliably"
+}

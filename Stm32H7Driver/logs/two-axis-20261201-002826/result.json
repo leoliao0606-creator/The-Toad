@@ -1,0 +1,195 @@
+{
+ "axes": [
+  1,
+  2
+ ],
+ "profiles": [
+  "fit1036",
+  "gm5208"
+ ],
+ "phases": [
+  {
+   "name": "hold",
+   "kind": "hold",
+   "duration": 2.0
+  },
+  {
+   "name": "sine",
+   "kind": "sine",
+   "duration": 8,
+   "amplitude": 20,
+   "hz": 0.5
+  },
+  {
+   "name": "steps_same",
+   "kind": "steps",
+   "duration": 4.5,
+   "segment": 1.5,
+   "levels": [
+    [
+     1,
+     1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "amplitude": 20
+  },
+  {
+   "name": "steps_opposite",
+   "kind": "steps",
+   "duration": 4.5,
+   "segment": 1.5,
+   "levels": [
+    [
+     1,
+     -1
+    ],
+    [
+     -1,
+     1
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "amplitude": 20
+  }
+ ],
+ "info": "INFO THREE_AXIS_FOC version=13 board=NUCLEO_H753ZI encoders=AS5600_I2C,AS5048_PWM,AS5600_I2C continuous_voltage=6.00 feed_forward=1 target_extrapolate_ms=100 targets_skip=1 pos_query=1 i2c_hz_cmd=1 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=3.00 telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_voltage=8.00 max_reference_speed=80.00 high_voltage=6.00 high_max_ms=2000 cooldown_ms=5000 hold_motion_guard_optout=1 saved_calibration=1",
+ "status": {
+  "1": {
+   "fault": "NONE",
+   "mag": "0x73",
+   "i2c_errors": "0",
+   "loop_us": "150",
+   "worst_us": "8872",
+   "encoder": "AS5600_I2C"
+  },
+  "2": {
+   "fault": "NONE",
+   "mag": "0x20",
+   "i2c_errors": "1",
+   "loop_us": "152",
+   "worst_us": "8872",
+   "encoder": "AS5048_PWM"
+  }
+ },
+ "outcome": "completed",
+ "results": {
+  "1": {
+   "hold": {
+    "peak_deg": 0.08789172577306828
+   },
+   "sine": {
+    "rms_deg": 14.135979607666199,
+    "peak_deg": 20.08042411929627,
+    "samples": 350
+   },
+   "steps_same": {
+    "steps": [
+     {
+      "target_deg": 20,
+      "final_error_deg": -20.03515669030923,
+      "settle_s": null
+     },
+     {
+      "target_deg": -20,
+      "final_error_deg": 19.94140551615129,
+      "settle_s": null
+     },
+     {
+      "target_deg": 0,
+      "final_error_deg": -0.04687558707896975,
+      "settle_s": 0.007992800001375144
+     }
+    ]
+   },
+   "steps_opposite": {
+    "steps": [
+     {
+      "target_deg": 20,
+      "final_error_deg": -20.064453932233583,
+      "settle_s": null
+     },
+     {
+      "target_deg": -20,
+      "final_error_deg": 19.970702758075642,
+      "settle_s": null
+     },
+     {
+      "target_deg": 0,
+      "final_error_deg": -0.04687558707896975,
+      "settle_s": 0.007994300001882948
+     }
+    ]
+   }
+  },
+  "2": {
+   "hold": {
+    "peak_deg": 0.14656260399446458
+   },
+   "sine": {
+    "rms_deg": 0.6466101218055289,
+    "peak_deg": 1.5749794149340581,
+    "samples": 350
+   },
+   "steps_same": {
+    "steps": [
+     {
+      "target_deg": 20,
+      "final_error_deg": -0.006847823434804922,
+      "settle_s": 0.008993300001748139
+     },
+     {
+      "target_deg": -20,
+      "final_error_deg": 0.0034902907553387764,
+      "settle_s": 0.3302723999986483
+     },
+     {
+      "target_deg": 0,
+      "final_error_deg": 5.347606087887797e-05,
+      "settle_s": 0.10761550000097486
+     }
+    ]
+   },
+   "steps_opposite": {
+    "steps": [
+     {
+      "target_deg": -20,
+      "final_error_deg": -0.011452448541673021,
+      "settle_s": 0.18981445000099484
+     },
+     {
+      "target_deg": 20,
+      "final_error_deg": 0.0005013152174065283,
+      "settle_s": 0.1895281500001147
+     },
+     {
+      "target_deg": 0,
+      "final_error_deg": -0.007754028827437143,
+      "settle_s": 0.12811594999948284
+     }
+    ]
+   }
+  }
+ },
+ "misses": [
+  "axis 1 sine RMS 14.14 deg",
+  "axis 1 steps_same to +20 deg: final error -20.03515669030923",
+  "axis 1 steps_same to +20 deg: settle None",
+  "axis 1 steps_same to -20 deg: final error 19.94140551615129",
+  "axis 1 steps_same to -20 deg: settle None",
+  "axis 1 steps_opposite to +20 deg: final error -20.064453932233583",
+  "axis 1 steps_opposite to +20 deg: settle None",
+  "axis 1 steps_opposite to -20 deg: final error 19.970702758075642",
+  "axis 1 steps_opposite to -20 deg: settle None"
+ ]
+}

@@ -1,0 +1,67 @@
+EVENT FAULT 1 ESTOP
+EVENT FAULT 2 ESTOP
+EVENT FAULT 3 ESTOP
+OK ESTOP
+> INFO
+INFO THREE_AXIS_FOC version=13 board=NUCLEO_H753ZI encoders=AS5600_I2C,AS5048_PWM,AS5600_I2C continuous_voltage=6.00 feed_forward=1 target_extrapolate_ms=100 targets_skip=1 pos_query=1 i2c_hz_cmd=1 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=3.00 telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_voltage=8.00 max_reference_speed=80.00 high_voltage=6.00 high_max_ms=2000 cooldown_ms=5000 hold_motion_guard_optout=1 saved_calibration=1
+> DIAG 2
+DIAG 2 encoder=AS5048_PWM pin_level=0 timer=1 timer_clock_hz=240000000
+DIAG 2 sample=1 frames=49929 bad_frames=0 period_us=896.16 high_us=158.03 duty=0.17634 counts=710.3 angle_deg=62.43 age_us=760 last_bad_period_us=0.00 last_bad_high_us=0.00
+DIAG 2 sample=2 frames=49933 bad_frames=0 period_us=896.10 high_us=158.15 duty=0.17649 counts=711.0 angle_deg=62.49 age_us=175 last_bad_period_us=0.00 last_bad_high_us=0.00
+DIAG 2 sample=3 frames=49936 bad_frames=0 period_us=896.16 high_us=158.00 duty=0.17631 counts=710.2 angle_deg=62.42 age_us=487 last_bad_period_us=0.00 last_bad_high_us=0.00
+OK DIAG 2
+> CLEARSTOP
+OK CLEARSTOP
+> ALLOWWEAK 2 OFF
+OK ALLOWWEAK 2 OFF
+> CLEAR 2
+OK CLEAR 2
+> CONFIG 2 12 7
+OK CONFIG 2
+> POWER 2 FULL
+OK POWER 2 FULL
+> LIMIT 2 6 5 1
+OK LIMIT 2
+> PID 2 VEL 0.3 5 0 1000
+OK PID 2 VEL
+> PID 2 POS 30 0 0 0
+OK PID 2 POS
+> FILTER 2 0.02
+OK FILTER 2
+> SENSOR_DT 2 0.005
+OK SENSOR_DT 2 seconds=0.005000
+> FFGAIN 2 1
+OK FFGAIN 2 1.000
+> MODE 2 POS
+OK MODE 2
+> LOAD_CAL 2
+OK LOAD_CAL 2
+> GUARD 2 0.26 2
+OK GUARD 2 travel_rad=0.260 measured_speed_rad_s=2.000
+> TEST 2 SINE 0.087266 2000 0.5
+OK TEST 2 STARTED profile=SINE duration_ms=2000 start=-0.000218 travel_limit=0.260 speed_limit=2.000
+EVENT TEST 2 DONE
+> ZERO 2
+OK ZERO 2
+> STREAM 2 25 35000
+OK STREAM 2 STARTED hz=25 duration_ms=35000
+> ENABLE 2
+OK ENABLE 2
+> STREAM 2 25 35000
+OK STREAM 2 STARTED hz=25 duration_ms=35000
+> STREAM 2 25 35000
+OK STREAM 2 STARTED hz=25 duration_ms=35000
+Aborted: KeyboardInterrupt: 
+EVENT FAULT 1 ESTOP
+EVENT FAULT 2 ESTOP
+EVENT FAULT 3 ESTOP
+OK ESTOP
+> STREAM OFF
+OK STREAM OFF
+> DIAG 2
+DIAG 2 encoder=AS5048_PWM pin_level=0 timer=1 timer_clock_hz=240000000
+DIAG 2 sample=1 frames=138170 bad_frames=0 period_us=898.18 high_us=291.30 duty=0.32432 counts=1319.9 angle_deg=116.01 age_us=303 last_bad_period_us=0.00 last_bad_high_us=0.00
+DIAG 2 sample=2 frames=138173 bad_frames=0 period_us=898.51 high_us=289.62 duty=0.32234 counts=1311.7 angle_deg=115.29 age_us=608 last_bad_period_us=0.00 last_bad_high_us=0.00
+DIAG 2 sample=3 frames=138177 bad_frames=0 period_us=898.00 high_us=287.35 duty=0.31999 counts=1302.0 angle_deg=114.44 age_us=14 last_bad_period_us=0.00 last_bad_high_us=0.00
+OK DIAG 2
+Axis 2 peak commanded Vq: 1.49 V. 0.0% of samples within 2% of the voltage cap.

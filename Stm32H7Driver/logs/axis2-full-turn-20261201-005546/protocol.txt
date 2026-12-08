@@ -1,0 +1,48 @@
+EVENT FAULT 1 ESTOP
+EVENT FAULT 2 ESTOP
+EVENT FAULT 3 ESTOP
+OK ESTOP
+> INFO
+INFO THREE_AXIS_FOC version=13 board=NUCLEO_H753ZI encoders=AS5600_I2C,AS5048_PWM,AS5600_I2C continuous_voltage=6.00 feed_forward=1 target_extrapolate_ms=100 targets_skip=1 pos_query=1 i2c_hz_cmd=1 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=3.00 telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_voltage=8.00 max_reference_speed=80.00 high_voltage=6.00 high_max_ms=2000 cooldown_ms=5000 hold_motion_guard_optout=1 saved_calibration=1
+> DIAG 2
+DIAG 2 encoder=AS5048_PWM pin_level=0 timer=1 timer_clock_hz=240000000
+DIAG 2 sample=1 frames=882358 bad_frames=0 period_us=900.06 high_us=417.42 duty=0.46377 counts=1894.3 angle_deg=166.49 age_us=838 last_bad_period_us=0.00 last_bad_high_us=0.00
+DIAG 2 sample=2 frames=882362 bad_frames=0 period_us=899.71 high_us=417.01 duty=0.46350 counts=1893.1 angle_deg=166.39 age_us=239 last_bad_period_us=0.00 last_bad_high_us=0.00
+DIAG 2 sample=3 frames=882365 bad_frames=0 period_us=899.82 high_us=417.00 duty=0.46342 counts=1892.8 angle_deg=166.36 age_us=540 last_bad_period_us=0.00 last_bad_high_us=0.00
+OK DIAG 2
+> CLEARSTOP
+OK CLEARSTOP
+> ALLOWWEAK 2 OFF
+OK ALLOWWEAK 2 OFF
+> CLEAR 2
+OK CLEAR 2
+> CONFIG 2 12 7
+OK CONFIG 2
+> POWER 2 FULL
+OK POWER 2 FULL
+> LIMIT 2 3 5 1
+OK LIMIT 2
+> PID 2 VEL 0.3 5 0 1000
+OK PID 2 VEL
+> PID 2 POS 30 0 0 0
+OK PID 2 POS
+> FILTER 2 0.02
+OK FILTER 2
+> SENSOR_DT 2 0.005
+OK SENSOR_DT 2 seconds=0.005000
+> FFGAIN 2 1
+OK FFGAIN 2 1.000
+> MODE 2 POS
+OK MODE 2
+> LOAD_CAL 2
+OK LOAD_CAL 2
+> GUARD 2 0.26 2
+OK GUARD 2 travel_rad=0.260 measured_speed_rad_s=2.000
+> TEST 2 SINE 0.087266 2000 0.5
+OK TEST 2 STARTED profile=SINE duration_ms=2000 start=0.000196 travel_limit=0.260 speed_limit=2.000
+EVENT TEST 2 DONE
+> ZERO 2
+OK ZERO 2
+> ENABLE 2
+OK ENABLE 2
+Aborted: RuntimeError: Speed or tracking guard: -46.2 deg/s, error 25.1 deg.

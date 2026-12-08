@@ -1,285 +1,259 @@
 # Validation
 
-## 6 V continuous ceiling, FULL power default (2026-11-03)
+Measurements on the three-axis Teensy 4.1 rig, newest first. Raw data is
+under `logs/`. Each section says which firmware, load and gains it used;
+gains have changed since the older sections (current values:
+`motor_profiles.py`).
 
-The continuous ceiling was raised from 3 V to DFRobot's FIT1036 example value
-of 6 V. Timed TEST bursts now go up to 8 V, and alignment stays capped at 3 V.
-`setup_axis` now defaults to 6 V with FULL power.
+## Camera weight with M2 counterweight (2026-12-04, firmware 18)
 
-- Enforcement was checked on hardware:
-  - 6 V is refused in HALF mode (PWM headroom).
-  - 7 V is refused in FULL mode at 12 V.
-  - Alignment above 3 V is refused.
-  - At 6.5 V, ENABLE and an untimed TEST are both refused.
-  - 6 V ENABLE is accepted.
-  - INFO reports `continuous_voltage=6.00`.
-- Calibration in FULL mode: `zero_electric` was 5.104 and 5.087, against
-  5.160 in HALF mode. That is about 0.06 rad electrical (~0.3° at the shaft),
-  a negligible torque loss. The FULL-mode calibration is now the one saved to
-  flash, written via `setup_axis(recalibrate=True)`.
-- 6 V FULL bench (`v12_6V_full.json`), same gains:
-  - ±10° sine: 0.14° / 0.27° / 0.58° RMS at 1 / 2 / 3 Hz.
-  - 15° steps settle in 60 ms with ≤0.12° overshoot.
-  - Speed within 0.5% at ±1 and ±3 rad/s.
-  - Zero I2C errors.
-- 90° step at the 8 rad/s default speed cap: about 200 ms to 88°, finishing at
-  90.09° with no overshoot. The acceleration burst used 3.33 V, above the old
-  3 V cap.
-- Motor temperature during long stalled holds at 6 V was not measured.
+`logs/teensy41-retune-20261204/load2.json`, base 0, M3 at 45, M2 swept
+90 -> 60 -> 120 -> 90 at 0.25 rad/s. M2's cap is now 11.5 V (the 20 V
+supply's SVPWM ceiling).
 
-## Firmware 12: feed-forward, faster encoder bus, retuned gains (2026-11-03)
+- M2 rests at 90 on its counterweight: holding 90 takes 0.5 V (was ~11.3 V
+  estimated without it). Load is about 11 V x sin(M2 - 90) toward 90:
+  -6.4 V at 62, +5.4 V at 118. Roll (M2 within about 60..120) fits.
+- That M3 result was a wrong start pose: M3 rests balanced at 45 (level),
+  but was zeroed there as 0, so "45" was 45 deg past rest. With
+  `--start 0,90,45` (load3.json): M2 holds 90 at 0.2 V, M3 holds 45 at
+  ~0 V, base 0.3 V. M3 pulls back toward 45 at about 10 V x sin(M3 - 45)
+  (3.4 V at 65), so its 6 V cap holds about +/-35 deg of tilt from level.
 
-Axis 1, bare rotor, 12 V, HALF power, 2 V cap, weak-field override ON.
-All motions were device-timed TEST profiles. Raw traces and the bench script
-are in `logs/firmware12-bench-20261103/`.
+### Retune at the level pose (0, 90, 45)
 
-| ±10° sine tracking, RMS error | 1 Hz | 2 Hz | 3 Hz |
+`retune.py ... steps --axis N`, steps +10, -20, +10 deg, 2 s dwell, 50 Hz
+telemetry (`steps_*.json`). Overshoot / settle (within 0.5 deg) / hold jitter:
+
+| Axis | Old gains (vel P, I, pos P) | Old | New gains | New |
+|---|---|---|---|---|
+| Base | 2.7, 3.3, 25, brake 20 | 5.3 deg / >1.5 s | **10, 3.3, 25**, brake 20 | 0.7-0.9 deg / 0.45-0.5 s / 0.08 deg |
+| M2 | 3, 10, 25, filter 0.04 | 1.5 deg / 1.1 s | 3, 10, 25, **filter 0.02** | 0.8-2 deg / 0.6-1.1 s / 0.07 deg |
+| M3 | 0.6, 4, 30 | 1.8 deg / 1.0 s | **0.9, 4, 30** | 0.9-1.6 deg / 0.6-0.9 s / 0.05 deg |
+
+- Base stays stable to velocity P 14; hum (Uq std at hold) rises 0.64 -> 0.96 V.
+- M2: more velocity gain rang longer (P 8: 2 s); integral 15-20 overshot more.
+  The step lands in 0.2 s, then hunts +/-0.8 deg against cogging.
+- M3 hunts at velocity P 1.6 and oscillates at 2.2.
+
+## Teensy 4.1, axis 3 (second joint, FIT1036) and firmware 16 (2026-12-03/04)
+
+Scripts and logs: `logs/teensy41-axis3-20261203/` (`cal3.py`, `test3.py`,
+`char3.py`, `point_check.py`, `three_axis/`).
+
+**Encoder.** AS5600 answers at 0x36, status 0x73 (weak field, AGC 128,
+magnitude ~1080), so it needs `ALLOWWEAK 3 ON`. Axes 1
+and 2 read 0 bad frames in 230 000+.
+
+**I2C on a ~1.5 m bus past the motors.** On firmware 15 the first failed
+transaction faulted the axis:
+
+| Firmware | I2C clock | Result |
+|---|---|---|
+| 15 | 400 kHz | `CAL 3` failed twice the moment the drive switched on (SENSOR fault, 1 I2C error) |
+| 15 | 100 kHz | Calibrated (direction −1, zero 2.835 rad); 4 of 5 moving tests aborted on one I2C error; loop 580 µs |
+| 15 | either | One error stalled the whole loop 9–19 ms (Wire's 16 ms bus-busy wait, 15 ms pin-low timeout) |
+| 16 | 400 kHz | Errors bridged: 3–12 per 6 s test, all extrapolated; longest gap 0.7 ms; loop 156 µs, worst 0.86–1.0 ms |
+
+Firmware 16 skips a failed, bad-status or implausible read (more than
+0.05 rad + 10 rad/s × gap from the prediction, unless the next read agrees)
+and extrapolates from the last good angle with the sensor's 5 ms velocity.
+It faults only after 10 ms without a good sample. A first version
+extrapolated with a per-sample velocity: one corrupted sample skewed it and
+124 good reads were rejected in a row (gap 9.95 ms). The 5 ms velocity and
+the agreeing-pair rule fixed that.
+
+**Gains** (axes 1–2 disabled, 4 V, bounded TEST):
+
+| Velocity P/I, position P | 10° step overshoot (out / back) | Settle (0.5°) | 1 Hz 20° sine RMS |
 |---|---|---|---|
-| Firmware 11, old gains (vel 0.3/0.5, pos 28) | 2.59° (57 ms lag) | 3.74° | 4.35° |
-| Firmware 12, vel 0.4/8, pos 60, no feed-forward, 100 kHz | 0.78° (17 ms) | 1.49° | 2.02° |
-| Firmware 12, same gains, feed-forward, 400 kHz | **0.12°** (≈0 ms) | **0.25°** | **0.54°** |
+| 0.4 / 8, 60 (bare-rotor profile) | 5.1 / 0.9° | never / 0.32 s | 1.13° |
+| 0.3 / 5, 40 | 2.7 / 2.2° | 0.38 / 0.28 s | 0.62° |
+| 0.6 / 10, 40 | 3.4 / 2.8° | 1.18 / 0.82 s | 0.45° |
+| 0.6 / 6, 30 | 1.0 / 0.7° | 0.28 / 0.22 s | 1.07° (one run with the old reject bug) |
+| **0.6 / 4, 30** (chosen) | 0.5 / 0.8° | 0.20 / 0.28 s | 0.61–0.67° |
 
-- Velocity asymmetry was caused by the weak integrator, not by calibration.
-  At 1 rad/s firmware 11 measured +0.80 / −0.61 rad/s. With I=8 both
-  directions are within 0.5% at 1 and 3 rad/s. Three consecutive CAL runs gave
-  identical `zero_electric=5.160312`.
-- 15° steps: rise 60 ms, settle 80 ms, overshoot ≤0.12° (400 kHz). That is
-  versus 120–160 ms settling before. Velocity P 0.5 with position P ≥60
-  limit-cycled at the 100 kHz loop rate. At 400 kHz, 0.5/10/80 and 0.6/12/100
-  were stable but overshot 1–2°. 0.4/8/60 is kept as the default for margin.
-- Encoder bus: the loop takes 573 µs at 100 kHz, 142 µs at 400 kHz and 65 µs at
-  1 MHz (one axis, 3-byte STATUS+ANGLE read). Zero I2C errors at 400 kHz and
-  1 MHz across full motion benches. Three axes at 400 kHz should loop in about
-  0.45 ms; at 100 kHz it would be about 1.7 ms.
-- Host path, `GimbalDriver` at 30 fps tracking a 1 Hz ±10° target: 2.38° RMS
-  without rate, 0.61° with `rate=`. This includes USB round-trip in the
-  measurement.
-- Target extrapolation: `TARGETS 0.1 - - 1.0 - -` ramped the target 0.100 →
-  0.200 rad over 100 ms, then held. The motor followed within one count. The 1 s
-  command watchdog still tripped COMMAND_TIMEOUT 1.0 s after the last command.
-- Rejections checked: all-skipped TARGETS, a skipped axis with a numeric rate,
-  disabled axis named, rate above the speed limit, rate in VEL mode,
-  FFGAIN 2 and I2CHZ 123.
-- Encoder: AGC is pinned at its 3.3 V maximum (128) with magnitude ~1050 and
-  the weak-field flag set. The magnet field is genuinely low; see README.
-- Speed sweep (3 V cap, HALF, 12 V, `speed_sweep.json`): steady drive voltage
-  is Uq ≈ 0.10 V + 0.091 V per rad/s, from 2 to 25 rad/s. Tracking stayed
-  within 0.5% in both directions up to 25 rad/s (240 RPM), using 2.4 V.
-  Extrapolated no-load top speed: about 32 rad/s at 3 V, 37 rad/s at the
-  3.46 V HALF ceiling, and 75 rad/s in FULL at 12 V. That is the speed where
-  all voltage goes to back-EMF and no torque is left.
-- Cold-boot MVP path: `setup_axis(1, allow_weak=True)` loaded the saved
-  calibration in 48 ms with no sweep. A 30° step landed at 30.06°. A ±30°
-  0.3 Hz pan at 30 fps with rates tracked at 0.49° RMS. Host round trips:
-  `target()` 3.0 ms median, `positions()` 8.0 ms.
-- All 56 host tests pass. Build: 103,112 bytes flash, 11,048 bytes RAM.
-  ST-LINK verified. The board was left under ESTOP with axis 1 calibrated and
-  the calibration saved to flash.
+40° steps with 0.6/4/30: 0.2 / 0.3° overshoot, 0.30 / 0.40 s.
 
-## Timed hand hold without motion trips
+**With axes 1–2 holding** (`char3.py`, axis 1 at home, joint 1 lifted 0, 35
+and 60°): axis 3 swept ±80° at 0.3 rad/s using at most 1.0–1.4 V of its 6 V
+cap. ±10° steps overshot 0.6–1.1° and settled in 0.21–0.22 s at every lift;
+20° steps overshot 1.6–1.9° and settled in 0.24–0.30 s. Axis 1 drifted at
+most 0.8°, axis 2 at most 1.1°.
 
-- ST-LINK verified the updated firmware. Axis 1 reported the 24 kHz boot
-  carrier and the new HOLD option over USB.
-- At 1 V, the option completed a 2-second hold with motion trips disabled.
-  The measured speed reached 0.081 rad/s with a 0.000001 rad/s guard stored.
-  ESTOP stopped a separate 5-second hold before its deadline. The parser
-  rejected the option on STEP and on a HOLD configured above 3 V.
-- All 50 host tests passed. The board was left under ESTOP with the previous
-  gains and 3 V ceiling. The bench check used an unloaded stationary rotor.
-  See `logs/hold-guard-check-20261102-231108/protocol.txt`.
+**Three axes together** (`two_axis_test.py --axes 1,2,3 --run`, ±20°): all
+goals met.
 
-## Stress runner gain search at 24 kHz
+| Axis | Hold peak | 0.5 Hz sine RMS | Step final error | Step settle |
+|---|---|---|---|---|
+| 1 | 0.10° | 0.37° | ≤0.12° | 0.48–0.72 s |
+| 2 | 0.16° | 0.91° | ≤0.17° | 0.42–0.72 s |
+| 3 | 0.09° | 0.59° | ≤0.03° | 0.24–0.32 s |
 
-- The original 7.64 RPM gain search missed tracking tolerance, including
-  after reversal legs were lengthened from 0.98 s to 2.1 s.
-- The revised PID stage completed on axis 1 with velocity P=0.3, I=0.5,
-  position P=28, and a 20 ms velocity filter. At a 19.10 RPM target it
-  measured +18.02 and -16.63 RPM, both inside the tracking gate.
-  The 1 V positive and negative 5° position tests had terminal errors
-  of 0.11° and 0.42° while enabled. The separate 7.64 RPM reverse check
-  still missed tolerance. See `logs/stress-suite-20261102-225737/result.json`.
-- All 49 host tests pass. The physical rerun covered the PID stage only
-  and ended under ESTOP.
+**Demo** (`demo_three_axis.py`, full speed): 1.09 / 0.69 / 0.36° RMS on
+axes 1 / 2 / 3; worst 9.2° (base) during the snaps.
 
-## Axis 1 boot carrier
+**Mouse pointing** (`point_gimbal.py` controller, scripted aims at 0.7× speed):
+each aim settled with joints within 0.1° of the IK solution (0.01–0.12° of
+pointing by the model), 49 Hz host loop, at joint 1 rest 0° and 35°.
+That checks the controller following the model, not that the model matches
+the arm: under the first (43°) geometry, phone readings on the red segment
+disagreed with it.
 
-- The operator reported nearly silent operation at 24 kHz and successful
-  closed-loop operation at that setting. Axis 1 now defaults to 24 kHz in
-  source. Axes 2 and 3 default to 25 kHz pending their own bench checks.
-- The updated image builds and all 48 host tests pass. ST-LINK verified the
-  flash and COM4 reported 24 kHz immediately after reset. The previous 1 V
-  position-test settings were restored and the motor was left in ESTOP.
-  See `logs/pwm-24000-boot-20261102-225355/protocol.txt`.
+**Pointing model, 2026-12-04:** pan/tilt at the level-ahead pose, motors
+(0, 90, 45): forward is perpendicular to M3, so with the camera upright the
+base pans and M3 tilts (M2 stays at 90); a roll setpoint moves M2 off 90.
+93 host tests pass; simulated drags step the joint goals ≤ 3° per tick.
 
-## Firmware 11 PWM carrier comparison
+**Pointing on the rig, 2026-12-04 (previous 45° cone model, smoothed
+commands):** 117 s run, 49 Hz, tick ≤ 12.5 ms. Holding error at M2 ≈ 0°:
+≤ 0.1°. Held still at M2 ≈ 90°: M2 sag grew 1.5 → 11 → 15 → 26° over ~40 s
+with a ~0.33 Hz sag/recover cycle (base ±4° with it) and tripped the 25°
+tracking stop. Setpoints were constant throughout: M2 torque margin at 90°
+(likely heating), not commands. Log: `logs/pointing/point-20261204-112309.csv`.
 
-- ST-LINK verified the update. COM4 readback confirmed the 240 MHz TIM1 clock
-  and ARR values 4799, 4999 and 3749 for the 25, 24 and 32 kHz requests.
-  The command rejected an unsupported frequency and axis. All outputs were
-  disabled during verification. The board was returned to 25 kHz and ESTOP.
-- All 48 host tests pass. Acoustic comparison requires the operator's listening
-  test. See `logs/pwm-carrier-check-20261102-224552/protocol.txt`.
+## Teensy 4.1, axis 1 (base GM5208, loaded) (2026-12-03)
 
-## Firmware 11 stress suite implementation, 2026-11-02
+- **Encoder** (AS5048A PWM on pin 14, timed against the 600 MHz cycle
+  counter): 929 µs frames, angle steady to ±0.1°. The 46 rejected frames came
+  from plugging it in.
+- **Calibration** passed (7 pole pairs) and is saved in the Teensy's EEPROM.
+- **Bare-rotor gains** (velocity 0.3/5, position 30) were unstable with the
+  arm mounted: a 10° step overshot 18° with a growing swing, and the travel
+  trip stopped it.
+- **Bounded 5° step sweep** (34° travel trip):
 
-- Build passed: 97,944 bytes flash, 10,912 bytes static RAM. The new TEST
-  profile/range policy is compiled with boundary assertions. Normal voltage
-  ceiling is 3 V; extended timed TEST accepts up to 5 V with a 2-second
-  deadline above 3 V and a 5-second device-side pause afterward.
-- All 48 host tests pass, including bidirectional RPM analysis, stalls,
-  position return/settling, incomplete captures, missing shutdown tails,
-  bus/voltage errors, manual holding metrics, cancellation, declined extended
-  confirmation, calibration failure cleanup, interrupted-test partial capture,
-  accepted-PID restoration and report escaping.
-- Tk GUI construction and field creation passed without a serial connection.
-  CLI plan-only and optional --gui argument parsing passed.
-- Source, host software, GUI and commands are ready. Hardware flashing and
-  commissioning of this revision remain pending until COM4 is released.
-  Earlier hardware measurements below do not validate this new suite.
-- Current entry points and measurement limits are documented in COMMANDS.md.
+  | Velocity P / I, position P | Result |
+  |---|---|
+  | 0.3 / 1, 15 | oscillates |
+  | 0.8 / 1, 15 | 1.7° overshoot, 720 ms settle |
+  | **1.6 / 2, 25** | **1.4° overshoot, 360 ms settle, 3.5 V peak** |
+  | 2.0 / 3, 30 | 300 ms settle, but 5.2 V peak |
 
-## Firmware 10 voltage ceiling update, 2026-11-02
+- **Chosen gains (1.6 / 2, 25):** hold ±0.09° with 0.25 V pp drive chatter;
+  10° 1 Hz sine 0.57° RMS. Saved as the `gm5208_base` profile.
+- **±360° sweep** (0 → +360 → 0 → −360 → 0, 4 s S-curve legs, through
+  GimbalDriver with feed-forward):
+  - Holds landed at +359.98°, −360.01° and 0.00 ± 0.02°.
+  - Tracking 0.43–0.56° RMS (max 3.9°) at up to 145°/s.
+  - Drive voltage peaked at +0.58 / −0.53 V in the two directions: symmetric,
+    so the electrical zero is right. Its variation follows the acceleration
+    profile, not the angle.
+  - No faults or encoder errors.
+- **Supply mismatch found afterwards.** The bench supply is 20 V, but CONFIG
+  had been sent as 12 V. All the results above therefore ran at about 1.67x
+  the commanded voltages, including a real ~10 V behind the "6 V" cap.
+- **Fix:** `motor_profiles.SUPPLY_V = 20`, and the base velocity gains scaled
+  to 2.7 / 3.3 in true volts.
+- **Sweep repeated at 20 V config:** 0.38–0.52° RMS (max 3.0°), holds at
+  +360.05° / −360.03° / 0.00°, drive peak 1.6 V real.
+- **Max acceleration** (TEST REV, base with the arm, 20 V supply, true
+  volts):
+  - 3 / 6 / 10 rad/s targets at 6 V: peak 31 / 37 / 43 rad/s²; 10→90% rise
+    in 100 / 200 / 340 ms; top speed 10.9 rad/s (620°/s).
+  - 2 s burst at 8 V: 49 rad/s².
+  - Voltage-limited: the drive sat at the cap for 55–70% of the faster runs.
+- **Max hold** (25 s at 6 V, motion trips off, operator pushing by hand):
+  - Firm pushes overpowered the hold, with deflections up to +67° / −28° and
+    the drive at the full 6 V, pushing back the correct way, for 40% of the
+    window.
+  - Moderate pushes deflected 5–12°. On release it returned within 0.5° in
+    0.02–0.3 s.
+  - Large deflections rebounded about 50–60% past the target before settling:
+    the integral had built up while saturated.
+  - Holding torque was not measured (no force gauge).
+- Raw data: `logs/teensy41-axis1-20261203/`.
 
-- TRIAL/HOLD now permit a configured phase-voltage cap up to 2.5 V.
-  INFO and the prerequisite error print the actual policy constant.
-  The existing local edits to TRIAL travel/from-zero limits (2 rad) and
-  measured-speed abort threshold (4 rad/s) were preserved. HOLD remains
-  limited to 30 degrees from its start and 5 rad/s measured speed.
-- Build passed: 90,352 bytes flash and 10,816 bytes static RAM. All 29 host
-  tests passed. ST-LINK programming reported Verified OK.
-- USB readback confirmed trial_voltage_cap=2.50 and axis 1 configured with
-  vlim=2.500, vellim=0.500, align=1.000, enabled=0 and calibrated=0.
-  The prior PID/filter/estimator settings were restored; the connection
-  ended with ESTOP. Calibration must be run before the next HOLD.
-- No powered calibration or 2.5 V motion test was performed in this update.
-  Readback evidence: logs/voltage-ceiling-2p5-20261102-193822/.
+### Firmware 14: base voltage cap, anti-windup and braking curve (2026-12-03)
 
-## Firmware 8 reference-drive comparison
+- **Per-axis voltage caps:** the base and the first joint (GM5208) run 10 V
+  continuous and 11 V in timed bursts. Axis 3 (FIT1036) keeps 6 V / 8 V.
+  INFO reports `continuous_voltage=10,10,6 burst_voltage=11,11,8`.
+- **Anti-windup:** velocity I is held at 0 while |Uq| ≥ 98% of the cap.
+- **Braking curve:** `BRAKE axis a` caps the speed setpoint at
+  √(2·a·|error|) plus the feed-forward rate, so the axis starts slowing early
+  enough to stop at the target. `gm5208_base` uses a = 20 rad/s².
+- **90° step** (TEST STEP 1.5708, speed cap 15 rad/s):
 
-- Later encoder-observer test at 1.0 V measured 6.279351 rad / 359.7803 degrees
-  (0.99938975 turns) over one commanded revolution. The encoder was logged,
-  not used for drive control. All 499 samples passed sequence/sensor/I2C checks.
-  Fitted speed was 0.701393 rad/s versus commanded 2*pi/9 = 0.698132 rad/s.
-  Weak-field status remained present; no independent accuracy claim is made.
-  Data: logs/open-encoder-observer-20261102-184953/.
-- Two new observer-assessment tests accept forward/reverse full turns and
-  reject stalls/partial turns. Total host tests now 28, all passing.
+  | Firmware, cap, brake | Rise (90%) | Overshoot, then | Settle (±1°) |
+  |---|---|---|---|
+  | 13, 6 V, none | — | +38.2°, −19.2° | 1.46 s |
+  | 14, 6 V, none (anti-windup only) | — | +31.8°, −9.6° | 1.22 s |
+  | 14, 10 V, none | 0.26 s | +32.8°, −8.4° | 1.00 s |
+  | 14, 10 V, 12 rad/s² | 0.38 s | +1.5°, −6.0° | 0.70 s |
+  | **14, 10 V, 20 rad/s²** | **0.32 s** | **+2.7°, −4.4°** | **0.64 s** |
+  | 14, 10 V, 30 rad/s² | 0.30 s | +5.0°, −2.1° | 0.60 s |
+  | 14, 10 V, 80 rad/s² | 0.26 s | +24.6°, −5.7° | 0.86 s |
+  | 14, 6 V, 20 rad/s² | 0.38 s | +3.0°, −3.3° | 0.70 s |
 
-- Built and flashed after the supplied Arduino sketch was inspected. OpenOCD
-  reported Verified OK; USB INFO reported version=8, modulation=SVPWM,
-  driver_limit_fraction=0.5, open_max_V=1.5, open_ms=10000.
-- Flash: 89,448 bytes; static RAM: 10,808 bytes. All 26 host tests pass.
-- open_test_policy.h adds nine compiled assertions for excitation bounds,
-  the configured voltage cap, alignment hold and the one-turn profile endpoint.
-- OPEN uses no encoder or PID feedback. It commands one turn over 9 s with
-  half-second alignment/end holds. Excitation is independently capped at 1.5 V
-  and the configured motor voltage limit. Timer, ESTOP and heartbeat stops apply;
-  no encoder-based travel or speed stop applies to this diagnostic.
-- The passive PWMTEST temporarily raises only its software driver ceiling to
-  permit 25/50/75% logic duties with EN held low; all stop paths restore it.
-- The initial OPEN 1 0.7 run reported DONE then ESTOP. See
-  logs/firmware8-open/0.7V.txt. Physical rotation, noise, temperature and motor
-  current are not inferred from that event. Operator feedback is needed.
-- Earlier closed-loop gains/calibration are historical; flashing resets them.
-  Closed-loop performance with the changed modulation/driver limit is untested.
+  The return step behaves the same: +2.7° at brake 20, against +28.5° with no
+  brake.
+- **±360° sweep with brake 20:** 0.30–0.39° RMS (max 2.9°), no faults. The
+  braking curve does not slow smooth moves: the feed-forward rate is added
+  to its cap.
+- **Acceleration at 10 V** (TEST REV): 3 / 6 / 10 rad/s targets reach a peak
+  of 44 / 50 / 56 rad/s² (43 at 6 V before), with a 10→90% rise of
+  100 / 140 / 240 ms. A 13 rad/s target reached 12.9 rad/s before the
+  7 rad travel guard stopped it as intended.
+- **Hand-push hold at 10 V** (25 s, motion trips off, operator pushing by
+  hand, brake 20; drive at the 10 V cap for 25% of the window):
+  - The drive reaches the cap at about 9° of deflection (6 V before). Firm
+    pushes still overpower it, up to −108°.
+  - Large deflections now barely rebound. Releases from +31°, −35° and −108°
+    overshot by 5.0°, 4.6° and 6.9° (16%, 13% and 6%), against 50–60% at
+    6 V on firmware 13. From −108° it came back at the 6 rad/s speed cap and
+    was within 1° about 0.8 s after release.
+  - Small pushes of 9–15° still overshoot about 5–6.5° (40–60%) on release.
+    Below about 7° the position P term, not the braking curve, sets the
+    speed. If that matters, try more velocity damping.
+  - Holding torque was not measured (no force gauge).
+  - Log: `hold_ax1_10v_fw14.log`.
 
-## Current firmware 6 and powered axis-1 checks
+## Teensy 4.1, axis 1 limits and axis 2 (first joint, GM5208) (2026-12-03)
 
-- Firmware 6 built and was uploaded via ST-LINK, with OpenOCD **Verified OK**.
-  USB INFO then reported version 6. Flash: 88,520 bytes (4.2%); static RAM:
-  10,792 bytes (2.1%). Other dependencies remain pinned as listed below.
-- All 26 host/uploader tests pass: ten serial-client tests, three upload
-  transport tests, thirteen telemetry/tuning/watchdog-assessment tests. These
-  reject stalled/partial motion, a failed return, oscillation, non-finite data,
-  sequence gaps, I2C/output errors and failed shutdown/restart behavior.
-- Trial request/profile boundaries and encoder status policy have compiled
-  static assertions. Trial duration is now 500–5000 ms, while voltage/travel/speed
-  abort thresholds are unchanged. Runtime guards were reviewed, but powered
-  travel/speed abort thresholds were not deliberately exceeded.
-- Python 3.6 syntax is compatible; host execution used Python 3.12, not a Jetson.
-- The user measured about 0.8/1.7/2.5 V at Mini IN1/2/3 during passive PWMTEST,
-  with external power disconnected. This checks average duty/continuity, not
-  waveform quality or PWM frequency.
-- Axis 1 encoder communication and alignment succeeded. Status remains weak
-  (0x73), accepted explicitly by ALLOWWEAK. Disabled noise was about two counts
-  (0.003068 rad peak-to-peak). A 2 ms velocity interval reduces quantization
-  amplification; telemetry samples cached state without extra I2C reads.
-- The first search detected oscillation at velocity P=1.2 and stopped. Later
-  searches used P<=0.8. Selected velocity PI: P=0.8, I=0.4, D=0; position P=8,
-  I=D=0. Filter 0.02 s, ramp 50 V/s, voltage cap 1 V, velocity reference cap
-  0.5 rad/s. Gains remain in RAM with all axes stopped by ESTOP.
-- +/-0.06 rad tests passed the <=0.010 rad terminal average-error gate.
-  Independent +/-0.1 rad tests and a near-stationary hold also passed. See
-  BENCH_RESULTS.md and the unmodified raw traces in logs/.
-- Removing heartbeat emitted EVENT FAULT 1 COMMAND_TIMEOUT. Telemetry became
-  disabled after 1000 ms and stayed disabled for the next 1100 ms observed.
-  The verification harness initially expected TIMEOUT rather than COMMAND_TIMEOUT;
-  it has been corrected. Its original summary is retained, and the offline
-  verification-review.json validates the actual recorded shutdown.
-- Two out-of-range trial requests were rejected before motor enable. Accepted
-  traces had no I2C errors, sequence gaps or dropped messages.
+Axis 2 is an angled joint carried by axis 1, with a fixture that is not
+centered over its axis. Axis 1 held the center of its range while axis 2 was
+characterized. Raw data: `logs/teensy41-axis2-20261203/`.
 
-Only axis 1 was energized/tuned. Motor current/temperature, physical stopping
-distance, independent encoder accuracy, I2C rise time, PWM frequency, loaded
-stability and three-axis operation remain unmeasured. Velocity tracking still
-has substantial error/transient at 0.25 rad/s: this is an initial commissioning
-profile, not precision speed tuning. The hardware provides no measured current
-limit. The hardware watchdog/reset was not intentionally provoked. All settings
-and calibration are volatile.
+- **Wiring slip:** after wiring axis 2, axis 1's encoder data lead was tied to
+  3.3 V, so pin 14 sat high with no frames. The firmware marked the sensor
+  lost and refused to enable. Fixed by re-landing the lead.
+- **Encoders:** axis 1 930 µs frames, axis 2 901 µs frames, no new bad frames
+  once seated.
+- **Axis 1 range** (creep at 0.3 rad/s with a 4 V cap; stops when the
+  following error passes 4° or the drive holds 75% of the cap):
+  - +323.8° and −300.2° from the zero, i.e. 624° in total, center +11.8°.
+  - The limit is the cables winding up (intentional), not a hard stop. The
+    drive needs 0.2–0.5 V through the middle and rises from about +300° and
+    −280°, so keep the base within about ±280° of center.
+  - When unpowered, the cables pull the base back about 11° toward the zero.
+    Letting axis 2 drop also spins the unpowered base by up to ~35°.
+- **Axis 2 calibration:**
+  - At the old 3 V calibration cap the sweep moved 14° of the 51° commanded
+    (BAD_SWEEP), because the fixture is too heavy.
+  - Firmware 15 makes the calibration cap per axis (`AXIS_ALIGN_V`, 6/8/3 V
+    on this rig). At 6 V it calibrated, and a repeat landed within 0.03 rad
+    electrical. Saved to EEPROM.
+- **Gravity load:** holding axis 2 takes about 8 V × sin(angle from where it
+  hangs), e.g. 4 V at ±30° and 8 V at ±90°. About 0.7 V of the spread is
+  friction. The 10 V cap holds every angle tested, with ~2 V spare near
+  horizontal.
+- **Axis 1 while axis 2 moves:** it held within 1.3° during slow sweeps and
+  within 3–4.6° during 10 V axis 2 steps.
+- **Gain search** (±10/20° steps, axis 1 holding center):
 
-Earlier development reports had looser criteria. The accepted profile is
-logs/axis1-tune-settling/result.json (evaluation revision 3), confirmed by
-logs/axis1-profile-verification/verification-review.json. The initial noise-only
-capture's uncalibrated filtered-velocity field was corrected later; see its NOTES.md.
+  | Velocity P / I, position P, filter | Result |
+  |---|---|
+  | 1 / 3, 15, 0.02 s | 0.7–1.2 s settle, 0.5–3.5° overshoot |
+  | 2 / 6, 20, 0.02 s | 0.5–0.85 s settle |
+  | 3 / 10, 25, 0.02 s | 0.13–0.45 s at 45°, but chatters ±1.8° at the hanging point |
+  | 4.5 / 15, 30, 0.02 s | 0.11–0.13 s settle, about 1 V of drive chatter at rest |
+  | **3 / 10, 25, 0.04 s** | **0.4–0.8 s settle, 0.1–0.2° residual, no chatter** |
 
-## Historical preflight checks, before powered tests
-
-The following notes describe the earlier firmware-4 preflight, and are retained
-for the original dependency/pin/transport checks; current measurements above
-supersede their statements about untested hardware and test counts.
-
-- The final project built successfully for `nucleo_h753zi` using the supplied
-  `build.ps1`, with no upload requested.
-- Flash usage: 85,876 bytes of 2,097,152 bytes (4.1%).
-- Static RAM usage: 10,740 bytes of 524,288 bytes (2.0%).
-- Internal encoder I2C pull-ups are enabled after both initialization and bus
-  recovery, preserving alternate-function open-drain mode. The temporary
-  bring-up clock is 100 kHz. This firmware change compiled successfully;
-  physical pull-up strength and I2C rise times were not measured.
-- Compiler: GNU Arm 12.3.1. Platform: STM32 19.5.0; Arduino core: 2.12.0;
-  SimpleFOC: 2.3.5. The Nucleo board definition runs at 400 MHz.
-- All 20 assigned MCU signal pins are unique. PWM and I2C assignments were
-  checked against ST's datasheet, UM2407 connector table, and the installed
-  STM32duino variant's PeripheralPins.c.
-- All 10 host-client tests passed: line framing/injection rejection, length and
-  finite-target checks, fragmented reception, heartbeat while idle, concurrent
-  writes, connect/exit stops, partial-command resynchronization before ESTOP,
-  and unplug error propagation. Together with the uploader checks: 13 tests.
-- Firmware version 2 adds DIAG/SCAN commands gated on all motors being disabled,
-  restores known sensor faults after CLEARSTOP, and distinguishes invalid
-  serial characters from overlength lines. The diagnostics were compiled;
-  their hardware responses still require the connected encoder.
-- Firmware version 3 adds the per-axis ALLOWWEAK command. Eight compiled
-  static assertions cover healthy/weak readings, the user's 0x73 status,
-  missing magnet, strong field, and unspecified status bits. Probe, ongoing
-  magnet checks, and diagnostic reads use the same policy function. Read-error
-  shutdown and calibration movement checks remain in place. Weak-field
-  closed-loop motor operation has not been validated on hardware.
-- Firmware version 4 adds PWMTEST: software EN is driven low before distinct
-  25/50/75% logic duties are written. All axes must be disabled and no calibration
-  or other PWMTEST may be active. ENABLE/CAL/CONFIG/LIMIT/MODE are blocked during
-  the test; timeout at 15 s, DISABLE, and ESTOP stop its outputs. Compilation and
-  control-flow review passed; actual logic levels await multimeter measurement.
-- Three upload-configuration regression tests passed. The project corrects
-  PlatformIO's legacy `hla_swd` selection to the native ST-LINK `swd` transport
-  and pins OpenOCD 3.1200.7. OpenOCD accepted the interface and H7 target scripts
-  with `noinit` set; this check did not connect to or program hardware.
-- The USB client's syntax was checked against Python 3.6 grammar for the
-  Jetson Nano. Host tests ran on Python 3.12; no Python 3.6 runtime test was run.
-- A clean dependency build emits a TwoWire overload warning from SimpleFOC's
-  unused MagneticSensorI2C class. This firmware uses CheckedAS5600 instead.
-
-These build checks did not flash a Nucleo or energize motors.
-Physical encoder communication, calibration correctness, actual motor current,
-temperature, PID gains, and complete three-axis loop rate require bench tests.
-The included gains are starting values, not measured tuning results.
+- **Chosen** (`gm5208_joint` profile: 3 / 10, position 25, filter 0.04 s,
+  brake 20, 10 V cap, 6 V calibration):
+  - 10 s hold at rest: 0.05° RMS, 0.41 V peak.
+  - Steps at 0°, 45° and −80°: rise in about 0.1 s.
+  - Near horizontal, where gravity takes 8 of the 10 V, steps back toward
+    hanging overshoot 4–7.5°. Elsewhere overshoot is 0.1–1.6°.
+- **Not tested:** axis 2 beyond ±90° and its own cable limits.

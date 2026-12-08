@@ -1,0 +1,58 @@
+[
+ {
+  "peak_speed_fwd": 3.0675749999984308,
+  "peak_speed_rev": -2.9141000000005812,
+  "peak_accel": 44.07062500001757,
+  "rise_10_90_ms": 100,
+  "peak_uq": 10.0,
+  "saturated_fraction": 0.04,
+  "travel_deg": 86.13658415924402,
+  "volts": 10.0,
+  "target_rad_s": 3.0,
+  "duration_ms": 1500,
+  "outcome": "DONE",
+  "start": "OK TEST 1 STARTED profile=REV duration_ms=1500 start=-0.004765 travel_limit=7.000 speed_limit=20.000"
+ },
+ {
+  "peak_speed_fwd": 5.869199999996994,
+  "peak_speed_rev": -5.639199999997115,
+  "peak_accel": 49.902500000056904,
+  "rise_10_90_ms": 140,
+  "peak_uq": 10.0,
+  "saturated_fraction": 0.2,
+  "travel_deg": 170.59680840149431,
+  "volts": 10.0,
+  "target_rad_s": 6.0,
+  "duration_ms": 1500,
+  "outcome": "DONE",
+  "start": "OK TEST 1 STARTED profile=REV duration_ms=1500 start=0.236098 travel_limit=7.000 speed_limit=20.000"
+ },
+ {
+  "peak_speed_fwd": 9.741300000001935,
+  "peak_speed_rev": -9.169299999995312,
+  "peak_accel": 56.40562499998208,
+  "rise_10_90_ms": 240,
+  "peak_uq": 10.0,
+  "saturated_fraction": 0.4266666666666667,
+  "travel_deg": 272.28719134625726,
+  "volts": 10.0,
+  "target_rad_s": 10.0,
+  "duration_ms": 1500,
+  "outcome": "DONE",
+  "start": "OK TEST 1 STARTED profile=REV duration_ms=1500 start=0.888120 travel_limit=7.000 speed_limit=20.000"
+ },
+ {
+  "peak_speed_fwd": 12.885400000002566,
+  "peak_speed_rev": -0.003225000000005045,
+  "peak_accel": 46.92937499998527,
+  "rise_10_90_ms": 300,
+  "peak_uq": 10.0,
+  "saturated_fraction": 0.5111111111111111,
+  "travel_deg": 396.5706752517368,
+  "volts": 10.0,
+  "target_rad_s": 13.0,
+  "duration_ms": 1500,
+  "outcome": "EVENT TEST 1 LIMIT kind=TRAVEL value=7.007286",
+  "start": "OK TEST 1 STARTED profile=REV duration_ms=1500 start=2.695020 travel_limit=7.000 speed_limit=20.000"
+ }
+]

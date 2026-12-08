@@ -1,0 +1,13 @@
+EVENT FAULT 1 ESTOP
+EVENT FAULT 2 ESTOP
+EVENT FAULT 3 ESTOP
+OK ESTOP
+SEND INFO
+INFO THREE_AXIS_FOC version=12 continuous_voltage=6.00 feed_forward=1 target_extrapolate_ms=100 targets_skip=1 pos_query=1 i2c_hz_cmd=1 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=3.00 telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_voltage=8.00 max_reference_speed=80.00 high_voltage=6.00 high_max_ms=2000 cooldown_ms=5000 hold_motion_guard_optout=1 saved_calibration=1
+DATA 1 724 301315 0.007670 0.00000 -0.00052 0.000000 0.00000 0 115 0 142 0 1
+DATA 1 725 301355 0.007670 0.00000 -0.00718 0.000000 0.00000 0 115 0 142 0 1
+EVENT FAULT 1 ESTOP
+EVENT FAULT 2 ESTOP
+EVENT FAULT 3 ESTOP
+OK ESTOP
+DATA 1 726 301395 0.007670 0.00000 -0.02120 0.000000 0.00000 0 115 0 142 0 1

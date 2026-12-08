@@ -197,6 +197,6 @@ Tracking can lose a target or assign a new number after it leaves the image. Rec
 
 The demo has been tested on Linux. Windows and macOS testing is still pending. See [results and next steps](docs/progress-2026-10-25-portability-and-targets.md).
 
-## STM32H7 motor control
+## Gimbal motor control
 
-The [STM32H7 driver and bench tools](Stm32H7Driver/README.md) provide three-axis motor control firmware, a reusable serial client, a control GUI, and motor characterization tools. See the [command guide](Stm32H7Driver/COMMANDS.md) for setup and usage.
+The [gimbal driver](Stm32H7Driver/README.md) is firmware for a three-axis Teensy 4.1 gimbal (base, first joint, second joint) plus its Python control: `gimbal_pointing.open_pointing('COM5').aim(az, el)` points the camera with smoothing, inverse kinematics and safety guards. See the [Python API](Stm32H7Driver/PYTHON_API.md) for the controlling computer and the [runbook](Stm32H7Driver/RUNBOOK.md) for the rig. The vision pipeline is not connected to it yet.

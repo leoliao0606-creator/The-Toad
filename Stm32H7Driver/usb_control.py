@@ -145,7 +145,7 @@ def main():
     args = parser.parse_args()
     if args.gui:
         from control_gui import launch_gui
-        launch_gui(args.port or 'COM4')
+        launch_gui(args.port or 'COM5')
         return
     try:
         import serial.tools.list_ports

@@ -1,290 +1,235 @@
-# Gimbal control and stress-test guide
+# Board commands
 
-Firmware 12 · NUCLEO-H753ZI · Mini v1 · 4015 / 11 pole pairs · AS5600.
-The tested supply configuration is 12 V. All settings/calibration are volatile.
+The firmware's serial command set (firmware 18, Teensy 4.1). Most work goes
+through the [Python API](PYTHON_API.md). This page is for the interactive
+console, `GimbalDriver.command()` and debugging.
 
-## Launch
+## Talking to the board
 
-In **PowerShell**, not at the board's `>` prompt:
+- The Teensy's own USB port is a serial port: `COM5` on the bench PC,
+  `/dev/ttyACM0` on Linux. 115200 8N1, one ASCII command per line, ending
+  in a newline. Only one program may hold the port.
+- Console: `python usb_control.py --port COM5`. It sends ESTOP when it
+  connects and when it exits, and PING every 250 ms while you type. Type
+  `QUIT` to leave. `python usb_control.py --port COM5 --gui` opens a
+  one-axis setup and test panel.
+- Every reply is one complete line starting `OK`, `ERR`, `STATUS`, `INFO`,
+  `POS`, `DATA`, `EVENT`, `READY`, `HELP` or `PONG`. A malformed or
+  out-of-range command gets `ERR ...` and does nothing.
+- Axes are 1 (base), 2 (first joint), 3 (second joint). Angles are
+  mechanical radians and speeds rad/s (RPM = rad/s × 9.549).
+- **Heartbeat:** 1 s after the last `PING` or accepted `TARGET`/`TARGETS`/`ENABLE`,
+  every enabled axis is disabled with a `COMMAND_TIMEOUT` fault. `STATUS`
+  and `PID` don't count.
+- **Boot:** every axis starts disabled and unconfigured. Configuration, gains and the angle origin live in RAM. Only the
+  electrical calibration (`SAVE_CAL`) survives a reset, in the Teensy's
+  EEPROM.
 
-```powershell
-cd "C:\Users\isaia\OneDrive - Olin College of Engineering\Academics\Fall 26\PIE\The-Toad-main\Stm32H7Driver"
-$py = "$env:USERPROFILE\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
-& $py .\usb_control.py --list
-& $py .\usb_control.py --port COM4
-```
+## Rig setup by hand
 
-Optional GUI:
-
-```powershell
-& $py .\usb_control.py --port COM4 --gui
-```
-
-Only one program can own COM4. Enter `QUIT` before switching. Every connection
-and normal exit sends ESTOP. The host sends a heartbeat every 250 ms; the device
-disables active motion after 1 second without one. GUI setup leaves the motor
-disabled: apply settings, calibrate, wait for CAL DONE, then choose a test.
-
-## One main stress-test runner
-
-Preview a plan without opening a port or moving anything:
-
-```powershell
-& $py .\stress_test.py --port COM4 --allow-weak
-```
-
-Short suite (PID, position, snapping, sine tracking, RPM):
-
-```powershell
-& $py .\stress_test.py --port COM4 --allow-weak --quick --max-rpm 60 --run
-```
-
-Full normal suite, followed by a prompted hand holding test:
-
-```powershell
-& $py .\stress_test.py --port COM4 --allow-weak --manual-hold --run
-```
-
-Extended example, with confirmation of the range and a stopped heat-check
-prompt before each voltage stage above 3 V:
-
-```powershell
-& $py .\stress_test.py --port COM4 --allow-weak --max-voltage 5 --max-rpm 300 --run
-```
-
-Run selected families:
-
-```powershell
-& $py .\stress_test.py --port COM4 --allow-weak --tests rpm --max-rpm 120 --run
-& $py .\stress_test.py --port COM4 --allow-weak --tests position,snap --angle-deg 45 --repeats 5 --run
-& $py .\stress_test.py --port COM4 --allow-weak --tests noise --manual-hold --run
-```
-
-For a short torque comparison on the bare rotor, use the 15-second sequence
-with an 8-second 3 V reference, 5 seconds disabled, and a 2-second 5 V
-burst. Both holds use travel and measured-speed trips. The stage durations
-exclude calibration and command overhead.
-
-```powershell
-& $py .\stress_test.py --port COM4 --allow-weak --tests noise --manual-hold --hold-burst --max-voltage 5 --run
-```
-
-`--tests noise` alone checks the disabled encoder without calibration/motion.
-`--manual-hold` adds a guided window. `--axis 2`/`--axis 3` selects another wired
-axis; these axes are not yet bench validated. `--confirm-extended` explicitly
-approves the stated extended range for automation, but does not bypass the
-higher-voltage stopped heat checks. `--output path` must be a new directory.
-
-Each run saves a new `logs/stress-suite-.../` directory:
-
-- `protocol.txt`: exact commands, replies and faults.
-- `telemetry.csv`: 50 Hz samples tagged by stage.
-- `result.json`: settings, metrics, selected PID, failures and limitations.
-- `report.html`: local report with expandable target/measured plots.
-
-The runner ends under ESTOP, restores the accepted controller, and lowers the
-operating cap to at most 3 V. Automated motions use device-timed TEST commands,
-never unbounded ENABLE. A device fault stops the suite; it does not automatically
-clear faults and retry harder tests.
-
-## Measurements
-
-| Test | Reports | Meaning |
-|---|---|---|
-| Encoder | Noise, bus/sequence integrity | Gate before automatic movement |
-| PID search | Six-second reversals at up to 19.1 RPM, 5° position steps at 1 V, and an independent negative-step confirmation | Gains for the tested unloaded operating point |
-| RPM | Both directions, plateau mean/RMS error/ripple, 90% rise, stop response | Highest tested tracking RPM at each voltage, not a certified mechanical maximum |
-| Position | Bidirectional steps/returns, terminal error, overshoot, settling, error dispersion | Relative to the same AS5600; external absolute accuracy is unmeasured |
-| SNAP | Positive angle, opposite angle, return | Direction-change response and settling |
-| Sine | 0.25, 0.5, 1 and 2 Hz: RMS/peak error, amplitude ratio, approximate lag | Bare-rotor gimbal tracking |
-| Hand HOLD | Deflection, final error, recovery after peak, voltage saturation | Subjective holding-strength comparison; applied torque is unmeasured |
-
-Acceleration uses 100 ms finite differences. Transient timing and lag have
-approximately 20 ms sample resolution; logging does not resolve high-frequency
-vibration. Hand recovery is measured after peak deflection; release time is not
-instrumented. Position repeatability means dispersion of terminal errors across
-relative moves and returns, not repeat visits to an external absolute landmark.
-
-The PID search records a separate 7.64 RPM reversal when the tuning target is
-higher. A tracking miss there remains in the report. After a successful gain
-search, the RPM sweep tests at least through the tuning speed even if both of
-the lowest targets miss. Oscillation or device faults still stop the suite.
-
-Current, actual supply voltage, temperature and the driver fault pin are not
-measured. q voltage is a requested command. Weak AS5600 field remains recorded.
-A healthy encoder/USB reply does not establish healthy motor power or current.
-
-## Ranges and drive modes
-
-- Continuous ENABLE, untimed TEST and NO_MOTION_GUARD holds: at most **6.0 V
-  q-axis voltage**. This matches DFRobot's FIT1036 example (6 V on 12 V). At a
-  stall, 6 V draws about 0.8–1.7 A, versus the 0.65 A rating at 12 V. Check
-  motor temperature during long stalled holds.
-- Extended TEST: up to **8.0 V**; above 6 V, at most **2000 ms**, then at least
-  **5000 ms** before another TEST. The device enforces both. Above 6.93 V this
-  needs a supply above 12 V. The pause is not temperature regulation.
-- Calibration alignment voltage: at most 3 V.
-- `stress_test.py` keeps its own stricter bench policy: it confirms stages
-  above 3 V and tops out at 5 V.
-- Reference ceiling: **80 rad/s**, about **764 RPM**. The runner accepts RPM
-  targets through 700 RPM; actual tracking can fail well below this.
-- TEST guard bounds: up to 500 rad travel and 100 rad/s measured-speed abort.
-  Speed violations persisting 20 ms stop the test. Travel is relative to test
-  start. Abort thresholds are not physical stops or guaranteed braking distances.
-
-POWER HALF uses the proven half-supply driver ceiling; FULL permits full-supply
-PWM calculations. Both use SVPWM. The pinned implementation needs approximately
-`Vq <= driver_voltage_limit / sqrt(3)` to avoid phase clipping: 3.46 V in HALF
-mode at 12 V, or 6.93 V in FULL. FULL is the SimpleFOC library default and is
-what `setup_axis` uses. Changing POWER invalidates calibration; `LOAD_CAL`
-restores it, since the electrical zero is unaffected. The runner chooses FULL for a ceiling above 3 V,
-then aligns at 1 V. This changes PWM common-mode/headroom, not the Mini's
-three-PWM input interface.
-
-Above 3 V or 120 RPM requires host confirmation. Tests assume a bare rotor with
-unrestricted turns in both directions. Inspect the stopped motor/driver between
-higher-voltage stages: the wiring provides no temperature measurement. Voltage
-mode does not implement measured current limiting; see
-[SimpleFOC voltage mode](https://docs.simplefoc.com/voltage_torque_mode) and the
-[DRV8313 data sheet](https://www.ti.com/lit/ds/symlink/drv8313.pdf).
-
-## Board commands
-
-At `>` or in the GUI command box. Angles/velocities are mechanical radians and
-rad/s; `RPM = rad/s * 9.5493`.
-
-| Command | Meaning |
-|---|---|
-| `ESTOP` | Disable all axes and latch stop |
-| `CLEARSTOP` | Unlatch stop; does not configure/calibrate/enable |
-| `CLEAR 1` | Recheck encoder and clear an axis fault while disabled |
-| `STATUS 1` / `STATUS` | One/all axes: settings, faults, calibration, position/speed |
-| `INFO` / `HELP` | Firmware capabilities / syntax |
-| `ALLOWWEAK 1 ON` | Accept weak field; changing policy invalidates calibration |
-| `CONFIG 1 12 11` | Supply V and pole pairs; invalidates calibration |
-| `POWER 1 HALF` / `POWER 1 FULL` | Driver PWM range; changing it invalidates calibration |
-| `LIMIT 1 3 4 1` | Operating voltage cap, reference speed cap, alignment V |
-| `PID 1 VEL 0.4 8 0 1000` | Velocity P, I, D, output slew V/s (bench-tuned bare-rotor default) |
-| `PID 1 POS 60 0 0 0` | Position P, I, D, output slew rad/s²; 0 disables slew limiting |
-| `FILTER 1 0.01` | Velocity low-pass time constant in seconds |
-| `SENSOR_DT 1 0.005` | Minimum velocity-estimator interval in seconds |
-| `MODE 1 POS` / `MODE 1 VEL` | Continuous-control mode, changed while disabled |
-| `CAL 1` | Energized alignment; wait for EVENT CAL 1 DONE |
-| `SAVE_CAL 1` | Save the calibrated electrical zero and encoder direction to flash with all axes disabled |
-| `LOAD_CAL 1` | Restore saved electrical calibration after CONFIG and CLEAR without moving the rotor |
-| `ZERO 1` | Present angle becomes zero while disabled; does not calibrate |
-| `ENABLE 1` | Continuous hold or zero velocity; voltage must be <=6 V |
-| `TARGET 1 0.2` | Enabled target: radians in POS, rad/s in VEL |
-| `TARGET 1 0.2 1.5` | POS mode only: target 0.2 rad moving at 1.5 rad/s. The rate feeds the velocity loop and the board extrapolates the target for up to 100 ms, then holds |
-| `TARGETS 0.1 0.2 -` | Atomic targets; `-` skips an axis, so only the named axes must be enabled |
-| `TARGETS 0.1 0.2 - 1.5 -0.3 -` | Atomic targets with rates (rad/s); a skipped axis takes `-` as its rate |
-| `POS` | Compact feedback: three positions, three filtered velocities, enabled flags (e.g. `100`), three fault names |
-| `FFGAIN 1 1` | Scale applied to target-rate feed-forward, 0–1.5 (0 disables it); also used by TEST SINE |
-| `I2CHZ 1 [100000|400000|1000000]` | Read or change one encoder bus clock with all axes disabled; boot default is 400 kHz |
-| `DISABLE 1` | Stop one axis |
-| `GUARD 1 2 10` | TEST-only abort envelope: 2 rad from start, 10 rad/s measured |
-| `TEST 1 SPEED 5 3000` | Timed 5 rad/s speed step and stop |
-| `TEST 1 REV 5 3000` | Timed +5 / -5 rad/s reversal and stop |
-| `TEST 1 STEP 0.5 4000` | +0.5 rad from test start, then return |
-| `TEST 1 SNAP 0.5 4000` | +0.5, -0.5 rad, then return |
-| `TEST 1 SINE 0.15 6000 1` | 0.15 rad amplitude, 6 seconds, 1 Hz |
-| `TEST 1 HOLD 0 15000` | Hold starting position for 15 seconds with the configured motion guards |
-| `TEST 1 HOLD 0 15000 NO_MOTION_GUARD` | Timed hand hold at up to 6 V with travel and measured-speed trips disabled |
-| `STREAM 1 50 5000` | 50 Hz telemetry for 5 seconds; duration max 35 seconds |
-| `STREAM OFF` | Stop telemetry |
-| `DIAG 1` / `SCAN 1` | Disabled encoder/bus diagnosis / I2C scan |
-| `PWMTEST 1` | Passive 25/50/75% logic test, EN low; disconnect motor power first |
-| `PWMHZ 1 [24000|25000|32000]` | Read or change the axis 1 carrier with all axes disabled. A change invalidates calibration. Axis 1 boots at 24 kHz. |
-| `OPEN 1 1.0 1.4` | One commanded turn, 1 V, 1.4 rad/s, no encoder/PID feedback |
-| `TRIAL 1 POS 0.06 5000` | Legacy small trial with separate fixed guards |
-| `HOLD 1 15000` | Legacy hold with separate fixed 30° / 5 rad/s guards |
-
-TEST needs all axes disabled, valid configuration/calibration and cleared faults.
-It disables at its deadline even if the host stalls. Settings freeze during
-TEST; status, telemetry, heartbeat and stop remain available. GUARD affects TEST,
-not legacy TRIAL/HOLD or continuous ENABLE. ENABLE has no TEST travel/speed/timer.
-
-## Buzz comparison
-
-Use the USB console. The 1 V open-loop sweep has a half-second stationary hold
-at each end. Keep the supply and motor wiring fixed while comparing carriers.
-Wait for `EVENT OPEN 1 DONE` after each turn.
+What `GimbalDriver.setup_rig()` sends, from `motor_profiles.py`. Start
+with the rig at rest: base at cable-neutral, M2 on its counterweight at
+90°, M3 balanced at 45°. The `ZERO` lines tell each axis that angle;
+plain `ZERO 2` would call 90° zero.
 
 ```text
 CLEARSTOP
-CONFIG 1 12 11
-POWER 1 HALF
-LIMIT 1 1 0.5 1
-PWMHZ 1 25000
-OPEN 1 1.0 0.8
-```
-
-Repeat `OPEN 1 1.0 0.8` after selecting `PWMHZ 1 24000`, then
-`PWMHZ 1 32000`. Compare the pitch and loudness during the last stationary
-hold. The reply reports the timer clock and register settings. A frequency
-measurement at the Mini's IN pins checks the physical signal. Use
-`PWMHZ 1 24000` to restore the quiet axis 1 setting. Run CAL before
-closed-loop motion.
-
-## Manual setup and hand holding
-
-Bench-tuned bare-rotor gains (firmware 12, 400 kHz encoder bus); retune with
-the payload mounted. Enter this setup after reset/flash:
-
-```text
-ESTOP
-CLEARSTOP
-ALLOWWEAK 1 ON
+ALLOWWEAK 1 OFF
 CLEAR 1
 LIMIT 1 1 0.5 1
-CONFIG 1 12 11
-POWER 1 HALF
-LIMIT 1 3 2 1
-PID 1 VEL 0.4 8 0 1000
-PID 1 POS 60 0 0 0
+CONFIG 1 20 7
+POWER 1 FULL
+LIMIT 1 10 6 2
+PID 1 VEL 10 3.3 0 1000
+PID 1 POS 25 0 0 0
 FILTER 1 0.02
 SENSOR_DT 1 0.005
 FFGAIN 1 1
+BRAKE 1 20
 MODE 1 POS
-CAL 1
-```
-
-Leave the rotor free until `EVENT CAL 1 DONE`. Then:
-
-```text
+LOAD_CAL 1
 ZERO 1
-STREAM 1 50 16000
-TEST 1 HOLD 0 15000 NO_MOTION_GUARD
+ALLOWWEAK 2 OFF
+CLEAR 2
+LIMIT 2 1 0.5 1
+CONFIG 2 20 7
+POWER 2 FULL
+LIMIT 2 11.5 6 6
+PID 2 VEL 3 10 0 1000
+PID 2 POS 25 0 0 0
+FILTER 2 0.02
+SENSOR_DT 2 0.005
+FFGAIN 2 1
+BRAKE 2 20
+MODE 2 POS
+LOAD_CAL 2
+ZERO 2 1.570796
+ALLOWWEAK 3 ON
+I2CHZ 3 400000
+CLEAR 3
+LIMIT 3 1 0.5 1
+CONFIG 3 20 11
+POWER 3 FULL
+LIMIT 3 6 8 1
+PID 3 VEL 0.9 4 0 1000
+PID 3 POS 30 0 0 0
+FILTER 3 0.02
+SENSOR_DT 3 0.005
+FFGAIN 3 1
+BRAKE 3 0
+MODE 3 POS
+LOAD_CAL 3
+ZERO 3 0.7853982
 ```
 
-Gently twist and release during the window. The test timer, voltage ceiling,
-sensor fault shutdown, and USB watchdog remain active. `ESTOP` or
-`DISABLE 1` stops early. The guided hand hold in the runner and GUI uses
-the same option. Flash the updated firmware before using it.
+Then `ENABLE 1`, `ENABLE 2`, `ENABLE 3`: each holds where it is. Move with
+`TARGETS 0 1.5708 0.7854` (the rest pose) and keep a PING or target going.
 
-## Torque and inertia
+- If `LOAD_CAL n` answers `ERR NO_SAVED_CAL`, run `CAL n` (the motor
+  sweeps, so the joint must be free), wait for `EVENT CAL n DONE`, then
+  `SAVE_CAL n`.
+- The first `LIMIT n 1 0.5 1` drops to a cap that every supply and power
+  setting accepts before `CONFIG`/`POWER` change. Keep that order.
+- `CONFIG` must state the real supply (20 V). The firmware turns voltages
+  into PWM duty with it, caps included.
 
-Hand twisting can compare resistance and recovery, but supplies no numeric
-maximum torque: force and moment arm are unknown. Voltage saturation does not
-measure torque. A future measured fixture can use a secured lever and known
-perpendicular force: `torque_Nm = force_N * arm_m`. A hanging mass with a
-horizontal lever gives approximately `mass_kg * 9.80665 * arm_m`. Report the
-largest load meeting a stated angle tolerance, voltage and duration; a continuous
-rating additionally needs thermal testing.
+## Command reference
 
-The suite reports acceleration/braking, not absolute inertia. Inertia needs known
-applied torque or a controlled added-inertia experiment. Seller torque ratings
-and hand resistance are never substituted for measurements in the reports.
+### Session and safety
 
-## Rebuild
+| Command | Meaning |
+|---|---|
+| `PING` | Refresh the heartbeat; replies `PONG` |
+| `ESTOP` | Disable every axis and latch the stop |
+| `CLEARSTOP` | Unlatch the stop (all axes stay disabled); a remaining sensor or driver fault comes back |
+| `CLEAR n` | Recheck the encoder and clear axis n's fault, axis disabled. Also resets `worst_us` and the encoder gap counters |
+| `DISABLE n` | Remove drive from axis n; also aborts a calibration or test on it |
+| `INFO` | Firmware version, board, encoders, voltage caps and capabilities, e.g. `INFO THREE_AXIS_FOC version=18 ... board=TEENSY41 continuous_voltage=10,11.5,6 ...` |
+| `HELP` | Syntax summary |
 
-Close serial programs, then run in PowerShell:
+### Configuration (all axes disabled unless noted)
 
-```powershell
-.\build.ps1 -Flash
-& $py -m unittest discover -s tests -v
-```
+| Command | Meaning |
+|---|---|
+| `CONFIG n 20 7` | Supply volts (8–30) and pole pairs (GM5208 7, FIT1036 11). Invalidates calibration |
+| `POWER n FULL` / `HALF` | PWM range: FULL uses the whole supply (needed above about 5.8 V at 20 V). Invalidates calibration; `LOAD_CAL` restores it |
+| `LIMIT n V rad_s align_V` | Voltage cap (up to the axis's burst cap), position-move speed cap (up to 80 rad/s) and calibration voltage (up to the axis's align cap). The voltage must also fit the PWM headroom: supply/√3 in FULL, 11.5 V at 20 V |
+| `PID n VEL P I D ramp` | Velocity loop: volts per rad/s; ramp = output slew V/s (0 = none). Can change while enabled |
+| `PID n POS P I D ramp` | Position loop: rad/s per rad; ramp in rad/s² (0 = none). Can change while enabled |
+| `FILTER n s` | Velocity low-pass time constant, seconds. Can change while enabled |
+| `SENSOR_DT n s` | Minimum velocity-estimator interval, 0.1–10 ms |
+| `FFGAIN n g` | Scale on the target-rate feed-forward, 0–1.5 (0 = off) |
+| `BRAKE n a` | Braking curve for position moves, rad/s² (0–1000, 0 = off): the speed setpoint is capped at √(2·a·error) + target rate, so big steps stop without overshoot |
+| `MODE n POS` / `VEL` | Position or velocity control, axis disabled |
+| `ALLOWWEAK n ON` / `OFF` | Accept an AS5600 weak-field flag as a warning. Axis 3 needs ON (its magnet reads weak). Invalidates calibration |
+| `I2CHZ n [100000\|400000\|1000000]` | Read or set an I2C encoder's bus clock (axis 3; boot default 400 kHz). PWM-encoder axes reply `not_applicable=1` |
 
-Flash resets settings/calibration. The stress runner configures and calibrates;
-the manual console needs the setup above.
+### Calibration and origin
 
+| Command | Meaning |
+|---|---|
+| `CAL n` | Electrical alignment: the motor sweeps about one electrical turn each way. All axes disabled; wait for `EVENT CAL n DONE` (about 4 s, 6 s maximum) |
+| `SAVE_CAL n` | Store the electrical zero and encoder direction in EEPROM |
+| `LOAD_CAL n` | Restore them after `CONFIG` and `CLEAR`, without moving |
+| `ZERO n [angle]` | The present position reads as `angle` (rad, default 0), axis disabled. Use `ZERO 2 1.570796` and `ZERO 3 0.7853982` at rest |
+
+Position is an unwrapped angle from the latest `ZERO`, `CAL` or `LOAD_CAL`.
+It is not a homing to a stop. Multi-turn counting is lost on reset.
+
+### Motion
+
+| Command | Meaning |
+|---|---|
+| `ENABLE n` | Start holding the present angle (POS) or zero speed (VEL). Needs configuration, calibration, no fault, no ESTOP, and `LIMIT` voltage at or below the axis's continuous cap |
+| `TARGET n x` | Position (rad) or speed (rad/s), by mode. Positions are bounded to ±1000 rad, a numeric guard only |
+| `TARGET n x rate` | POS only: target x moving at `rate` rad/s. The rate feeds the velocity loop and the board extrapolates the target for up to 100 ms, then holds |
+| `TARGETS a b c` | All three at once, checked before any is applied; `-` skips an axis |
+| `TARGETS a b c ra rb rc` | With rates; a skipped axis takes `-` as its rate |
+
+### Feedback
+
+| Command | Meaning |
+|---|---|
+| `POS` | Compact: three positions, three filtered velocities, enabled flags (e.g. `111`), three fault names |
+| `STATUS` / `STATUS n` | Every setting and counter of all or one axis: `fault`, `calibrated`, `enabled`, `pos`, `vel`, `target`, `vlim`, gains, `filter`, `loop_us`, `worst_us`, `tx_dropped`, `encoder`, `brake`, and for axis 3 `enc_misses`, `enc_rejects`, `enc_gap_max_us`, `bus_resets` |
+| `STREAM n hz ms` | Telemetry for one axis, up to 50 Hz and 35 s, enabled or not |
+| `STREAM OFF` | Stop telemetry |
+
+`DATA` lines from `STREAM`: axis, sequence, board ms, position, raw
+velocity, filtered velocity, target, commanded q voltage, enabled, magnet
+status, I2C errors, loop µs, dropped messages, sensor-check pass. There is
+no current measurement; q voltage is the command.
+
+### Bounded tests (all axes disabled to start)
+
+Timed tests end and disable on their own, even if the host stalls. Use
+them before an open-ended `ENABLE` on a new or retuned axis.
+
+| Command | Meaning |
+|---|---|
+| `GUARD n travel_rad speed_rad_s` | Abort envelope for the next tests: travel from test start and measured speed (persisting 20 ms). Up to 500 rad, 100 rad/s |
+| `TEST n STEP a ms` | +a rad from the start, then back |
+| `TEST n SNAP a ms` | +a, −a, then back |
+| `TEST n SINE a ms hz` | Sine of amplitude a |
+| `TEST n SPEED w ms` / `REV w ms` | Speed step / +w then −w |
+| `TEST n HOLD 0 ms [NO_MOTION_GUARD]` | Hold the start angle (up to 30 s); the option drops the travel and speed trips, at or below the continuous cap |
+| `TRIAL`, `HOLD`, `OPEN` | Older commissioning tests with fixed guards; `OPEN n [V [rad_s]]` turns one revolution open-loop with no encoder, 0.3–1.5 V |
+
+A test may use a `LIMIT` voltage above the continuous cap (up to the burst
+cap) for at most 2 s, then the axis needs 5 s off before another such test.
+
+### Diagnostics (axis disabled)
+
+| Command | Meaning |
+|---|---|
+| `DIAG n` | Encoder check. PWM encoders (axes 1–2): `frames` must climb, `bad_frames` stay near 0, period about 900–1100 µs. AS5600 (axis 3): use `ack_0x36` and `status`; `sda_idle`/`scl_idle` read 0 on the Teensy and mean nothing |
+| `SCAN n` | I2C addresses answering on axis n's bus (axis 3 only) |
+| `PWMTEST n` | 15 s passive output test, EN held low: IN1/2/3 at 25/50/75% duty. Disconnect motor power first |
+| `PWMHZ 1` | Reports the PWM carrier (fixed at boot on the Teensy: 24 / 25 / 25 kHz) |
+
+### Sound
+
+| Command | Meaning |
+|---|---|
+| `TONE n hz V ms [Q\|D]` | Play a tone through an enabled axis's windings, on top of its hold: 50–2000 Hz, up to the axis's continuous cap, 10–3000 ms. `Q` (default) ripples the torque and is loudest; `D` makes no torque |
+| `TONE n OFF` | Silence it now |
+
+## Limits the firmware enforces
+
+| Limit | Value |
+|---|---|
+| Continuous voltage (ENABLE, untimed holds) | Axis 1: 10 V, axis 2: 11.5 V, axis 3: 6 V |
+| Timed burst (TEST only, ≤ 2 s, then 5 s off) | 11 V / 11.5 V / 8 V |
+| Calibration sweep voltage | 6 V / 8 V / 3 V |
+| PWM headroom | supply/√3 = 11.5 V at 20 V in FULL |
+| Speed cap | 80 rad/s |
+| Heartbeat | 1 s without PING or a target disables enabled axes |
+| Target extrapolation | 100 ms, then hold |
+| Axis 3 encoder gap | Faults after 10 ms without a good I2C sample (shorter gaps are bridged by extrapolation) |
+| Watchdog | Resets the board if the main loop stalls about 1 s |
+
+The voltage caps are the only current limit: nothing measures current or
+temperature. ESTOP and faults remove drive; they are not a brake, and a
+released joint falls to its rest angle.
+
+## Faults and recovery
+
+| `fault=` | Cause | Recovery |
+|---|---|---|
+| `ESTOP` | ESTOP command or a new connection | `CLEARSTOP`, then `ENABLE` (setup does this) |
+| `COMMAND_TIMEOUT` | No PING or target for 1 s | `CLEARSTOP`, `CLEAR n`, `ENABLE n` |
+| `SENSOR` | Encoder read failures, bad magnet or a long gap | Fix wiring or magnet, `CLEAR n` (rechecks), then `LOAD_CAL n` or `CAL n` |
+| `CALIBRATION` | `CAL` failed (bad sweep: wiring, pole pairs, magnet, or the joint couldn't move) | Fix the cause, `CLEAR n`, `CAL n` |
+| `TRIAL_LIMIT` | A bounded test hit its guard | `CLEAR n`; check the guard and the motion |
+| `DRIVER_INIT` | Driver didn't initialize | Check the Mini's power and EN wiring, reset the board |
+
+## Bench tools for a single bare motor
+
+`stress_test.py` (PID search, RPM, steps, sines, hand hold) and
+`autotune.py` run one axis through bounded tests and write a report to
+`logs/`. They assume a bare rotor that can turn freely in both directions,
+so they don't suit the assembled rig (cable wind-up on the base, gravity
+on the joints). Preview first without `--run`; each run ends in ESTOP.
+`two_axis_test.py --port COM5 --run` drives all three rig axes through
+holds, sines and steps around where each rests and reports tracking per
+axis.

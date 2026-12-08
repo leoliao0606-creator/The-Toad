@@ -1,0 +1,55 @@
+{
+  "outcome": "aborted",
+  "plan": {
+    "settings": {
+      "port": "COM4",
+      "axis": 1,
+      "supply": 12.0,
+      "poles": 11,
+      "max_voltage": 3.0,
+      "max_rpm": 120.0,
+      "angle_deg": 30.0,
+      "repeats": 3,
+      "allow_weak": true,
+      "quick": false,
+      "tests": "pid",
+      "manual_hold": false,
+      "hold_ms": 15000,
+      "hold_burst": false,
+      "confirm_extended": false,
+      "output": ""
+    },
+    "voltage_levels": [
+      1.0,
+      1.5,
+      2.0,
+      2.5,
+      3.0
+    ],
+    "rpm_targets": [
+      5.0,
+      10.0,
+      20.0,
+      40.0,
+      60.0,
+      90.0,
+      120.0
+    ],
+    "extended_confirmation_required": false,
+    "drive_mode": "HALF",
+    "torque_measurement": "unavailable_without_measured_force_and_lever_arm",
+    "inertia_measurement": "unavailable_without_known_torque_or_added_inertia_experiment",
+    "position_measurement": "relative_to_the_same_AS5600_not_independent_absolute_accuracy"
+  },
+  "tests": [],
+  "selected_pid": null,
+  "max_tested_tracking_rpm": null,
+  "torque_Nm": null,
+  "inertia_kg_m2": null,
+  "limits": [
+    "No current, supply-voltage, temperature, or torque sensor is connected.",
+    "Position and speed use the same weak-field AS5600; no external accuracy reference.",
+    "Highest passing RPM is a setup-specific tested result, not the motor mechanical limit."
+  ],
+  "reason": "Unsupported firmware version"
+}

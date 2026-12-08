@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>H753 Gimbal Pinout</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one bench sheet. Board drawing first (the thing you hold next to the Nucleo), per-axis wiring tables under it. */
+:root {
+  --bg: #eef1f0; --fg: #1b2227; --muted: #5d6970; --line: #cfd6d6; --card: #ffffff;
+  --pcb: #fbfcfa; --pcb-edge: #c9d0cf; --silk: #6b767c; --hdr: #24282d; --pad: #c9a43f;
+  --lbl: #2c353b; --lbl-muted: #9aa4a8;
+  --a1: #2563c7; --a2: #d0621f; --a3: #1f8a63; --pwr: #c0392b; --gnd: #4b5560;
+  --pill-fg: #ffffff; --warn: #b7791f;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-head: "IBM Plex Sans Condensed", "Arial Narrow", "IBM Plex Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111619; --fg: #e3e9eb; --muted: #95a2a8; --line: #2c3539; --card: #182024;
+  --pcb: #1b2226; --pcb-edge: #33403f; --silk: #8b989e; --hdr: #050607; --pad: #d9b552;
+  --lbl: #d7e0e3; --lbl-muted: #5f6c72;
+  --a1: #5b93f0; --a2: #f0884a; --a3: #3fbf8c; --pwr: #ef6b5d; --gnd: #8d99a3;
+  --pill-fg: #0d1214; --warn: #e0a83a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111619; --fg: #e3e9eb; --muted: #95a2a8; --line: #2c3539; --card: #182024;
+  --pcb: #1b2226; --pcb-edge: #33403f; --silk: #8b989e; --hdr: #050607; --pad: #d9b552;
+  --lbl: #d7e0e3; --lbl-muted: #5f6c72;
+  --a1: #5b93f0; --a2: #f0884a; --a3: #3fbf8c; --pwr: #ef6b5d; --gnd: #8d99a3;
+  --pill-fg: #0d1214; --warn: #e0a83a; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 22px; }
+header h1 { font-family: var(--font-head); font-weight: 600; font-size: clamp(1.6rem, 3.4vw, 2.2rem); margin: 0; letter-spacing: .01em; text-wrap: balance; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 70ch; }
+.mono { font-family: var(--font-mono); font-size: .9em; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.controls span { color: var(--muted); font-size: .85rem; margin-right: 4px; text-transform: uppercase; letter-spacing: .06em; }
+.chip { font: 500 .9rem var(--font-body); border: 1px solid var(--line); background: var(--card); color: var(--fg);
+  border-radius: 999px; padding: 5px 14px 5px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--fg); display: inline-block; }
+.chip[data-group="a1"] i { background: var(--a1); } .chip[data-group="a2"] i { background: var(--a2); }
+.chip[data-group="a3"] i { background: var(--a3); } .chip[data-group="all"] i { background: conic-gradient(var(--a1) 0 33%, var(--a2) 0 66%, var(--a3) 0); }
+.chip[aria-pressed="true"] { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
+.chip:focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; }
+.diagram { overflow-x: auto; border-radius: 14px; }
+.diagram svg { display: block; width: 100%; min-width: 700px; height: auto; }
+.pcb { fill: var(--pcb); stroke: var(--pcb-edge); stroke-width: 1.5; }
+.port { fill: var(--pcb-edge); stroke: var(--silk); stroke-width: 1; }
+.silk { fill: var(--silk); font: 11px var(--font-body); }
+.boardname { fill: var(--lbl); font: 600 15px var(--font-head); letter-spacing: .03em; }
+.cn { fill: var(--lbl); font: 600 14px var(--font-head); letter-spacing: .04em; }
+.hdr { fill: var(--hdr); }
+.pad { fill: var(--pad); }
+.lbl { fill: var(--lbl-muted); font: 11px var(--font-mono); }
+.pin:not(.unused) .lbl { fill: var(--lbl); font-weight: 600; }
+.ring { fill: none; stroke-width: 2.5; }
+.pill { stroke: none; }
+.pilltxt { fill: var(--pill-fg); font: 600 10px var(--font-mono); }
+.warnmark { fill: var(--warn); font: 600 13px var(--font-body); }
+.pin.warn .lbl { fill: var(--warn); }
+.a1 .ring { stroke: var(--a1); } .a1 .pill { fill: var(--a1); }
+.a2 .ring { stroke: var(--a2); } .a2 .pill { fill: var(--a2); }
+.a3 .ring { stroke: var(--a3); } .a3 .pill { fill: var(--a3); }
+.pwr .ring { stroke: var(--pwr); } .pwr .pill { fill: var(--pwr); }
+.gnd .ring { stroke: var(--gnd); } .gnd .pill { fill: var(--gnd); }
+.pin { transition: opacity .15s; }
+svg.filtered .pin:not(.on) { opacity: .16; }
+.pin.hot .ring { stroke-width: 5; }
+@media (prefers-reduced-motion: reduce) { .pin { transition: none; } }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .88rem; color: var(--muted); }
+.legend b { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 6px; }
+.tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.axis { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 10px; min-width: 0; }
+.axis h3 { margin: 0; font: 600 1.15rem var(--font-head); display: flex; align-items: center; gap: 8px; }
+.swatch { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.axis.a1 .swatch { background: var(--a1); } .axis.a2 .swatch { background: var(--a2); } .axis.a3 .swatch { background: var(--a3); }
+.sub { margin: 2px 0 10px; color: var(--muted); font-size: .88rem; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .86rem; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+tbody tr { cursor: default; }
+tbody tr:hover td, tbody tr.hot td { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.notes { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
+.notes h2 { margin: 0 0 6px; font: 600 1.05rem var(--font-head); }
+.notes ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; max-width: 80ch; }
+.notes .warnli::marker { color: var(--warn); }
+footer { color: var(--muted); font-size: .82rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>NUCLEO-H753ZI gimbal pinout</h1>
+    <p>Firmware 13 pins on the ST Zio headers, laid out like Figure 16 of ST UM2407 (board seen from the top, ST-LINK USB at the top edge). Coloured rings and tags mark the pins to wire; hover a pin or a table row for details.</p>
+  </header>
+
+  <div class="controls" role="group" aria-label="Highlight one axis">
+    <span>Show</span>
+    <button class="chip" data-group="all" aria-pressed="true"><i></i>All</button>
+    <button class="chip" data-group="a1" aria-pressed="false"><i></i>Axis 1 · FIT1036</button>
+    <button class="chip" data-group="a2" aria-pressed="false"><i></i>Axis 2 · GM5208</button>
+    <button class="chip" data-group="a3" aria-pressed="false"><i></i>Axis 3</button>
+  </div>
+
+  <div class="diagram">
+<svg viewBox="0 0 900 930" role="img" aria-labelledby="svgtitle" class="board">
+<title id="svgtitle">NUCLEO-H753ZI top view: ST Zio headers with the gimbal pins highlighted</title>
+<rect x="12" y="12" width="876" height="906" rx="18" class="pcb"/>
+<rect x="402" y="4" width="96" height="44" rx="4" class="port"/>
+<text x="450" y="66" text-anchor="middle" class="silk">ST-LINK USB · console</text>
+<rect x="300" y="882" width="70" height="40" rx="4" class="port"/>
+<text x="335" y="872" text-anchor="middle" class="silk">USB OTG</text>
+<rect x="520" y="866" width="92" height="56" rx="4" class="port"/>
+<text x="566" y="856" text-anchor="middle" class="silk">Ethernet</text>
+<text x="450" y="112" text-anchor="middle" class="boardname">NUCLEO-H753ZI · MB1364 · top view</text>
+<text x="450" y="130" text-anchor="middle" class="silk">ST Zio female headers · pin 1 has a square pad</text>
+<rect x="203" y="159" width="44" height="176" rx="3" class="hdr"/>
+<text x="203" y="148" text-anchor="start" class="cn">CN8</text>
+<g class="pin unused" data-group="none" id="p-CN8-1"><title>CN8 pin 1: NC</title><rect x="208" y="164" width="12" height="12" rx="1.5" class="pad"/><text x="201" y="174" text-anchor="end" class="lbl">NC</text></g>
+<g class="pin a2" data-group="a2" id="p-CN8-2"><title>CN8 pin 2: D43 PC8 — Axis 2 IN3</title><circle cx="236" cy="170" r="6" class="pad"/><circle cx="236" cy="170" r="8.5" class="ring"/><text x="249" y="174" class="lbl">D43 PC8</text><rect x="303.3" y="162" width="30.0" height="16" rx="8" class="pill"/><text x="318.3" y="173.5" text-anchor="middle" class="pilltxt">IN3</text></g>
+<g class="pin unused" data-group="none" id="p-CN8-3"><title>CN8 pin 3: IOREF</title><circle cx="214" cy="192" r="6" class="pad"/><text x="201" y="196" text-anchor="end" class="lbl">IOREF</text></g>
+<g class="pin a3" data-group="a3" id="p-CN8-4"><title>CN8 pin 4: D44 PC9 — Axis 3 SDA</title><circle cx="236" cy="192" r="6" class="pad"/><circle cx="236" cy="192" r="8.5" class="ring"/><text x="249" y="196" class="lbl">D44 PC9</text><rect x="303.3" y="184" width="30.0" height="16" rx="8" class="pill"/><text x="318.3" y="195.5" text-anchor="middle" class="pilltxt">SDA</text></g>
+<g class="pin unused" data-group="none" id="p-CN8-5"><title>CN8 pin 5: NRST</title><circle cx="214" cy="214" r="6" class="pad"/><text x="201" y="218" text-anchor="end" class="lbl">NRST</text></g>
+<g class="pin unused" data-group="none" id="p-CN8-6"><title>CN8 pin 6: D45 PC10</title><circle cx="236" cy="214" r="6" class="pad"/><text x="249" y="218" class="lbl">D45 PC10</text></g>
+<g class="pin pwr" data-group="pwr" id="p-CN8-7"><title>CN8 pin 7: 3V3 — Power enc 1+3</title><circle cx="214" cy="236" r="6" class="pad"/><circle cx="214" cy="236" r="8.5" class="ring"/><text x="201" y="240" text-anchor="end" class="lbl">3V3</text><rect x="119.1" y="228" width="54.0" height="16" rx="8" class="pill"/><text x="146.1" y="239.5" text-anchor="middle" class="pilltxt">enc 1+3</text></g>
+<g class="pin unused" data-group="none" id="p-CN8-8"><title>CN8 pin 8: D46 PC11</title><circle cx="236" cy="236" r="6" class="pad"/><text x="249" y="240" class="lbl">D46 PC11</text></g>
+<g class="pin pwr" data-group="pwr" id="p-CN8-9"><title>CN8 pin 9: 5V — Power enc 2</title><circle cx="214" cy="258" r="6" class="pad"/><circle cx="214" cy="258" r="8.5" class="ring"/><text x="201" y="262" text-anchor="end" class="lbl">5V</text><rect x="137.8" y="250" width="42.0" height="16" rx="8" class="pill"/><text x="158.8" y="261.5" text-anchor="middle" class="pilltxt">enc 2</text></g>
+<g class="pin unused" data-group="none" id="p-CN8-10"><title>CN8 pin 10: D47 PC12</title><circle cx="236" cy="258" r="6" class="pad"/><text x="249" y="262" class="lbl">D47 PC12</text></g>
+<g class="pin gnd" data-group="gnd" id="p-CN8-11"><title>CN8 pin 11: GND — Ground axis 1</title><circle cx="214" cy="280" r="6" class="pad"/><circle cx="214" cy="280" r="8.5" class="ring"/><text x="201" y="284" text-anchor="end" class="lbl">GND</text><rect x="125.1" y="272" width="48.0" height="16" rx="8" class="pill"/><text x="149.1" y="283.5" text-anchor="middle" class="pilltxt">axis 1</text></g>
+<g class="pin unused" data-group="none" id="p-CN8-12"><title>CN8 pin 12: D48 PD2</title><circle cx="236" cy="280" r="6" class="pad"/><text x="249" y="284" class="lbl">D48 PD2</text></g>
+<g class="pin gnd" data-group="gnd" id="p-CN8-13"><title>CN8 pin 13: GND — Ground axis 2</title><circle cx="214" cy="302" r="6" class="pad"/><circle cx="214" cy="302" r="8.5" class="ring"/><text x="201" y="306" text-anchor="end" class="lbl">GND</text><rect x="125.1" y="294" width="48.0" height="16" rx="8" class="pill"/><text x="149.1" y="305.5" text-anchor="middle" class="pilltxt">axis 2</text></g>
+<g class="pin a1" data-group="a1" id="p-CN8-14"><title>CN8 pin 14: D49 PG2 — Axis 1 EN</title><circle cx="236" cy="302" r="6" class="pad"/><circle cx="236" cy="302" r="8.5" class="ring"/><text x="249" y="306" class="lbl">D49 PG2</text><rect x="303.3" y="294" width="24.0" height="16" rx="8" class="pill"/><text x="315.3" y="305.5" text-anchor="middle" class="pilltxt">EN</text></g>
+<g class="pin unused" data-group="none" id="p-CN8-15"><title>CN8 pin 15: VIN</title><circle cx="214" cy="324" r="6" class="pad"/><text x="201" y="328" text-anchor="end" class="lbl">VIN</text></g>
+<g class="pin a2" data-group="a2" id="p-CN8-16"><title>CN8 pin 16: D50 PG3 — Axis 2 EN</title><circle cx="236" cy="324" r="6" class="pad"/><circle cx="236" cy="324" r="8.5" class="ring"/><text x="249" y="328" class="lbl">D50 PG3</text><rect x="303.3" y="316" width="24.0" height="16" rx="8" class="pill"/><text x="315.3" y="327.5" text-anchor="middle" class="pilltxt">EN</text></g>
+<rect x="653" y="159" width="44" height="220" rx="3" class="hdr"/>
+<text x="697" y="148" text-anchor="end" class="cn">CN7</text>
+<g class="pin a2" data-group="a2" id="p-CN7-1"><title>CN7 pin 1: D16 PC6 — Axis 2 IN1</title><rect x="658" y="164" width="12" height="12" rx="1.5" class="pad"/><rect x="656" y="162" width="16" height="16" rx="3" class="ring"/><text x="651" y="174" text-anchor="end" class="lbl">D16 PC6</text><rect x="566.7" y="162" width="30.0" height="16" rx="8" class="pill"/><text x="581.7" y="173.5" text-anchor="middle" class="pilltxt">IN1</text></g>
+<g class="pin a1" data-group="a1" id="p-CN7-2"><title>CN7 pin 2: D15 PB8 — Axis 1 SCL</title><circle cx="686" cy="170" r="6" class="pad"/><circle cx="686" cy="170" r="8.5" class="ring"/><text x="699" y="174" class="lbl">D15 PB8</text><rect x="753.3" y="162" width="30.0" height="16" rx="8" class="pill"/><text x="768.3" y="173.5" text-anchor="middle" class="pilltxt">SCL</text></g>
+<g class="pin unused" data-group="none" id="p-CN7-3"><title>CN7 pin 3: D17 PB15</title><circle cx="664" cy="192" r="6" class="pad"/><text x="651" y="196" text-anchor="end" class="lbl">D17 PB15</text></g>
+<g class="pin a1" data-group="a1" id="p-CN7-4"><title>CN7 pin 4: D14 PB9 — Axis 1 SDA</title><circle cx="686" cy="192" r="6" class="pad"/><circle cx="686" cy="192" r="8.5" class="ring"/><text x="699" y="196" class="lbl">D14 PB9</text><rect x="753.3" y="184" width="30.0" height="16" rx="8" class="pill"/><text x="768.3" y="195.5" text-anchor="middle" class="pilltxt">SDA</text></g>
+<g class="pin unused" data-group="none" id="p-CN7-5"><title>CN7 pin 5: D18 PB13</title><circle cx="664" cy="214" r="6" class="pad"/><text x="651" y="218" text-anchor="end" class="lbl">D18 PB13</text></g>
+<g class="pin unused" data-group="none" id="p-CN7-6"><title>CN7 pin 6: VREFP</title><circle cx="686" cy="214" r="6" class="pad"/><text x="699" y="218" class="lbl">VREFP</text></g>
+<g class="pin unused" data-group="none" id="p-CN7-7"><title>CN7 pin 7: D19 PB12</title><circle cx="664" cy="236" r="6" class="pad"/><text x="651" y="240" text-anchor="end" class="lbl">D19 PB12</text></g>
+<g class="pin gnd" data-group="gnd" id="p-CN7-8"><title>CN7 pin 8: GND — Ground axis 3</title><circle cx="686" cy="236" r="6" class="pad"/><circle cx="686" cy="236" r="8.5" class="ring"/><text x="699" y="240" class="lbl">GND</text><rect x="726.9" y="228" width="48.0" height="16" rx="8" class="pill"/><text x="750.9" y="239.5" text-anchor="middle" class="pilltxt">axis 3</text></g>
+<g class="pin a2" data-group="a2" id="p-CN7-9"><title>CN7 pin 9: D20 PA15 — Axis 2 PWM in</title><circle cx="664" cy="258" r="6" class="pad"/><circle cx="664" cy="258" r="8.5" class="ring"/><text x="651" y="262" text-anchor="end" class="lbl">D20 PA15</text><rect x="542.0" y="250" width="48.0" height="16" rx="8" class="pill"/><text x="566.0" y="261.5" text-anchor="middle" class="pilltxt">PWM in</text></g>
+<g class="pin unused" data-group="none" id="p-CN7-10"><title>CN7 pin 10: D13 PA5</title><circle cx="686" cy="258" r="6" class="pad"/><text x="699" y="262" class="lbl">D13 PA5</text></g>
+<g class="pin a2" data-group="a2" id="p-CN7-11"><title>CN7 pin 11: D21 PC7 — Axis 2 IN2</title><circle cx="664" cy="280" r="6" class="pad"/><circle cx="664" cy="280" r="8.5" class="ring"/><text x="651" y="284" text-anchor="end" class="lbl">D21 PC7</text><rect x="566.7" y="272" width="30.0" height="16" rx="8" class="pill"/><text x="581.7" y="283.5" text-anchor="middle" class="pilltxt">IN2</text></g>
+<g class="pin unused" data-group="none" id="p-CN7-12"><title>CN7 pin 12: D12 PA6</title><circle cx="686" cy="280" r="6" class="pad"/><text x="699" y="284" class="lbl">D12 PA6</text></g>
+<g class="pin unused" data-group="none" id="p-CN7-13"><title>CN7 pin 13: D22 PB5</title><circle cx="664" cy="302" r="6" class="pad"/><text x="651" y="306" text-anchor="end" class="lbl">D22 PB5</text></g>
+<g class="pin unused" data-group="none" id="p-CN7-14"><title>CN7 pin 14: D11 PB5</title><circle cx="686" cy="302" r="6" class="pad"/><text x="699" y="306" class="lbl">D11 PB5</text></g>
+<g class="pin unused" data-group="none" id="p-CN7-15"><title>CN7 pin 15: D23 PB3</title><circle cx="664" cy="324" r="6" class="pad"/><text x="651" y="328" text-anchor="end" class="lbl">D23 PB3</text></g>
+<g class="pin a3" data-group="a3" id="p-CN7-16"><title>CN7 pin 16: D10 PD14 — Axis 3 IN3</title><circle cx="686" cy="324" r="6" class="pad"/><circle cx="686" cy="324" r="8.5" class="ring"/><text x="699" y="328" class="lbl">D10 PD14</text><rect x="760.0" y="316" width="30.0" height="16" rx="8" class="pill"/><text x="775.0" y="327.5" text-anchor="middle" class="pilltxt">IN3</text></g>
+<g class="pin unused" data-group="none" id="p-CN7-17"><title>CN7 pin 17: D24 PA4</title><circle cx="664" cy="346" r="6" class="pad"/><text x="651" y="350" text-anchor="end" class="lbl">D24 PA4</text></g>
+<g class="pin unused" data-group="none" id="p-CN7-18"><title>CN7 pin 18: D9 PD15</title><circle cx="686" cy="346" r="6" class="pad"/><text x="699" y="350" class="lbl">D9 PD15</text></g>
+<g class="pin unused" data-group="none" id="p-CN7-19"><title>CN7 pin 19: D25 PB4</title><circle cx="664" cy="368" r="6" class="pad"/><text x="651" y="372" text-anchor="end" class="lbl">D25 PB4</text></g>
+<g class="pin unused" data-group="none" id="p-CN7-20"><title>CN7 pin 20: D8 PF3</title><circle cx="686" cy="368" r="6" class="pad"/><text x="699" y="372" class="lbl">D8 PF3</text></g>
+<rect x="203" y="459" width="44" height="330" rx="3" class="hdr"/>
+<text x="203" y="448" text-anchor="start" class="cn">CN9</text>
+<g class="pin unused" data-group="none" id="p-CN9-1"><title>CN9 pin 1: A0 PA3</title><rect x="208" y="464" width="12" height="12" rx="1.5" class="pad"/><text x="201" y="474" text-anchor="end" class="lbl">A0 PA3</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-2"><title>CN9 pin 2: D51 PD7</title><circle cx="236" cy="470" r="6" class="pad"/><text x="249" y="474" class="lbl">D51 PD7</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-3"><title>CN9 pin 3: A1 PC0</title><circle cx="214" cy="492" r="6" class="pad"/><text x="201" y="496" text-anchor="end" class="lbl">A1 PC0</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-4"><title>CN9 pin 4: D52 PD6</title><circle cx="236" cy="492" r="6" class="pad"/><text x="249" y="496" class="lbl">D52 PD6</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-5"><title>CN9 pin 5: A2 PC3</title><circle cx="214" cy="514" r="6" class="pad"/><text x="201" y="518" text-anchor="end" class="lbl">A2 PC3</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-6"><title>CN9 pin 6: D53 PD5</title><circle cx="236" cy="514" r="6" class="pad"/><text x="249" y="518" class="lbl">D53 PD5</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-7"><title>CN9 pin 7: A3 PB1</title><circle cx="214" cy="536" r="6" class="pad"/><text x="201" y="540" text-anchor="end" class="lbl">A3 PB1</text></g>
+<g class="pin a3" data-group="a3" id="p-CN9-8"><title>CN9 pin 8: D54 PD4 — Axis 3 EN</title><circle cx="236" cy="536" r="6" class="pad"/><circle cx="236" cy="536" r="8.5" class="ring"/><text x="249" y="540" class="lbl">D54 PD4</text><rect x="303.3" y="528" width="24.0" height="16" rx="8" class="pill"/><text x="315.3" y="539.5" text-anchor="middle" class="pilltxt">EN</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-9"><title>CN9 pin 9: A4 PC2</title><circle cx="214" cy="558" r="6" class="pad"/><text x="201" y="562" text-anchor="end" class="lbl">A4 PC2</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-10"><title>CN9 pin 10: D55 PD3</title><circle cx="236" cy="558" r="6" class="pad"/><text x="249" y="562" class="lbl">D55 PD3</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-11"><title>CN9 pin 11: A5 PF10</title><circle cx="214" cy="580" r="6" class="pad"/><text x="201" y="584" text-anchor="end" class="lbl">A5 PF10</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-12"><title>CN9 pin 12: GND</title><circle cx="236" cy="580" r="6" class="pad"/><text x="249" y="584" class="lbl">GND</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-13"><title>CN9 pin 13: D72 PB2</title><circle cx="214" cy="602" r="6" class="pad"/><text x="201" y="606" text-anchor="end" class="lbl">D72 PB2</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-14"><title>CN9 pin 14: D56 PE2</title><circle cx="236" cy="602" r="6" class="pad"/><text x="249" y="606" class="lbl">D56 PE2</text></g>
+<g class="pin unused warn" data-group="none" id="p-CN9-15"><title>CN9 pin 15: D71 PE9 — same pin as axis 1 IN1 (PE9) — leave free</title><circle cx="214" cy="624" r="6" class="pad"/><text x="201" y="628" text-anchor="end" class="lbl">D71 PE9</text><text x="134.7" y="628" class="warnmark">⚠</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-16"><title>CN9 pin 16: D57 PE4</title><circle cx="236" cy="624" r="6" class="pad"/><text x="249" y="628" class="lbl">D57 PE4</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-17"><title>CN9 pin 17: D70 PF2</title><circle cx="214" cy="646" r="6" class="pad"/><text x="201" y="650" text-anchor="end" class="lbl">D70 PF2</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-18"><title>CN9 pin 18: D58 PE5</title><circle cx="236" cy="646" r="6" class="pad"/><text x="249" y="650" class="lbl">D58 PE5</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-19"><title>CN9 pin 19: D69 PF1</title><circle cx="214" cy="668" r="6" class="pad"/><text x="201" y="672" text-anchor="end" class="lbl">D69 PF1</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-20"><title>CN9 pin 20: D59 PE6</title><circle cx="236" cy="668" r="6" class="pad"/><text x="249" y="672" class="lbl">D59 PE6</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-21"><title>CN9 pin 21: D68 PF0</title><circle cx="214" cy="690" r="6" class="pad"/><text x="201" y="694" text-anchor="end" class="lbl">D68 PF0</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-22"><title>CN9 pin 22: D60 PE3</title><circle cx="236" cy="690" r="6" class="pad"/><text x="249" y="694" class="lbl">D60 PE3</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-23"><title>CN9 pin 23: GND</title><circle cx="214" cy="712" r="6" class="pad"/><text x="201" y="716" text-anchor="end" class="lbl">GND</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-24"><title>CN9 pin 24: D61 PF8</title><circle cx="236" cy="712" r="6" class="pad"/><text x="249" y="716" class="lbl">D61 PF8</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-25"><title>CN9 pin 25: D67 PD0</title><circle cx="214" cy="734" r="6" class="pad"/><text x="201" y="738" text-anchor="end" class="lbl">D67 PD0</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-26"><title>CN9 pin 26: D62 PF7</title><circle cx="236" cy="734" r="6" class="pad"/><text x="249" y="738" class="lbl">D62 PF7</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-27"><title>CN9 pin 27: D66 PD1</title><circle cx="214" cy="756" r="6" class="pad"/><text x="201" y="760" text-anchor="end" class="lbl">D66 PD1</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-28"><title>CN9 pin 28: D63 PF9</title><circle cx="236" cy="756" r="6" class="pad"/><text x="249" y="760" class="lbl">D63 PF9</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-29"><title>CN9 pin 29: D65 PG0</title><circle cx="214" cy="778" r="6" class="pad"/><text x="201" y="782" text-anchor="end" class="lbl">D65 PG0</text></g>
+<g class="pin unused" data-group="none" id="p-CN9-30"><title>CN9 pin 30: D64 PG1</title><circle cx="236" cy="778" r="6" class="pad"/><text x="249" y="782" class="lbl">D64 PG1</text></g>
+<rect x="653" y="459" width="44" height="374" rx="3" class="hdr"/>
+<text x="697" y="448" text-anchor="end" class="cn">CN10</text>
+<g class="pin unused" data-group="none" id="p-CN10-1"><title>CN10 pin 1: AVDD</title><rect x="658" y="464" width="12" height="12" rx="1.5" class="pad"/><text x="651" y="474" text-anchor="end" class="lbl">AVDD</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-2"><title>CN10 pin 2: D7 PG12</title><circle cx="686" cy="470" r="6" class="pad"/><text x="699" y="474" class="lbl">D7 PG12</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-3"><title>CN10 pin 3: AGND</title><circle cx="664" cy="492" r="6" class="pad"/><text x="651" y="496" text-anchor="end" class="lbl">AGND</text></g>
+<g class="pin a1" data-group="a1" id="p-CN10-4"><title>CN10 pin 4: D6 PE9 — Axis 1 IN1</title><circle cx="686" cy="492" r="6" class="pad"/><circle cx="686" cy="492" r="8.5" class="ring"/><text x="699" y="496" class="lbl">D6 PE9</text><rect x="746.7" y="484" width="30.0" height="16" rx="8" class="pill"/><text x="761.7" y="495.5" text-anchor="middle" class="pilltxt">IN1</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-5"><title>CN10 pin 5: GND</title><circle cx="664" cy="514" r="6" class="pad"/><text x="651" y="518" text-anchor="end" class="lbl">GND</text></g>
+<g class="pin a1" data-group="a1" id="p-CN10-6"><title>CN10 pin 6: D5 PE11 — Axis 1 IN2</title><circle cx="686" cy="514" r="6" class="pad"/><circle cx="686" cy="514" r="8.5" class="ring"/><text x="699" y="518" class="lbl">D5 PE11</text><rect x="753.3" y="506" width="30.0" height="16" rx="8" class="pill"/><text x="768.3" y="517.5" text-anchor="middle" class="pilltxt">IN2</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-7"><title>CN10 pin 7: A6 PF4</title><circle cx="664" cy="536" r="6" class="pad"/><text x="651" y="540" text-anchor="end" class="lbl">A6 PF4</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-8"><title>CN10 pin 8: D4 PE14</title><circle cx="686" cy="536" r="6" class="pad"/><text x="699" y="540" class="lbl">D4 PE14</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-9"><title>CN10 pin 9: A7 PF5</title><circle cx="664" cy="558" r="6" class="pad"/><text x="651" y="562" text-anchor="end" class="lbl">A7 PF5</text></g>
+<g class="pin a1" data-group="a1" id="p-CN10-10"><title>CN10 pin 10: D3 PE13 — Axis 1 IN3</title><circle cx="686" cy="558" r="6" class="pad"/><circle cx="686" cy="558" r="8.5" class="ring"/><text x="699" y="562" class="lbl">D3 PE13</text><rect x="753.3" y="550" width="30.0" height="16" rx="8" class="pill"/><text x="768.3" y="561.5" text-anchor="middle" class="pilltxt">IN3</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-11"><title>CN10 pin 11: A8 PF6</title><circle cx="664" cy="580" r="6" class="pad"/><text x="651" y="584" text-anchor="end" class="lbl">A8 PF6</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-12"><title>CN10 pin 12: D2 PG14</title><circle cx="686" cy="580" r="6" class="pad"/><text x="699" y="584" class="lbl">D2 PG14</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-13"><title>CN10 pin 13: D26 PG6</title><circle cx="664" cy="602" r="6" class="pad"/><text x="651" y="606" text-anchor="end" class="lbl">D26 PG6</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-14"><title>CN10 pin 14: D1 PB6</title><circle cx="686" cy="602" r="6" class="pad"/><text x="699" y="606" class="lbl">D1 PB6</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-15"><title>CN10 pin 15: D27 PB2</title><circle cx="664" cy="624" r="6" class="pad"/><text x="651" y="628" text-anchor="end" class="lbl">D27 PB2</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-16"><title>CN10 pin 16: D0 PB7</title><circle cx="686" cy="624" r="6" class="pad"/><text x="699" y="628" class="lbl">D0 PB7</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-17"><title>CN10 pin 17: GND</title><circle cx="664" cy="646" r="6" class="pad"/><text x="651" y="650" text-anchor="end" class="lbl">GND</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-18"><title>CN10 pin 18: D42 PE8</title><circle cx="686" cy="646" r="6" class="pad"/><text x="699" y="650" class="lbl">D42 PE8</text></g>
+<g class="pin a3" data-group="a3" id="p-CN10-19"><title>CN10 pin 19: D28 PD13 — Axis 3 IN2</title><circle cx="664" cy="668" r="6" class="pad"/><circle cx="664" cy="668" r="8.5" class="ring"/><text x="651" y="672" text-anchor="end" class="lbl">D28 PD13</text><rect x="560.0" y="660" width="30.0" height="16" rx="8" class="pill"/><text x="575.0" y="671.5" text-anchor="middle" class="pilltxt">IN2</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-20"><title>CN10 pin 20: D41 PE7</title><circle cx="686" cy="668" r="6" class="pad"/><text x="699" y="672" class="lbl">D41 PE7</text></g>
+<g class="pin a3" data-group="a3" id="p-CN10-21"><title>CN10 pin 21: D29 PD12 — Axis 3 IN1</title><circle cx="664" cy="690" r="6" class="pad"/><circle cx="664" cy="690" r="8.5" class="ring"/><text x="651" y="694" text-anchor="end" class="lbl">D29 PD12</text><rect x="560.0" y="682" width="30.0" height="16" rx="8" class="pill"/><text x="575.0" y="693.5" text-anchor="middle" class="pilltxt">IN1</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-22"><title>CN10 pin 22: GND</title><circle cx="686" cy="690" r="6" class="pad"/><text x="699" y="694" class="lbl">GND</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-23"><title>CN10 pin 23: D30 PD11</title><circle cx="664" cy="712" r="6" class="pad"/><text x="651" y="716" text-anchor="end" class="lbl">D30 PD11</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-24"><title>CN10 pin 24: D40 PE10</title><circle cx="686" cy="712" r="6" class="pad"/><text x="699" y="716" class="lbl">D40 PE10</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-25"><title>CN10 pin 25: D31 PE2</title><circle cx="664" cy="734" r="6" class="pad"/><text x="651" y="738" text-anchor="end" class="lbl">D31 PE2</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-26"><title>CN10 pin 26: D39 PE12</title><circle cx="686" cy="734" r="6" class="pad"/><text x="699" y="738" class="lbl">D39 PE12</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-27"><title>CN10 pin 27: GND</title><circle cx="664" cy="756" r="6" class="pad"/><text x="651" y="760" text-anchor="end" class="lbl">GND</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-28"><title>CN10 pin 28: D38 PE6</title><circle cx="686" cy="756" r="6" class="pad"/><text x="699" y="760" class="lbl">D38 PE6</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-29"><title>CN10 pin 29: D32 PA0</title><circle cx="664" cy="778" r="6" class="pad"/><text x="651" y="782" text-anchor="end" class="lbl">D32 PA0</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-30"><title>CN10 pin 30: D37 PE15</title><circle cx="686" cy="778" r="6" class="pad"/><text x="699" y="782" class="lbl">D37 PE15</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-31"><title>CN10 pin 31: D33 PB0</title><circle cx="664" cy="800" r="6" class="pad"/><text x="651" y="804" text-anchor="end" class="lbl">D33 PB0</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-32"><title>CN10 pin 32: D36 PB10</title><circle cx="686" cy="800" r="6" class="pad"/><text x="699" y="804" class="lbl">D36 PB10</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-33"><title>CN10 pin 33: D34 PE0</title><circle cx="664" cy="822" r="6" class="pad"/><text x="651" y="826" text-anchor="end" class="lbl">D34 PE0</text></g>
+<g class="pin unused" data-group="none" id="p-CN10-34"><title>CN10 pin 34: D35 PB11</title><circle cx="686" cy="822" r="6" class="pad"/><text x="699" y="826" class="lbl">D35 PB11</text></g>
+<g class="pin a3" data-group="a3" id="p-CN12-23"><title>CN12 pin 23: PA8 — Axis 3 SCL (male ST morpho header)</title><rect x="860" y="379" width="20" height="52" rx="3" class="hdr"/><circle cx="870" cy="405" r="6" class="pad"/><circle cx="870" cy="405" r="8.5" class="ring"/><text x="850" y="399" text-anchor="end" class="lbl">CN12-23 PA8</text><rect x="794" y="407" width="56" height="16" rx="8" class="pill"/><text x="822" y="418.5" text-anchor="middle" class="pilltxt">SCL</text><text x="850" y="439" text-anchor="end" class="silk">male morpho header, right edge</text></g>
+</svg>
+  </div>
+
+  <div class="legend">
+    <span><b style="background:var(--a1)"></b>Axis 1</span>
+    <span><b style="background:var(--a2)"></b>Axis 2</span>
+    <span><b style="background:var(--a3)"></b>Axis 3 (planned)</span>
+    <span><b style="background:var(--pwr)"></b>Encoder supply</span>
+    <span><b style="background:var(--gnd)"></b>Ground</span>
+    <span><b style="background:var(--pad)"></b>Unused pin</span>
+  </div>
+
+  <div class="tables">
+<section class="axis a1" data-group="a1">
+  <h3><span class="swatch"></span>Axis 1</h3>
+  <p class="sub">DFRobot FIT1036 4015 · AS5600 over I2C</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Wire</th><th>Label</th><th>MCU</th><th>Header pin</th></tr></thead>
+    <tbody><tr data-pin="CN10-4"><td>Mini #1 IN1</td><td class="mono">D6</td><td class="mono">PE9 · TIM1_CH1</td><td class="mono">CN10-4</td></tr><tr data-pin="CN10-6"><td>Mini #1 IN2</td><td class="mono">D5</td><td class="mono">PE11 · TIM1_CH2</td><td class="mono">CN10-6</td></tr><tr data-pin="CN10-10"><td>Mini #1 IN3</td><td class="mono">D3</td><td class="mono">PE13 · TIM1_CH3</td><td class="mono">CN10-10</td></tr><tr data-pin="CN8-14"><td>Mini #1 EN</td><td class="mono">D49</td><td class="mono">PG2</td><td class="mono">CN8-14</td></tr><tr data-pin="CN7-4"><td>AS5600 SDA</td><td class="mono">D14</td><td class="mono">PB9 · I2C1</td><td class="mono">CN7-4</td></tr><tr data-pin="CN7-2"><td>AS5600 SCL</td><td class="mono">D15</td><td class="mono">PB8 · I2C1</td><td class="mono">CN7-2</td></tr><tr data-pin="CN8-7"><td>AS5600 VCC</td><td class="mono">3V3</td><td class="mono">3.3 V rail</td><td class="mono">CN8-7</td></tr><tr data-pin="CN8-11"><td>AS5600 + Mini #1 GND</td><td class="mono">GND</td><td class="mono">ground</td><td class="mono">CN8-11</td></tr></tbody>
+  </table></div>
+</section>
+<section class="axis a2" data-group="a2">
+  <h3><span class="swatch"></span>Axis 2</h3>
+  <p class="sub">iFlight GM5208-12 · AS5048A PWM lead</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Wire</th><th>Label</th><th>MCU</th><th>Header pin</th></tr></thead>
+    <tbody><tr data-pin="CN7-1"><td>Mini #2 IN1</td><td class="mono">D16</td><td class="mono">PC6 · TIM3_CH1</td><td class="mono">CN7-1</td></tr><tr data-pin="CN7-11"><td>Mini #2 IN2</td><td class="mono">D21</td><td class="mono">PC7 · TIM3_CH2</td><td class="mono">CN7-11</td></tr><tr data-pin="CN8-2"><td>Mini #2 IN3</td><td class="mono">D43</td><td class="mono">PC8 · TIM3_CH3</td><td class="mono">CN8-2</td></tr><tr data-pin="CN8-16"><td>Mini #2 EN</td><td class="mono">D50</td><td class="mono">PG3</td><td class="mono">CN8-16</td></tr><tr data-pin="CN7-9"><td>Encoder white (PWM)</td><td class="mono">D20</td><td class="mono">PA15 · TIM2_CH1</td><td class="mono">CN7-9</td></tr><tr data-pin="CN8-9"><td>Encoder red</td><td class="mono">5V</td><td class="mono">5 V rail</td><td class="mono">CN8-9</td></tr><tr data-pin="CN8-13"><td>Encoder black + Mini #2 GND</td><td class="mono">GND</td><td class="mono">ground</td><td class="mono">CN8-13</td></tr></tbody>
+  </table></div>
+</section>
+<section class="axis a3" data-group="a3">
+  <h3><span class="swatch"></span>Axis 3</h3>
+  <p class="sub">second FIT1036 · AS5600 over I2C (not wired yet)</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Wire</th><th>Label</th><th>MCU</th><th>Header pin</th></tr></thead>
+    <tbody><tr data-pin="CN10-21"><td>Mini #3 IN1</td><td class="mono">D29</td><td class="mono">PD12 · TIM4_CH1</td><td class="mono">CN10-21</td></tr><tr data-pin="CN10-19"><td>Mini #3 IN2</td><td class="mono">D28</td><td class="mono">PD13 · TIM4_CH2</td><td class="mono">CN10-19</td></tr><tr data-pin="CN7-16"><td>Mini #3 IN3</td><td class="mono">D10</td><td class="mono">PD14 · TIM4_CH3</td><td class="mono">CN7-16</td></tr><tr data-pin="CN9-8"><td>Mini #3 EN</td><td class="mono">D54</td><td class="mono">PD4</td><td class="mono">CN9-8</td></tr><tr data-pin="CN8-4"><td>AS5600 SDA</td><td class="mono">D44</td><td class="mono">PC9 · I2C3</td><td class="mono">CN8-4</td></tr><tr data-pin="CN12-23"><td>AS5600 SCL</td><td class="mono">—</td><td class="mono">PA8 · I2C3</td><td class="mono">CN12-23 (morpho)</td></tr><tr data-pin="CN8-7"><td>AS5600 VCC</td><td class="mono">3V3</td><td class="mono">shared with axis 1</td><td class="mono">CN8-7</td></tr><tr data-pin="CN7-8"><td>AS5600 + Mini #3 GND</td><td class="mono">GND</td><td class="mono">ground</td><td class="mono">CN7-8</td></tr></tbody>
+  </table></div>
+</section>
+  </div>
+
+  <section class="notes">
+    <h2>Before powering up</h2>
+    <ul>
+      <li>Each Mini's power input goes to the 12 V motor supply, never to the Nucleo. Motor phases go to that Mini's three outputs.</li>
+      <li>Fit a 10 kΩ pull-down from each Mini EN to GND so the drivers stay off during reset.</li>
+      <li>Tie every Mini ground and encoder ground to the Nucleo GND. Any GND pin works; the tags show a convenient one per axis.</li>
+      <li>The AS5600 encoders run on 3V3. The GM5208's AS5048A runs on 5 V; its PWM pin PA15 is 5 V tolerant.</li>
+      <li class="warnli">CN9-15 (D71) is wired to PE9, the same pin as axis 1 IN1 on CN10-4. Leave it unconnected.</li>
+      <li>Axis 3's SCL (PA8) is only on the male ST morpho header CN12, pin 23, on the right board edge.</li>
+    </ul>
+  </section>
+
+  <footer>Pin positions and names: ST UM2407 Rev 6 (STM32H7 Nucleo-144, MB1364), Figure 16 and Tables 18–22. Pin functions per axis: <span class="mono">include/board_config.h</span> and <span class="mono">WIRING.md</span>.</footer>
+</div>
+
+<script>
+(() => {
+  const svg = document.querySelector('.diagram svg');
+  const chips = [...document.querySelectorAll('.chip')];
+  const pins = [...svg.querySelectorAll('.pin')];
+  function show(group) {
+    chips.forEach(c => c.setAttribute('aria-pressed', String(c.dataset.group === group)));
+    svg.classList.toggle('filtered', group !== 'all');
+    pins.forEach(p => p.classList.toggle('on', group === 'all' || p.dataset.group === group ||
+      (p.dataset.group === 'pwr' || p.dataset.group === 'gnd')));
+    document.querySelectorAll('.axis').forEach(s => s.style.opacity = group === 'all' || s.dataset.group === group ? '' : '.45');
+  }
+  chips.forEach(c => c.addEventListener('click', () => show(c.dataset.group)));
+  document.querySelectorAll('tbody tr').forEach(tr => {
+    const pin = document.getElementById('p-' + tr.dataset.pin);
+    if (!pin) return;
+    tr.addEventListener('mouseenter', () => pin.classList.add('hot'));
+    tr.addEventListener('mouseleave', () => pin.classList.remove('hot'));
+  });
+})();
+</script>
+
+</body>
+</html>

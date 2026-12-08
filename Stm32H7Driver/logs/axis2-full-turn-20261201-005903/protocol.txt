@@ -1,0 +1,63 @@
+EVENT FAULT 1 ESTOP
+EVENT FAULT 2 ESTOP
+EVENT FAULT 3 ESTOP
+OK ESTOP
+> INFO
+INFO THREE_AXIS_FOC version=13 board=NUCLEO_H753ZI encoders=AS5600_I2C,AS5048_PWM,AS5600_I2C continuous_voltage=6.00 feed_forward=1 target_extrapolate_ms=100 targets_skip=1 pos_query=1 i2c_hz_cmd=1 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=3.00 telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_voltage=8.00 max_reference_speed=80.00 high_voltage=6.00 high_max_ms=2000 cooldown_ms=5000 hold_motion_guard_optout=1 saved_calibration=1
+> DIAG 2
+DIAG 2 encoder=AS5048_PWM pin_level=0 timer=1 timer_clock_hz=240000000
+DIAG 2 sample=1 frames=1101834 bad_frames=0 period_us=899.51 high_us=678.14 duty=0.75389 counts=3089.3 angle_deg=271.52 age_us=63 last_bad_period_us=0.00 last_bad_high_us=0.00
+DIAG 2 sample=2 frames=1101837 bad_frames=0 period_us=900.23 high_us=678.63 duty=0.75385 counts=3089.1 angle_deg=271.50 age_us=362 last_bad_period_us=0.00 last_bad_high_us=0.00
+DIAG 2 sample=3 frames=1101840 bad_frames=0 period_us=899.94 high_us=678.39 duty=0.75382 counts=3089.0 angle_deg=271.49 age_us=662 last_bad_period_us=0.00 last_bad_high_us=0.00
+OK DIAG 2
+> CLEARSTOP
+OK CLEARSTOP
+> ALLOWWEAK 2 OFF
+OK ALLOWWEAK 2 OFF
+> CLEAR 2
+OK CLEAR 2
+> CONFIG 2 12 7
+OK CONFIG 2
+> POWER 2 FULL
+OK POWER 2 FULL
+> LIMIT 2 6 5 1
+OK LIMIT 2
+> PID 2 VEL 0.3 5 0 1000
+OK PID 2 VEL
+> PID 2 POS 30 0 0 0
+OK PID 2 POS
+> FILTER 2 0.02
+OK FILTER 2
+> SENSOR_DT 2 0.005
+OK SENSOR_DT 2 seconds=0.005000
+> FFGAIN 2 1
+OK FFGAIN 2 1.000
+> MODE 2 POS
+OK MODE 2
+> LOAD_CAL 2
+OK LOAD_CAL 2
+> GUARD 2 0.26 2
+OK GUARD 2 travel_rad=0.260 measured_speed_rad_s=2.000
+> TEST 2 SINE 0.087266 2000 0.5
+OK TEST 2 STARTED profile=SINE duration_ms=2000 start=-0.000128 travel_limit=0.260 speed_limit=2.000
+EVENT TEST 2 DONE
+> ZERO 2
+OK ZERO 2
+> STREAM 2 25 35000
+OK STREAM 2 STARTED hz=25 duration_ms=35000
+> ENABLE 2
+OK ENABLE 2
+Aborted: RuntimeError: Speed or tracking guard: -105.5 deg/s, error 25.3 deg.
+EVENT FAULT 1 ESTOP
+EVENT FAULT 2 ESTOP
+EVENT FAULT 3 ESTOP
+OK ESTOP
+> STREAM OFF
+OK STREAM OFF
+> DIAG 2
+DIAG 2 encoder=AS5048_PWM pin_level=1 timer=1 timer_clock_hz=240000000
+DIAG 2 sample=1 frames=1113282 bad_frames=0 period_us=899.89 high_us=709.83 duty=0.78879 counts=3233.0 angle_deg=284.15 age_us=740 last_bad_period_us=0.00 last_bad_high_us=0.00
+DIAG 2 sample=2 frames=1113286 bad_frames=0 period_us=900.01 high_us=702.48 duty=0.78052 counts=3199.0 angle_deg=281.16 age_us=141 last_bad_period_us=0.00 last_bad_high_us=0.00
+DIAG 2 sample=3 frames=1113289 bad_frames=0 period_us=899.86 high_us=698.22 duty=0.77592 counts=3180.0 angle_deg=279.49 age_us=441 last_bad_period_us=0.00 last_bad_high_us=0.00
+OK DIAG 2
+Axis 2 peak commanded Vq: 5.44 V. 0.0% of samples within 2% of the voltage cap.

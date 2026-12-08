@@ -1,9 +1,17 @@
-"""Master-side USB API for the STM32H7 gimbal controller."""
+"""USB API for the three-axis Teensy 4.1 gimbal (firmware 18).
+
+GimbalDriver owns the serial session: setup, enable, targets, feedback and
+ESTOP. For az/el pointing with smoothing and guards, use gimbal_pointing.
+"""
 from queue import Empty, Queue
 from threading import RLock
 from time import monotonic
 
+from motor_profiles import AXIS_PROFILES, SUPPLY_V, setup_kwargs
 from usb_control import MotorLink, targets_command
+
+
+FIRMWARE_VERSION = 18     # oldest firmware this API supports (ZERO axis position)
 
 
 class DriverError(RuntimeError):
@@ -56,18 +64,23 @@ class GimbalDriver:
                     self._link.send('ESTOP')
                 raise
 
-    def setup_axis(self, axis=1, *, supply=12, pole_pairs=11, volts=6, speed=8,
+    def setup_axis(self, axis=1, *, supply=SUPPLY_V, pole_pairs=11, volts=6, speed=8,
                    alignment=1, power='FULL', allow_weak=False, mode='POS', enable=False,
-                   velocity_pi=(.4, 8), position_p=60, ff_gain=1, i2c_hz=None,
-                   recalibrate=False):
+                   velocity_pi=(.4, 8), position_p=60, ff_gain=1, brake=0, filter=0.02, i2c_hz=None,
+                   recalibrate=False, home=0.0):
         """Configure and calibrate one axis while all axes are disabled.
 
-        Default gains were bench-tuned on a bare 4015 rotor (firmware 12,
-        400 kHz encoder bus). Retune with the camera payload mounted.
-        volts=6 is the firmware's continuous ceiling and matches DFRobot's
-        FIT1036 example. It needs power='FULL' (full-supply PWM, the SimpleFOC
-        default) and a supply of at least ~10.4 V. speed=8 rad/s (~460 deg/s)
-        caps position moves; the motor tracked 25 rad/s on 2.4 V.
+        home (rad) is what the axis reads where it is now (firmware 18+), e.g.
+        pi/2 for a joint that rests at 90 deg.
+
+        Prefer setup_rig() or setup_motor(): the defaults here are a bare
+        FIT1036 (11 pole pairs, 6 V, velocity PI 0.4/8, position P 60), not
+        the rig's tuned profiles. supply must be the real motor supply (20 V):
+        the firmware turns voltages into PWM duty with it, caps included.
+        speed (rad/s) caps position moves.
+        brake (rad/s^2, 0 = off, firmware 14+) caps the speed setpoint at
+        sqrt(2*brake*|error|) so large steps slow down in time to stop.
+        filter is the velocity low-pass time constant in seconds.
         """
         if axis not in (1, 2, 3) or mode not in ('POS', 'VEL') or power not in ('FULL', 'HALF'):
             raise ValueError('Choose axis 1..3, mode POS or VEL and power FULL or HALF')
@@ -79,8 +92,8 @@ class GimbalDriver:
         lines += [f'CLEAR {axis}', f'LIMIT {axis} 1 0.5 1', f'CONFIG {axis} {supply} {pole_pairs}',
                   f'POWER {axis} {power}', f'LIMIT {axis} {volts} {speed} {alignment}',
                   f'PID {axis} VEL {p} {i} 0 1000', f'PID {axis} POS {position_p} 0 0 0',
-                  f'FILTER {axis} 0.02', f'SENSOR_DT {axis} 0.005', f'FFGAIN {axis} {ff_gain}',
-                  f'MODE {axis} {mode}']
+                  f'FILTER {axis} {filter}', f'SENSOR_DT {axis} 0.005', f'FFGAIN {axis} {ff_gain}',
+                  f'BRAKE {axis} {brake}', f'MODE {axis} {mode}']
         with self._lock:
             try:
                 for line in lines:
@@ -97,13 +110,42 @@ class GimbalDriver:
                     self.command(f'CAL {axis}')
                     self._wait(f'EVENT CAL {axis} DONE', timeout=7)
                     self.command(f'SAVE_CAL {axis}')
-                self.command(f'ZERO {axis}')
+                self.command(f'ZERO {axis} {float(home):.7g}' if home else f'ZERO {axis}')
                 if enable:
                     self.enable(axis)
             except BaseException:
                 if self._link.failure is None:
                     self._link.send('ESTOP')
                 raise
+
+    def setup_motor(self, axis, profile, **overrides):
+        """setup_axis() with a motor_profiles entry, e.g. setup_motor(2, 'gm5208').
+
+        The profile's home_deg (e.g. 90 for the counterweighted first joint)
+        becomes what the axis reads where it is now; home=... overrides it.
+        """
+        return self.setup_axis(axis, **setup_kwargs(profile, **overrides))
+
+    def setup_rig(self, home=None, enable=False):
+        """Set up all three axes of the rig with their AXIS_PROFILES, each
+        reading its rest angle (motor_profiles.AXIS_HOME_DEG: 0, 90, 45)
+        unless home=(rad, rad, rad) says otherwise. Start with the rig at rest.
+        Checks the firmware version first."""
+        version = self.info().get('version', 0)
+        if version < FIRMWARE_VERSION:
+            raise DriverError(f'firmware {version} is too old: flash firmware {FIRMWARE_VERSION}+ '
+                              '(.\build.ps1 -Board teensy41 -Flash)')
+        for axis in (1, 2, 3):
+            extra = {} if home is None else {'home': home[axis - 1]}
+            self.setup_motor(axis, AXIS_PROFILES[axis], enable=enable, **extra)
+
+    def info(self):
+        """The board's INFO fields, e.g. {'version': 18, 'board': 'TEENSY41',
+        'continuous_voltage': '10,11.5,6', ...}; version is an int."""
+        fields = self.command('INFO', expected='INFO').split()[2:]
+        info = dict(f.split('=', 1) for f in fields if '=' in f)
+        info['version'] = int(info.get('version', 0))
+        return info
 
     def enable(self, axis):
         return self.command(f'ENABLE {axis}')

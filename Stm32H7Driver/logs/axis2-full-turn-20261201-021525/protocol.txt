@@ -1,0 +1,6 @@
+> ESTOP (startup retry)
+> ESTOP (startup retry)
+> ESTOP (startup retry)
+> ESTOP (startup retry)
+> ESTOP (startup retry)
+Aborted: TimeoutError: No STM32 reply to ESTOP on COM4. Check the ST-LINK connection and Nucleo power.

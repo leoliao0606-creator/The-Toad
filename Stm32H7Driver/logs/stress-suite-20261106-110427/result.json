@@ -1,0 +1,2023 @@
+{
+  "outcome": "completed",
+  "plan": {
+    "settings": {
+      "port": "COM4",
+      "axis": 1,
+      "supply": 12.0,
+      "poles": 11,
+      "max_voltage": 3.0,
+      "max_rpm": 120.0,
+      "angle_deg": 30.0,
+      "repeats": 3,
+      "allow_weak": true,
+      "quick": false,
+      "tests": "pid,rpm,position,snap,sine",
+      "manual_hold": true,
+      "hold_ms": 15000,
+      "hold_burst": false,
+      "confirm_extended": false,
+      "output": ""
+    },
+    "voltage_levels": [
+      1.0,
+      1.5,
+      2.0,
+      2.5,
+      3.0
+    ],
+    "rpm_targets": [
+      5.0,
+      10.0,
+      20.0,
+      40.0,
+      60.0,
+      90.0,
+      120.0
+    ],
+    "extended_confirmation_required": false,
+    "drive_mode": "HALF",
+    "torque_measurement": "unavailable_without_measured_force_and_lever_arm",
+    "inertia_measurement": "unavailable_without_known_torque_or_added_inertia_experiment",
+    "position_measurement": "relative_to_the_same_AS5600_not_independent_absolute_accuracy"
+  },
+  "tests": [
+    {
+      "stage": "pid_velocity_0.2_0.5",
+      "profile": "REV",
+      "amplitude": 2.0,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 2.0,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.5,
+        "peak_q_voltage_V": 0.43703,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 26.14587855817071,
+        "max_loop_us": 152,
+        "position_span_deg": 206.10351862776704,
+        "peak_acceleration_rad_s2_100ms": 37.201,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 19.098593171027442,
+            "mean_rpm": 18.12172976607741,
+            "rms_error_rpm": 3.5240155496924235,
+            "ripple_pp_rpm": 13.688534683470499,
+            "rise_90_ms": 20,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -19.098593171027442,
+            "mean_rpm": -17.031150703098373,
+            "rms_error_rpm": 4.052979547707813,
+            "ripple_pp_rpm": 13.283071550449584,
+            "rise_90_ms": 500,
+            "tracking_pass": true
+          }
+        ],
+        "tracking_pass": true,
+        "score": 0.19836526778565383,
+        "braking_final_rpm": 0.036852645382814554
+      }
+    },
+    {
+      "stage": "pid_velocity_0.2_1.0",
+      "profile": "REV",
+      "amplitude": 2.0,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 2.0,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.5,
+        "peak_q_voltage_V": 0.45271,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 26.491372108634597,
+        "max_loop_us": 147,
+        "position_span_deg": 225.08790221163173,
+        "peak_acceleration_rad_s2_100ms": 25.930799999999998,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 19.098593171027442,
+            "mean_rpm": 19.196745122052512,
+            "rms_error_rpm": 3.240068867856548,
+            "ripple_pp_rpm": 12.958681945439684,
+            "rise_90_ms": 160,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -19.098593171027442,
+            "mean_rpm": -18.816350538999018,
+            "rms_error_rpm": 3.382027797964252,
+            "ripple_pp_rpm": 13.180130133257746,
+            "rise_90_ms": 400,
+            "tracking_pass": true
+          }
+        ],
+        "tracking_pass": true,
+        "score": 0.1733660853058674,
+        "braking_final_rpm": -0.06257463066555431
+      }
+    },
+    {
+      "stage": "pid_velocity_0.3_0.5",
+      "profile": "REV",
+      "amplitude": 2.0,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 2.0,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.5,
+        "peak_q_voltage_V": 0.44522,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 24.800955627066962,
+        "max_loop_us": 147,
+        "position_span_deg": 209.09178000827185,
+        "peak_acceleration_rad_s2_100ms": 29.4163,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 19.098593171027442,
+            "mean_rpm": 18.04618989079466,
+            "rms_error_rpm": 2.7702054635232516,
+            "ripple_pp_rpm": 10.865380640929223,
+            "rise_90_ms": 140,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -19.098593171027442,
+            "mean_rpm": -16.623010474172624,
+            "rms_error_rpm": 3.6983350300370255,
+            "ripple_pp_rpm": 11.322028003648489,
+            "rise_90_ms": 880,
+            "tracking_pass": true
+          }
+        ],
+        "tracking_pass": true,
+        "score": 0.16934599411680884,
+        "braking_final_rpm": -1.2200830669820146
+      }
+    },
+    {
+      "stage": "pid_velocity_0.2_2.0",
+      "profile": "REV",
+      "amplitude": 2.0,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 2.0,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.5,
+        "peak_q_voltage_V": 0.46681,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 26.208235464874118,
+        "max_loop_us": 147,
+        "position_span_deg": 232.99804293964888,
+        "peak_acceleration_rad_s2_100ms": 29.1596,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 19.098593171027442,
+            "mean_rpm": 19.01880715162503,
+            "rms_error_rpm": 3.208612861025234,
+            "ripple_pp_rpm": 11.796150579119244,
+            "rise_90_ms": 180,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -19.098593171027442,
+            "mean_rpm": -18.949365654713443,
+            "rms_error_rpm": 3.4657296182976722,
+            "ripple_pp_rpm": 12.810190383534948,
+            "rise_90_ms": 160,
+            "tracking_pass": true
+          }
+        ],
+        "tracking_pass": true,
+        "score": 0.1747338775048594,
+        "braking_final_rpm": -0.050359170473365154
+      }
+    },
+    {
+      "stage": "pid_position_8.0",
+      "profile": "STEP",
+      "amplitude": 0.08726646259971647,
+      "duration_ms": 4000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 0.5,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 200,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.0,
+        "peak_q_voltage_V": 0.26603,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 1.9372657983031685,
+        "max_loop_us": 147,
+        "position_span_deg": 4.570312444420037,
+        "peak_acceleration_rad_s2_100ms": 2.2927,
+        "unstable": false,
+        "moves": [
+          {
+            "target_deg": 4.999973494988642,
+            "step_deg": 4.999973494988642,
+            "terminal_mean_error_deg": -0.8300566902014709,
+            "terminal_rms_error_deg": 0.8536204978035662,
+            "overshoot_deg": 0.0,
+            "settling_s": null
+          },
+          {
+            "target_deg": 0.0,
+            "step_deg": -4.999973494988642,
+            "terminal_mean_error_deg": 1.2939615183257276,
+            "terminal_rms_error_deg": 1.2972096197476004,
+            "overshoot_deg": 0.0,
+            "settling_s": null
+          }
+        ],
+        "terminal_error_deg": 1.2939615183257276,
+        "overshoot_deg": 0.0,
+        "settling_s": null,
+        "all_moves_settled": false,
+        "tracking_pass": false,
+        "score": 4.293961518325728
+      }
+    },
+    {
+      "stage": "pid_position_12.0",
+      "profile": "STEP",
+      "amplitude": 0.08726646259971647,
+      "duration_ms": 4000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 0.5,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 200,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.0,
+        "peak_q_voltage_V": 0.2679,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 5.766247250196606,
+        "max_loop_us": 147,
+        "position_span_deg": 5.976580056789129,
+        "peak_acceleration_rad_s2_100ms": 5.0989,
+        "unstable": false,
+        "moves": [
+          {
+            "target_deg": 5.08786522076171,
+            "step_deg": 4.999973494988643,
+            "terminal_mean_error_deg": 0.7324628790975204,
+            "terminal_rms_error_deg": 0.7333737428778271,
+            "overshoot_deg": 0.800823110254351,
+            "settling_s": null
+          },
+          {
+            "target_deg": 0.08789172577306828,
+            "step_deg": -4.999973494988643,
+            "terminal_mean_error_deg": 0.2539094300110862,
+            "terminal_rms_error_deg": 0.2587462347188677,
+            "overshoot_deg": 0.0,
+            "settling_s": 1.02
+          }
+        ],
+        "terminal_error_deg": 0.7324628790975204,
+        "overshoot_deg": 0.800823110254351,
+        "settling_s": 1.02,
+        "all_moves_settled": false,
+        "tracking_pass": false,
+        "score": 1.9927098121738256
+      }
+    },
+    {
+      "stage": "pid_position_20.0",
+      "profile": "STEP",
+      "amplitude": 0.08726646259971647,
+      "duration_ms": 4000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 0.5,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 200,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.0,
+        "peak_q_voltage_V": 0.26411,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 6.045086710493607,
+        "max_loop_us": 147,
+        "position_span_deg": 5.537121427923788,
+        "peak_acceleration_rad_s2_100ms": 5.8477,
+        "unstable": false,
+        "moves": [
+          {
+            "target_deg": 4.999973494988642,
+            "step_deg": 4.999973494988642,
+            "terminal_mean_error_deg": 0.37113022869712925,
+            "terminal_rms_error_deg": 0.3721566944402206,
+            "overshoot_deg": 0.44925620716207854,
+            "settling_s": 0.8
+          },
+          {
+            "target_deg": 0.0,
+            "step_deg": -4.999973494988642,
+            "terminal_mean_error_deg": 0.10742322038930567,
+            "terminal_rms_error_deg": 0.11718896769742436,
+            "overshoot_deg": 0.0,
+            "settling_s": 0.6
+          }
+        ],
+        "terminal_error_deg": 0.37113022869712925,
+        "overshoot_deg": 0.44925620716207854,
+        "settling_s": 0.8,
+        "all_moves_settled": true,
+        "tracking_pass": true,
+        "score": 1.3059070908457528
+      }
+    },
+    {
+      "stage": "pid_position_28.0",
+      "profile": "STEP",
+      "amplitude": 0.08726646259971647,
+      "duration_ms": 4000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 0.5,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 200,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.0,
+        "peak_q_voltage_V": 0.2575,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 5.384370879741911,
+        "max_loop_us": 147,
+        "position_span_deg": 5.4492297021507206,
+        "peak_acceleration_rad_s2_100ms": 4.871299999999999,
+        "unstable": false,
+        "moves": [
+          {
+            "target_deg": 5.08786522076171,
+            "step_deg": 4.999973494988643,
+            "terminal_mean_error_deg": 0.26858988196188255,
+            "terminal_rms_error_deg": 0.2693433615839893,
+            "overshoot_deg": 0.36136448138900984,
+            "settling_s": 0.76
+          },
+          {
+            "target_deg": 0.08789172577306828,
+            "step_deg": -4.999973494988643,
+            "terminal_mean_error_deg": 0.024414368270296746,
+            "terminal_rms_error_deg": 0.04632300682096987,
+            "overshoot_deg": 0.08789172577306828,
+            "settling_s": 0.5
+          }
+        ],
+        "terminal_error_deg": 0.26858988196188255,
+        "overshoot_deg": 0.36136448138900984,
+        "settling_s": 0.76,
+        "all_moves_settled": true,
+        "tracking_pass": true,
+        "score": 1.1369992263785855
+      }
+    },
+    {
+      "stage": "pid_independent_negative_confirmation",
+      "profile": "STEP",
+      "amplitude": -0.08726646259971647,
+      "duration_ms": 4000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 0.5,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 200,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.0,
+        "peak_q_voltage_V": 0.23169,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 2.1628201836530025,
+        "max_loop_us": 147,
+        "position_span_deg": 5.009771073285379,
+        "peak_acceleration_rad_s2_100ms": 2.3857999999999997,
+        "unstable": false,
+        "moves": [
+          {
+            "target_deg": -5.08786522076171,
+            "step_deg": -4.999973494988643,
+            "terminal_mean_error_deg": 0.10739138940068763,
+            "terminal_rms_error_deg": 0.11510676472804993,
+            "overshoot_deg": 0.0,
+            "settling_s": 0.76
+          },
+          {
+            "target_deg": -0.08789172577306828,
+            "step_deg": 4.999973494988643,
+            "terminal_mean_error_deg": -0.3613326504003918,
+            "terminal_rms_error_deg": 0.3682606206630452,
+            "overshoot_deg": 0.0,
+            "settling_s": 1.44
+          }
+        ],
+        "terminal_error_deg": 0.3613326504003918,
+        "overshoot_deg": 0.0,
+        "settling_s": 1.44,
+        "all_moves_settled": true,
+        "tracking_pass": true,
+        "score": 1.8013326504003917
+      }
+    },
+    {
+      "stage": "pid_low_speed_characterization",
+      "profile": "REV",
+      "amplitude": 0.8,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 0.8,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.5,
+        "peak_q_voltage_V": 0.35842,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 13.457823677964488,
+        "max_loop_us": 152,
+        "position_span_deg": 70.75192251484775,
+        "peak_acceleration_rad_s2_100ms": 9.9118,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 7.639437268410977,
+            "mean_rpm": 6.771452308840261,
+            "rms_error_rpm": 2.7297467412234666,
+            "ripple_pp_rpm": 10.33186144069657,
+            "rise_90_ms": 460,
+            "tracking_pass": false
+          },
+          {
+            "target_rpm": -7.639437268410977,
+            "mean_rpm": -5.189588279423673,
+            "rms_error_rpm": 3.7977018928893282,
+            "ripple_pp_rpm": 12.31725569379073,
+            "rise_90_ms": 1200,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.42722051407528094,
+        "braking_final_rpm": -0.11146320946475036
+      }
+    },
+    {
+      "stage": "position_0_1",
+      "profile": "STEP",
+      "amplitude": 0.5235987755982988,
+      "duration_ms": 4000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 4,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 200,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3,
+        "peak_q_voltage_V": 0.79582,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 32.00360806965654,
+        "max_loop_us": 149,
+        "position_span_deg": 30.67381122434424,
+        "peak_acceleration_rad_s2_100ms": 33.586499999999994,
+        "unstable": false,
+        "moves": [
+          {
+            "target_deg": 30.087904583043457,
+            "step_deg": 30.000012857270388,
+            "terminal_mean_error_deg": 0.356411579559993,
+            "terminal_rms_error_deg": 0.3589778309155108,
+            "overshoot_deg": 0.49801491552771343,
+            "settling_s": 0.2
+          },
+          {
+            "target_deg": 0.08789172577306828,
+            "step_deg": -30.000012857270388,
+            "terminal_mean_error_deg": -0.08789172577306828,
+            "terminal_rms_error_deg": 0.08789172577306828,
+            "overshoot_deg": 0.17578345154613656,
+            "settling_s": 0.2
+          }
+        ],
+        "terminal_error_deg": 0.356411579559993,
+        "overshoot_deg": 0.49801491552771343,
+        "settling_s": 0.2,
+        "all_moves_settled": true,
+        "tracking_pass": true,
+        "score": 0.705816054218307
+      }
+    },
+    {
+      "stage": "position_0_-1",
+      "profile": "STEP",
+      "amplitude": -0.5235987755982988,
+      "duration_ms": 4000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 4,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 200,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3,
+        "peak_q_voltage_V": 0.76439,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 32.95844223524206,
+        "max_loop_us": 147,
+        "position_span_deg": 30.498027772798107,
+        "peak_acceleration_rad_s2_100ms": 34.6736,
+        "unstable": false,
+        "moves": [
+          {
+            "target_deg": -30.000012857270395,
+            "step_deg": -30.000012857270395,
+            "terminal_mean_error_deg": -0.29293422205721603,
+            "terminal_rms_error_deg": 0.29584981869356447,
+            "overshoot_deg": 0.4101231897546431,
+            "settling_s": 0.22
+          },
+          {
+            "target_deg": 0.0,
+            "step_deg": 30.000012857270395,
+            "terminal_mean_error_deg": -0.024414368270296746,
+            "terminal_rms_error_deg": 0.04632300682096987,
+            "overshoot_deg": 0.0,
+            "settling_s": 0.2
+          }
+        ],
+        "terminal_error_deg": 0.29293422205721603,
+        "overshoot_deg": 0.4101231897546431,
+        "settling_s": 0.22,
+        "all_moves_settled": true,
+        "tracking_pass": true,
+        "score": 0.635971178983609
+      }
+    },
+    {
+      "stage": "position_1_1",
+      "profile": "STEP",
+      "amplitude": 0.5235987755982988,
+      "duration_ms": 4000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 4,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 200,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3,
+        "peak_q_voltage_V": 0.85273,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 32.87039772072362,
+        "max_loop_us": 147,
+        "position_span_deg": 30.761702950117304,
+        "peak_acceleration_rad_s2_100ms": 34.2602,
+        "unstable": false,
+        "moves": [
+          {
+            "target_deg": 30.000012857270395,
+            "step_deg": 30.000012857270395,
+            "terminal_mean_error_deg": 0.40524031610058225,
+            "terminal_rms_error_deg": 0.40994920303357385,
+            "overshoot_deg": 0.5859066413007774,
+            "settling_s": 0.2
+          },
+          {
+            "target_deg": 0.0,
+            "step_deg": -30.000012857270395,
+            "terminal_mean_error_deg": -0.08300885211900894,
+            "terminal_rms_error_deg": 0.09030016418343524,
+            "overshoot_deg": 0.17578345154613656,
+            "settling_s": 0.18
+          }
+        ],
+        "terminal_error_deg": 0.40524031610058225,
+        "overshoot_deg": 0.5859066413007774,
+        "settling_s": 0.2,
+        "all_moves_settled": true,
+        "tracking_pass": true,
+        "score": 0.7810123084908154
+      }
+    },
+    {
+      "stage": "position_1_-1",
+      "profile": "STEP",
+      "amplitude": -0.5235987755982988,
+      "duration_ms": 4000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 4,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 200,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3,
+        "peak_q_voltage_V": 0.84322,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 32.166328083473694,
+        "max_loop_us": 147,
+        "position_span_deg": 30.410136047025038,
+        "peak_acceleration_rad_s2_100ms": 34.0203,
+        "unstable": false,
+        "moves": [
+          {
+            "target_deg": -30.000012857270395,
+            "step_deg": -30.000012857270395,
+            "terminal_mean_error_deg": -0.24898835917068124,
+            "terminal_rms_error_deg": 0.25283678899114,
+            "overshoot_deg": 0.4101231897546431,
+            "settling_s": 0.22
+          },
+          {
+            "target_deg": 0.0,
+            "step_deg": 30.000012857270395,
+            "terminal_mean_error_deg": -0.024414368270296746,
+            "terminal_rms_error_deg": 0.04632300682096987,
+            "overshoot_deg": 0.0,
+            "settling_s": 0.2
+          }
+        ],
+        "terminal_error_deg": 0.24898835917068124,
+        "overshoot_deg": 0.4101231897546431,
+        "settling_s": 0.22,
+        "all_moves_settled": true,
+        "tracking_pass": true,
+        "score": 0.5920253160970742
+      }
+    },
+    {
+      "stage": "position_2_1",
+      "profile": "STEP",
+      "amplitude": 0.5235987755982988,
+      "duration_ms": 4000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 4,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 200,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3,
+        "peak_q_voltage_V": 0.85307,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 33.69402455122418,
+        "max_loop_us": 147,
+        "position_span_deg": 30.849594675890376,
+        "peak_acceleration_rad_s2_100ms": 35.2403,
+        "unstable": false,
+        "moves": [
+          {
+            "target_deg": 30.000012857270395,
+            "step_deg": 30.000012857270395,
+            "terminal_mean_error_deg": 0.4296546843708792,
+            "terminal_rms_error_deg": 0.43219978444351215,
+            "overshoot_deg": 0.6737983670738477,
+            "settling_s": 0.2
+          },
+          {
+            "target_deg": 0.0,
+            "step_deg": -30.000012857270395,
+            "terminal_mean_error_deg": -0.09277459942712762,
+            "terminal_rms_error_deg": 0.09493391404513778,
+            "overshoot_deg": 0.17578345154613656,
+            "settling_s": 0.18
+          }
+        ],
+        "terminal_error_deg": 0.4296546843708792,
+        "overshoot_deg": 0.6737983670738477,
+        "settling_s": 0.2,
+        "all_moves_settled": true,
+        "tracking_pass": true,
+        "score": 0.8317941944930336
+      }
+    },
+    {
+      "stage": "position_2_-1",
+      "profile": "STEP",
+      "amplitude": -0.5235987755982988,
+      "duration_ms": 4000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 4,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 200,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3,
+        "peak_q_voltage_V": 0.85799,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 32.62478981254421,
+        "max_loop_us": 147,
+        "position_span_deg": 30.410136047025038,
+        "peak_acceleration_rad_s2_100ms": 33.897499999999994,
+        "unstable": false,
+        "moves": [
+          {
+            "target_deg": -29.912121131497322,
+            "step_deg": -30.000012857270395,
+            "terminal_mean_error_deg": -0.25387123282474533,
+            "terminal_rms_error_deg": 0.2564873882723287,
+            "overshoot_deg": 0.4101231897546431,
+            "settling_s": 0.22
+          },
+          {
+            "target_deg": 0.08789172577306828,
+            "step_deg": 30.000012857270395,
+            "terminal_mean_error_deg": -0.039062989232474796,
+            "terminal_rms_error_deg": 0.05859448384871218,
+            "overshoot_deg": 0.0,
+            "settling_s": 0.2
+          }
+        ],
+        "terminal_error_deg": 0.25387123282474533,
+        "overshoot_deg": 0.4101231897546431,
+        "settling_s": 0.22,
+        "all_moves_settled": true,
+        "tracking_pass": true,
+        "score": 0.5969081897511382
+      }
+    },
+    {
+      "stage": "rotation_snap",
+      "profile": "SNAP",
+      "amplitude": 0.5235987755982988,
+      "duration_ms": 4000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 6,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 200,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3,
+        "peak_q_voltage_V": 1.2257,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 49.49400420271761,
+        "max_loop_us": 147,
+        "position_span_deg": 61.435514174461545,
+        "peak_acceleration_rad_s2_100ms": 51.608799999999995,
+        "unstable": false,
+        "moves": [
+          {
+            "target_deg": 30.000012857270395,
+            "step_deg": 30.000012857270395,
+            "terminal_mean_error_deg": 0.4980149155277071,
+            "terminal_rms_error_deg": 0.4980149155277071,
+            "overshoot_deg": 0.6737983670738477,
+            "settling_s": 0.16
+          },
+          {
+            "target_deg": -30.000012857270395,
+            "step_deg": -60.00002571454079,
+            "terminal_mean_error_deg": -0.6664740565927579,
+            "terminal_rms_error_deg": 0.6678811731528487,
+            "overshoot_deg": 0.7616900928469117,
+            "settling_s": 0.24
+          },
+          {
+            "target_deg": 0.0,
+            "step_deg": 30.000012857270395,
+            "terminal_mean_error_deg": -0.13183758865960243,
+            "terminal_rms_error_deg": 0.1389690204629096,
+            "overshoot_deg": 0.0,
+            "settling_s": 0.18
+          }
+        ],
+        "terminal_error_deg": 0.6664740565927579,
+        "overshoot_deg": 0.7616900928469117,
+        "settling_s": 0.24,
+        "all_moves_settled": true,
+        "tracking_pass": true,
+        "score": 1.1349810844468315
+      }
+    },
+    {
+      "stage": "gimbal_sine_0.25Hz",
+      "profile": "SINE",
+      "amplitude": 0.17453292519943295,
+      "duration_ms": 6000,
+      "frequency_hz": 0.25,
+      "reference_speed_rad_s": 6,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3,
+        "peak_q_voltage_V": 0.31678,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 5.554443851929911,
+        "max_loop_us": 149,
+        "position_span_deg": 20.742218099326063,
+        "peak_acceleration_rad_s2_100ms": 3.8535999999999992,
+        "unstable": false,
+        "tracking_rms_deg": 0.8026847877994406,
+        "tracking_peak_deg": 1.794732997467791,
+        "tracking_lag_ms_20ms_resolution": 40,
+        "amplitude_ratio": 1.0568788754953862,
+        "tracking_pass": true
+      }
+    },
+    {
+      "stage": "gimbal_sine_0.5Hz",
+      "profile": "SINE",
+      "amplitude": 0.17453292519943295,
+      "duration_ms": 6000,
+      "frequency_hz": 0.5,
+      "reference_speed_rad_s": 6,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3,
+        "peak_q_voltage_V": 0.32393,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 8.21907957115166,
+        "max_loop_us": 149,
+        "position_span_deg": 19.42384221273004,
+        "peak_acceleration_rad_s2_100ms": 5.0244,
+        "unstable": false,
+        "tracking_rms_deg": 1.0306003337357117,
+        "tracking_peak_deg": 1.8854895122165134,
+        "tracking_lag_ms_20ms_resolution": 40,
+        "amplitude_ratio": 0.9716704787127324,
+        "tracking_pass": true
+      }
+    },
+    {
+      "stage": "gimbal_sine_1.0Hz",
+      "profile": "SINE",
+      "amplitude": 0.17453292519943295,
+      "duration_ms": 6000,
+      "frequency_hz": 1.0,
+      "reference_speed_rad_s": 6,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3,
+        "peak_q_voltage_V": 0.36586,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 12.471476833646774,
+        "max_loop_us": 149,
+        "position_span_deg": 18.193358051907083,
+        "peak_acceleration_rad_s2_100ms": 9.937999999999999,
+        "unstable": false,
+        "tracking_rms_deg": 1.2214823448653016,
+        "tracking_peak_deg": 2.1928240735246867,
+        "tracking_lag_ms_20ms_resolution": 20,
+        "amplitude_ratio": 0.9096675127339815,
+        "tracking_pass": true
+      }
+    },
+    {
+      "stage": "gimbal_sine_2.0Hz",
+      "profile": "SINE",
+      "amplitude": 0.17453292519943295,
+      "duration_ms": 6000,
+      "frequency_hz": 2.0,
+      "reference_speed_rad_s": 6,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3,
+        "peak_q_voltage_V": 0.43613,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 17.225116673915505,
+        "max_loop_us": 149,
+        "position_span_deg": 16.083956633353445,
+        "peak_acceleration_rad_s2_100ms": 22.6329,
+        "unstable": false,
+        "tracking_rms_deg": 1.523862259062755,
+        "tracking_peak_deg": 2.4606245469688326,
+        "tracking_lag_ms_20ms_resolution": 0,
+        "amplitude_ratio": 0.801446820726281,
+        "tracking_pass": true
+      }
+    },
+    {
+      "stage": "rpm_1V_5RPM",
+      "profile": "REV",
+      "amplitude": 0.5235987755982988,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 0.5235987755982988,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.0,
+        "peak_q_voltage_V": 0.32629,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 12.105547788489888,
+        "max_loop_us": 147,
+        "position_span_deg": 37.35352508731792,
+        "peak_acceleration_rad_s2_100ms": 8.9897,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 5.000002142878399,
+            "mean_rpm": 4.263273582019926,
+            "rms_error_rpm": 2.6249751012180167,
+            "ripple_pp_rpm": 10.991813327721424,
+            "rise_90_ms": 900,
+            "tracking_pass": false
+          },
+          {
+            "target_rpm": -5.000002142878399,
+            "mean_rpm": -1.3196798595090808,
+            "rms_error_rpm": 4.0173520523974755,
+            "ripple_pp_rpm": 6.65299493112741,
+            "rise_90_ms": 1980,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.6642327153615492,
+        "braking_final_rpm": -0.11124166578396644
+      }
+    },
+    {
+      "stage": "rpm_1V_10RPM",
+      "profile": "REV",
+      "amplitude": 1.0471975511965976,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 1.0471975511965976,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.0,
+        "peak_q_voltage_V": 0.35787,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 15.290620171622136,
+        "max_loop_us": 146,
+        "position_span_deg": 101.77735793806377,
+        "peak_acceleration_rad_s2_100ms": 17.452999999999996,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 10.000004285756798,
+            "mean_rpm": 9.395925003767696,
+            "rms_error_rpm": 2.360601354386836,
+            "ripple_pp_rpm": 9.560946727348048,
+            "rise_90_ms": 400,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -10.000004285756798,
+            "mean_rpm": -8.395488007695015,
+            "rms_error_rpm": 2.846692216153874,
+            "ripple_pp_rpm": 9.4605836202343,
+            "rise_90_ms": 780,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.2603646785270355,
+        "braking_final_rpm": 0.07496197819628271
+      }
+    },
+    {
+      "stage": "rpm_1V_20RPM",
+      "profile": "REV",
+      "amplitude": 2.0943951023931953,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 2.0943951023931953,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.0,
+        "peak_q_voltage_V": 0.45626,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 25.3881418741102,
+        "max_loop_us": 146,
+        "position_span_deg": 218.40818834865806,
+        "peak_acceleration_rad_s2_100ms": 30.424599999999995,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 19.99999902221701,
+            "mean_rpm": 18.752128226600547,
+            "rms_error_rpm": 2.8253039483452964,
+            "ripple_pp_rpm": 9.893835206319057,
+            "rise_90_ms": 140,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -19.99999902221701,
+            "mean_rpm": -17.88505703592724,
+            "rms_error_rpm": 3.450205823392851,
+            "ripple_pp_rpm": 12.687386429445242,
+            "rise_90_ms": 780,
+            "tracking_pass": true
+          }
+        ],
+        "tracking_pass": true,
+        "score": 0.1568877442934537,
+        "braking_final_rpm": -2.8190516647281396
+      }
+    },
+    {
+      "stage": "rpm_1V_40RPM",
+      "profile": "REV",
+      "amplitude": 4.1887902047863905,
+      "duration_ms": 3000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 4.1887902047863905,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 150,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.0,
+        "peak_q_voltage_V": 1.0,
+        "voltage_saturation_fraction": 0.006666666666666667,
+        "peak_speed_rpm": 40.383593288274106,
+        "max_loop_us": 146,
+        "position_span_deg": 214.36522625887642,
+        "peak_acceleration_rad_s2_100ms": 65.4969,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 39.99999804443402,
+            "mean_rpm": 35.143647287235865,
+            "rms_error_rpm": 5.670600102007941,
+            "ripple_pp_rpm": 11.002222060999632,
+            "rise_90_ms": 340,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -39.99999804443402,
+            "mean_rpm": -31.760753541992617,
+            "rms_error_rpm": 8.81041403636446,
+            "ripple_pp_rpm": 14.602211380772456,
+            "rise_90_ms": 1000,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.18101267672965501,
+        "braking_final_rpm": -3.0251614540606644
+      }
+    },
+    {
+      "stage": "rpm_1V_60RPM",
+      "profile": "REV",
+      "amplitude": 6.283185307179586,
+      "duration_ms": 3000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 6.283185307179586,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 150,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.0,
+        "peak_q_voltage_V": 1.0,
+        "voltage_saturation_fraction": 0.02,
+        "peak_speed_rpm": 59.00118839028922,
+        "max_loop_us": 146,
+        "position_span_deg": 324.66796700536884,
+        "peak_acceleration_rad_s2_100ms": 102.8924,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 59.99999706665103,
+            "mean_rpm": 53.72553131288205,
+            "rms_error_rpm": 7.147620804196299,
+            "ripple_pp_rpm": 13.890979771083385,
+            "rise_90_ms": 480,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -59.99999706665103,
+            "mean_rpm": -49.00753120366293,
+            "rms_error_rpm": 11.513112154485503,
+            "ripple_pp_rpm": 11.998977638595553,
+            "rise_90_ms": 900,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.155506107989015,
+        "braking_final_rpm": -1.181057001696337
+      }
+    },
+    {
+      "stage": "rpm_1.5V_5RPM",
+      "profile": "REV",
+      "amplitude": 0.5235987755982988,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 0.5235987755982988,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.5,
+        "peak_q_voltage_V": 0.29234,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 11.179170526729202,
+        "max_loop_us": 146,
+        "position_span_deg": 41.13281199978034,
+        "peak_acceleration_rad_s2_100ms": 9.999099999999999,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 5.000002142878399,
+            "mean_rpm": 4.640228771872189,
+            "rms_error_rpm": 2.088119904588778,
+            "ripple_pp_rpm": 9.083959362901638,
+            "rise_90_ms": 840,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -5.000002142878399,
+            "mean_rpm": -2.4873760781379275,
+            "rms_error_rpm": 3.452323475961911,
+            "ripple_pp_rpm": 11.004704878111866,
+            "rise_90_ms": 940,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.5540443380550689,
+        "braking_final_rpm": -0.012727302489172686
+      }
+    },
+    {
+      "stage": "rpm_1.5V_10RPM",
+      "profile": "REV",
+      "amplitude": 1.0471975511965976,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 1.0471975511965976,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.5,
+        "peak_q_voltage_V": 0.35529,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 15.880002756880042,
+        "max_loop_us": 146,
+        "position_span_deg": 100.98633240610616,
+        "peak_acceleration_rad_s2_100ms": 14.2336,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 10.000004285756798,
+            "mean_rpm": 9.091271160511338,
+            "rms_error_rpm": 2.5507911169504083,
+            "ripple_pp_rpm": 10.695021189843658,
+            "rise_90_ms": 360,
+            "tracking_pass": false
+          },
+          {
+            "target_rpm": -10.000004285756798,
+            "mean_rpm": -8.109532675011359,
+            "rms_error_rpm": 3.0741381155831493,
+            "ripple_pp_rpm": 10.938623745740111,
+            "rise_90_ms": 860,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.2812464616266779,
+        "braking_final_rpm": -0.013922874421679002
+      }
+    },
+    {
+      "stage": "rpm_1.5V_20RPM",
+      "profile": "REV",
+      "amplitude": 2.0943951023931953,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 2.0943951023931953,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.5,
+        "peak_q_voltage_V": 0.49131,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 25.30000186662591,
+        "max_loop_us": 152,
+        "position_span_deg": 219.72656423525407,
+        "peak_acceleration_rad_s2_100ms": 32.7211,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 19.99999902221701,
+            "mean_rpm": 18.839120672064134,
+            "rms_error_rpm": 2.6363855829475678,
+            "ripple_pp_rpm": 11.381424628410384,
+            "rise_90_ms": 140,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -19.99999902221701,
+            "mean_rpm": -17.786188887658255,
+            "rms_error_rpm": 3.345890355007715,
+            "ripple_pp_rpm": 12.145845820080758,
+            "rise_90_ms": 780,
+            "tracking_pass": true
+          }
+        ],
+        "tracking_pass": true,
+        "score": 0.14955689844888206,
+        "braking_final_rpm": -1.2118859507930095
+      }
+    },
+    {
+      "stage": "rpm_1.5V_40RPM",
+      "profile": "REV",
+      "amplitude": 4.1887902047863905,
+      "duration_ms": 3000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 4.1887902047863905,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 150,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.5,
+        "peak_q_voltage_V": 1.5,
+        "voltage_saturation_fraction": 0.006666666666666667,
+        "peak_speed_rpm": 41.87032327367273,
+        "max_loop_us": 146,
+        "position_span_deg": 214.01365935578417,
+        "peak_acceleration_rad_s2_100ms": 77.7317,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 39.99999804443402,
+            "mean_rpm": 35.09337518000447,
+            "rms_error_rpm": 5.756191268070191,
+            "ripple_pp_rpm": 13.130855762876493,
+            "rise_90_ms": 460,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -39.99999804443402,
+            "mean_rpm": -32.00935356310216,
+            "rms_error_rpm": 8.630477633917733,
+            "ripple_pp_rpm": 12.606790366263505,
+            "rise_90_ms": 20,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.17983336127484906,
+        "braking_final_rpm": -0.10868691063745534
+      }
+    },
+    {
+      "stage": "rpm_1.5V_60RPM",
+      "profile": "REV",
+      "amplitude": 6.283185307179586,
+      "duration_ms": 3000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 6.283185307179586,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 150,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 1.5,
+        "peak_q_voltage_V": 1.34674,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 59.933104244069504,
+        "max_loop_us": 146,
+        "position_span_deg": 326.86526014969553,
+        "peak_acceleration_rad_s2_100ms": 99.95929999999998,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 59.99999706665103,
+            "mean_rpm": 53.06999844517367,
+            "rms_error_rpm": 8.017453535671965,
+            "ripple_pp_rpm": 15.572706392758212,
+            "rise_90_ms": 380,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -59.99999706665103,
+            "mean_rpm": -48.73641394120475,
+            "rms_error_rpm": 12.145598915669533,
+            "ripple_pp_rpm": 17.493833879831858,
+            "rise_90_ms": 840,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.1680254370945125,
+        "braking_final_rpm": -0.6343677299228311
+      }
+    },
+    {
+      "stage": "rpm_2V_5RPM",
+      "profile": "REV",
+      "amplitude": 0.5235987755982988,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 0.5235987755982988,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.0,
+        "peak_q_voltage_V": 0.26092,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 8.875402725474018,
+        "max_loop_us": 153,
+        "position_span_deg": 42.01172925751102,
+        "peak_acceleration_rad_s2_100ms": 5.583799999999999,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 5.000002142878399,
+            "mean_rpm": 4.639548796098082,
+            "rms_error_rpm": 1.6730862777916762,
+            "ripple_pp_rpm": 6.236359121101446,
+            "rise_90_ms": 820,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -5.000002142878399,
+            "mean_rpm": -2.7497528804075912,
+            "rms_error_rpm": 2.9868037658201905,
+            "ripple_pp_rpm": 7.686037835748285,
+            "rise_90_ms": 1740,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.4659890043611867,
+        "braking_final_rpm": 0.016566119716549203
+      }
+    },
+    {
+      "stage": "rpm_2V_10RPM",
+      "profile": "REV",
+      "amplitude": 1.0471975511965976,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 1.0471975511965976,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.0,
+        "peak_q_voltage_V": 0.33557,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 16.712223954307564,
+        "max_loop_us": 146,
+        "position_span_deg": 102.65627519579446,
+        "peak_acceleration_rad_s2_100ms": 13.9567,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 10.000004285756798,
+            "mean_rpm": 9.118690813155329,
+            "rms_error_rpm": 2.7549021589859617,
+            "ripple_pp_rpm": 11.487517313475442,
+            "rise_90_ms": 400,
+            "tracking_pass": false
+          },
+          {
+            "target_rpm": -10.000004285756798,
+            "mean_rpm": -8.577515711349808,
+            "rms_error_rpm": 3.116083082170851,
+            "ripple_pp_rpm": 11.72223902354737,
+            "rise_90_ms": 780,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.29354926205784065,
+        "braking_final_rpm": -0.16106225592990864
+      }
+    },
+    {
+      "stage": "rpm_2V_20RPM",
+      "profile": "REV",
+      "amplitude": 2.0943951023931953,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 2.0943951023931953,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.0,
+        "peak_q_voltage_V": 0.46428,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 25.780235991911393,
+        "max_loop_us": 152,
+        "position_span_deg": 218.75975525175033,
+        "peak_acceleration_rad_s2_100ms": 34.454299999999996,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 19.99999902221701,
+            "mean_rpm": 18.564311673498395,
+            "rms_error_rpm": 2.946685275559479,
+            "ripple_pp_rpm": 11.372161810722433,
+            "rise_90_ms": 160,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -19.99999902221701,
+            "mean_rpm": -17.529273295177237,
+            "rms_error_rpm": 3.8947683070476242,
+            "ripple_pp_rpm": 14.216515291683553,
+            "rise_90_ms": 960,
+            "tracking_pass": true
+          }
+        ],
+        "tracking_pass": true,
+        "score": 0.17103633956517758,
+        "braking_final_rpm": -3.1601983753863
+      }
+    },
+    {
+      "stage": "rpm_2V_40RPM",
+      "profile": "REV",
+      "amplitude": 4.1887902047863905,
+      "duration_ms": 3000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 4.1887902047863905,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 150,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.0,
+        "peak_q_voltage_V": 0.83557,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 47.42152036476358,
+        "max_loop_us": 146,
+        "position_span_deg": 212.87112421651378,
+        "peak_acceleration_rad_s2_100ms": 92.47990000000001,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 39.99999804443402,
+            "mean_rpm": 35.1428504149001,
+            "rms_error_rpm": 6.004050362654025,
+            "ripple_pp_rpm": 13.945697240518387,
+            "rise_90_ms": 300,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -39.99999804443402,
+            "mean_rpm": -31.001775449375984,
+            "rms_error_rpm": 9.673362012496149,
+            "ripple_pp_rpm": 12.528008669433019,
+            "rise_90_ms": 20,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.19596765468937719,
+        "braking_final_rpm": -0.1309606449231661
+      }
+    },
+    {
+      "stage": "rpm_2V_60RPM",
+      "profile": "REV",
+      "amplitude": 6.283185307179586,
+      "duration_ms": 3000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 6.283185307179586,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 150,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.0,
+        "peak_q_voltage_V": 1.3811,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 61.477416487878784,
+        "max_loop_us": 146,
+        "position_span_deg": 327.2168270527878,
+        "peak_acceleration_rad_s2_100ms": 119.78429999999999,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 59.99999706665103,
+            "mean_rpm": 53.70033763420074,
+            "rms_error_rpm": 7.102133764462936,
+            "ripple_pp_rpm": 11.221855882466444,
+            "rise_90_ms": 420,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -59.99999706665103,
+            "mean_rpm": -48.4757117782225,
+            "rms_error_rpm": 12.125398606467101,
+            "ripple_pp_rpm": 13.901006532498187,
+            "rise_90_ms": 20,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.16022943642441695,
+        "braking_final_rpm": -1.4574375181225678
+      }
+    },
+    {
+      "stage": "rpm_2.5V_5RPM",
+      "profile": "REV",
+      "amplitude": 0.5235987755982988,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 0.5235987755982988,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.5,
+        "peak_q_voltage_V": 0.31242,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 10.29948932527168,
+        "max_loop_us": 146,
+        "position_span_deg": 39.55076093586511,
+        "peak_acceleration_rad_s2_100ms": 7.2424,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 5.000002142878399,
+            "mean_rpm": 3.894282176233893,
+            "rms_error_rpm": 2.364569564290201,
+            "ripple_pp_rpm": 9.005655130900424,
+            "rise_90_ms": 820,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -5.000002142878399,
+            "mean_rpm": -2.255924178931316,
+            "rms_error_rpm": 3.4616357495849845,
+            "ripple_pp_rpm": 9.20351655615227,
+            "rise_90_ms": 940,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.5826205313875186,
+        "braking_final_rpm": -0.04265861770680689
+      }
+    },
+    {
+      "stage": "rpm_2.5V_10RPM",
+      "profile": "REV",
+      "amplitude": 1.0471975511965976,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 1.0471975511965976,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.5,
+        "peak_q_voltage_V": 0.37487,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 15.897382476665678,
+        "max_loop_us": 146,
+        "position_span_deg": 100.8984406803331,
+        "peak_acceleration_rad_s2_100ms": 15.550299999999998,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 10.000004285756798,
+            "mean_rpm": 9.366493413118965,
+            "rms_error_rpm": 2.48479124662741,
+            "ripple_pp_rpm": 9.897368446055697,
+            "rise_90_ms": 360,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -10.000004285756798,
+            "mean_rpm": -7.762993641214404,
+            "rms_error_rpm": 3.5112400702681756,
+            "ripple_pp_rpm": 10.122445366576255,
+            "rise_90_ms": 760,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.2998015658447793,
+        "braking_final_rpm": -0.19006919923806512
+      }
+    },
+    {
+      "stage": "rpm_2.5V_20RPM",
+      "profile": "REV",
+      "amplitude": 2.0943951023931953,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 2.0943951023931953,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.5,
+        "peak_q_voltage_V": 0.46565,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 24.893010846151313,
+        "max_loop_us": 146,
+        "position_span_deg": 218.75975525175033,
+        "peak_acceleration_rad_s2_100ms": 33.518100000000004,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 19.99999902221701,
+            "mean_rpm": 18.85665021702033,
+            "rms_error_rpm": 2.7061763310391247,
+            "ripple_pp_rpm": 10.33816397644301,
+            "rise_90_ms": 340,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -19.99999902221701,
+            "mean_rpm": -17.768799289289944,
+            "rms_error_rpm": 3.4540163371239165,
+            "ripple_pp_rpm": 11.496589145231678,
+            "rise_90_ms": 580,
+            "tracking_pass": true
+          }
+        ],
+        "tracking_pass": true,
+        "score": 0.15400481670407604,
+        "braking_final_rpm": -0.06385041668937895
+      }
+    },
+    {
+      "stage": "rpm_2.5V_40RPM",
+      "profile": "REV",
+      "amplitude": 4.1887902047863905,
+      "duration_ms": 3000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 4.1887902047863905,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 150,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.5,
+        "peak_q_voltage_V": 1.69458,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 56.57490311384189,
+        "max_loop_us": 148,
+        "position_span_deg": 214.45311798464948,
+        "peak_acceleration_rad_s2_100ms": 103.80019999999999,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 39.99999804443402,
+            "mean_rpm": 35.07325909281795,
+            "rms_error_rpm": 5.970801733978797,
+            "ripple_pp_rpm": 14.76158914078468,
+            "rise_90_ms": 340,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -39.99999804443402,
+            "mean_rpm": -31.841040844584754,
+            "rms_error_rpm": 9.151770900239804,
+            "ripple_pp_rpm": 15.32366073780801,
+            "rise_90_ms": 20,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.18903215792773248,
+        "braking_final_rpm": -2.980542365764852
+      }
+    },
+    {
+      "stage": "rpm_2.5V_60RPM",
+      "profile": "REV",
+      "amplitude": 6.283185307179586,
+      "duration_ms": 3000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 6.283185307179586,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 150,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 2.5,
+        "peak_q_voltage_V": 1.13351,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 60.784424034668056,
+        "max_loop_us": 146,
+        "position_span_deg": 325.1953173600072,
+        "peak_acceleration_rad_s2_100ms": 120.57269999999998,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 59.99999706665103,
+            "mean_rpm": 53.5540720462587,
+            "rms_error_rpm": 7.339593319894473,
+            "ripple_pp_rpm": 12.54433796659424,
+            "rise_90_ms": 460,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -59.99999706665103,
+            "mean_rpm": -48.85759133177606,
+            "rms_error_rpm": 11.842695133664487,
+            "ripple_pp_rpm": 16.858614670963483,
+            "rise_90_ms": 20,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.159852403779658,
+        "braking_final_rpm": -1.5500577372548965
+      }
+    },
+    {
+      "stage": "rpm_3V_5RPM",
+      "profile": "REV",
+      "amplitude": 0.5235987755982988,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 0.5235987755982988,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3.0,
+        "peak_q_voltage_V": 0.30684,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 10.808180354381994,
+        "max_loop_us": 152,
+        "position_span_deg": 40.42967819359579,
+        "peak_acceleration_rad_s2_100ms": 9.154499999999999,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 5.000002142878399,
+            "mean_rpm": 4.572593409159619,
+            "rms_error_rpm": 2.2836604722169014,
+            "ripple_pp_rpm": 9.120246689926589,
+            "rise_90_ms": 880,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -5.000002142878399,
+            "mean_rpm": -2.78517583144851,
+            "rms_error_rpm": 3.286370969735776,
+            "ripple_pp_rpm": 10.614138647764356,
+            "rise_90_ms": 920,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.5570031441952678,
+        "braking_final_rpm": -0.05519493426426931
+      }
+    },
+    {
+      "stage": "rpm_3V_10RPM",
+      "profile": "REV",
+      "amplitude": 1.0471975511965976,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 1.0471975511965976,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3.0,
+        "peak_q_voltage_V": 0.36781,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 15.379524122833269,
+        "max_loop_us": 152,
+        "position_span_deg": 100.54687377724082,
+        "peak_acceleration_rad_s2_100ms": 13.831099999999998,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 10.000004285756798,
+            "mean_rpm": 9.07008324710462,
+            "rms_error_rpm": 2.474663930697886,
+            "ripple_pp_rpm": 10.005657469335421,
+            "rise_90_ms": 380,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -10.000004285756798,
+            "mean_rpm": -8.18982250213018,
+            "rms_error_rpm": 2.875626033847666,
+            "ripple_pp_rpm": 8.77188835048705,
+            "rise_90_ms": 860,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.2675144982272776,
+        "braking_final_rpm": -0.047650989961713464
+      }
+    },
+    {
+      "stage": "rpm_3V_20RPM",
+      "profile": "REV",
+      "amplitude": 2.0943951023931953,
+      "duration_ms": 6000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 2.0943951023931953,
+      "motion_guard": true,
+      "metrics": {
+        "samples": 300,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3.0,
+        "peak_q_voltage_V": 0.94194,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 32.918526175514614,
+        "max_loop_us": 146,
+        "position_span_deg": 220.34180631566554,
+        "peak_acceleration_rad_s2_100ms": 30.61,
+        "unstable": false,
+        "speed_segments": [
+          {
+            "target_rpm": 19.99999902221701,
+            "mean_rpm": 18.92563894555933,
+            "rms_error_rpm": 2.7197236354970755,
+            "ripple_pp_rpm": 11.504324075465943,
+            "rise_90_ms": 140,
+            "tracking_pass": true
+          },
+          {
+            "target_rpm": -19.99999902221701,
+            "mean_rpm": -14.450059803986747,
+            "rms_error_rpm": 8.810374506576501,
+            "ripple_pp_rpm": 26.369905056066866,
+            "rise_90_ms": 1840,
+            "tracking_pass": false
+          }
+        ],
+        "tracking_pass": false,
+        "score": 0.2882524535518394,
+        "braking_final_rpm": -4.618582228800492
+      }
+    },
+    {
+      "stage": "manual_hold",
+      "profile": "HOLD",
+      "amplitude": 0,
+      "duration_ms": 15000,
+      "frequency_hz": 1,
+      "reference_speed_rad_s": 2,
+      "motion_guard": false,
+      "metrics": {
+        "samples": 750,
+        "capture_complete": true,
+        "weak_field": true,
+        "voltage_limit_V": 3,
+        "peak_q_voltage_V": 0.92951,
+        "voltage_saturation_fraction": 0,
+        "peak_speed_rpm": 12.244012588979837,
+        "max_loop_us": 146,
+        "position_span_deg": 6.855440018740301,
+        "peak_acceleration_rad_s2_100ms": 24.1814,
+        "unstable": false,
+        "peak_deflection_deg": 3.603503460916287,
+        "rms_deflection_deg": 0.9249851684086543,
+        "final_error_deg": -0.004687558707896975,
+        "recovery_after_peak_s": 2.46,
+        "torque_Nm": null,
+        "interpretation": "Manual perturbation; applied torque and release time were not measured."
+      }
+    }
+  ],
+  "selected_pid": {
+    "velocity_P": 0.3,
+    "velocity_I": 0.5,
+    "velocity_D": 0,
+    "velocity_ramp": 1000,
+    "position_P": 28.0,
+    "filter_s": 0.02,
+    "velocity_tuning_target_rpm": 19.098593171027442,
+    "low_speed_tracking_pass": false,
+    "validation": "Unloaded reversal at the tuning target and 5 degree position steps"
+  },
+  "max_tested_tracking_rpm": {
+    "target_rpm": 20.0,
+    "voltage_V": 1.0,
+    "measured_segments": [
+      {
+        "target_rpm": 19.99999902221701,
+        "mean_rpm": 18.752128226600547,
+        "rms_error_rpm": 2.8253039483452964,
+        "ripple_pp_rpm": 9.893835206319057,
+        "rise_90_ms": 140,
+        "tracking_pass": true
+      },
+      {
+        "target_rpm": -19.99999902221701,
+        "mean_rpm": -17.88505703592724,
+        "rms_error_rpm": 3.450205823392851,
+        "ripple_pp_rpm": 12.687386429445242,
+        "rise_90_ms": 780,
+        "tracking_pass": true
+      }
+    ]
+  },
+  "torque_Nm": null,
+  "inertia_kg_m2": null,
+  "limits": [
+    "No current, supply-voltage, temperature, or torque sensor is connected.",
+    "Position and speed use the same weak-field AS5600; no external accuracy reference.",
+    "Highest passing RPM is a setup-specific tested result, not the motor mechanical limit."
+  ],
+  "firmware_info": "INFO THREE_AXIS_FOC version=12 continuous_voltage=6.00 feed_forward=1 target_extrapolate_ms=100 targets_skip=1 pos_query=1 i2c_hz_cmd=1 max_trial_ms=5000 hold_max_ms=30000 hold_travel_deg=30 hold_speed_abort=5 trial_voltage_cap=3.00 telemetry_max_hz=50 modulation=SVPWM default_driver_fraction=0.5 open_max_V=1.5 open_default_ms=10000 open_speed_max=2.0 stress=1 max_voltage=8.00 max_reference_speed=80.00 high_voltage=6.00 high_max_ms=2000 cooldown_ms=5000 hold_motion_guard_optout=1 saved_calibration=1",
+  "noise": {
+    "samples": 149,
+    "position_pp_rad": 0.0015339999999999798,
+    "position_std_rad": 0.0007669827258088005,
+    "raw_velocity_rms": 0.218520266547399,
+    "filtered_velocity_rms": 0.031349016190422664,
+    "weak_field": true,
+    "acceptable": true
+  },
+  "position_repeatability": {
+    "terminal_error_std_deg": 0.24390708520364346,
+    "terminal_error_peak_deg": 0.4296546843708792,
+    "definition": "Dispersion of terminal errors across bidirectional moves and returns; same encoder reference"
+  },
+  "rpm_capability_by_voltage": [
+    {
+      "voltage_V": 1.0,
+      "highest_passing_target_rpm": 20.0
+    },
+    {
+      "voltage_V": 1.5,
+      "highest_passing_target_rpm": 20.0
+    },
+    {
+      "voltage_V": 2.0,
+      "highest_passing_target_rpm": 20.0
+    },
+    {
+      "voltage_V": 2.5,
+      "highest_passing_target_rpm": 20.0
+    },
+    {
+      "voltage_V": 3.0,
+      "highest_passing_target_rpm": null
+    }
+  ]
+}

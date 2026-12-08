@@ -16,15 +16,16 @@ import time
 
 from autotune import Bench, BenchError, noise_metrics
 from stress_metrics import RPM_PER_RAD_S, analyse
+from motor_profiles import SUPPLY_V
 
 ROOT = Path(__file__).resolve().parent
 
 
 @dataclass
 class Settings:
-    port: str = 'COM4'
+    port: str = 'COM5'
     axis: int = 1
-    supply: float = 12.0
+    supply: float = SUPPLY_V   # the rig's 20 V supply; CONFIG must match it
     poles: int = 11
     max_voltage: float = 3.0
     max_rpm: float = 120.0
@@ -352,7 +353,7 @@ class StressRunner:
         self.save()
         try:
             self.bench = Bench(settings.port, settings.axis, self.directory)
-            if self.bench.capabilities.get('stress') != '1' or self.bench.capabilities.get('version') != '11':
+            if self.bench.capabilities.get('stress') != '1' or self.bench.capabilities.get('version') not in ('11', '12'):
                 raise BenchError('Stress suite requires firmware 11; flash the project first')
             if settings.manual_hold and not settings.hold_burst and self.bench.capabilities.get('hold_motion_guard_optout') != '1':
                 raise BenchError('Flash the updated firmware to run hand HOLD without travel or speed trips')
@@ -496,9 +497,9 @@ def write_report(directory, report):
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--port', default='COM4')
+    p.add_argument('--port', default='COM5')
     p.add_argument('--axis', type=int, choices=(1, 2, 3), default=1)
-    p.add_argument('--supply', type=float, default=12.)
+    p.add_argument('--supply', type=float, default=SUPPLY_V)
     p.add_argument('--poles', type=int, default=11)
     p.add_argument('--max-voltage', type=float, default=3.)
     p.add_argument('--max-rpm', type=float, default=120.)

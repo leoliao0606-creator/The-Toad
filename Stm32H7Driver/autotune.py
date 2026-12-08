@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 
+from motor_profiles import SUPPLY_V
 from usb_control import MotorLink
 
 
@@ -92,15 +93,17 @@ def watchdog_metrics(samples, axis):
             'all_later_samples_disabled': True}
 
 
-def trial_metrics(samples, axis, mode):
+def trial_metrics(samples, axis, mode, voltage_limit=1.0, travel_limit=None, trial_start=0.0):
     validate_capture(samples, axis)
     active = [s for s in samples if s['enabled']]
     if len(active) < 45:
         raise BenchError('Too little active trial data')
-    if max(abs(s['vq']) for s in active) > 1.001:
-        raise BenchError('Trial exceeded the 1 V cap')
-    if max(abs(s['pos']) for s in active) > 0.401:
-        raise BenchError('Trial exceeded travel from zero')
+    if max(abs(s['vq']) for s in active) > voltage_limit + 0.001:
+        raise BenchError('Trial exceeded the {:.2f} V cap'.format(voltage_limit))
+    start = trial_start if travel_limit is not None else 0.0
+    limit = travel_limit + 0.001 if travel_limit is not None else 0.401
+    if max(abs(s['pos'] - start) for s in active) > limit:
+        raise BenchError('Trial exceeded travel limit')
     # Ignore 150 ms after each command transition when assessing hunting.
     stable = []
     changed = active[0]['ms']
@@ -113,7 +116,7 @@ def trial_metrics(samples, axis, mode):
                 segments.append(current)
             current = []
             target, changed = sample['target'], sample['ms']
-        if sample['ms'] - changed >= 150:
+        if sample['ms'] - changed >= (500 if travel_limit is not None and mode == 'POS' else 150):
             stable.append(sample)
             current.append(sample)
     if current:
@@ -129,17 +132,28 @@ def trial_metrics(samples, axis, mode):
     reverse_fraction = (statistics.mean(s['vel'] * s['target'] < -0.01 for s in tracking)
                         if mode == 'VEL' else 0.0)
     excursion = max(s['pos'] for s in active) - min(s['pos'] for s in active)
-    saturated = statistics.mean(abs(s['vq']) > 0.95 for s in active)
+    saturated = statistics.mean(abs(s['vq']) > 0.95 * voltage_limit for s in active)
     terminal_error = max((abs(statistics.mean(s['target'] - s['pos'] for s in seg[-10:]))
                           for seg in segments if len(seg) >= 10), default=float('inf')) if mode == 'POS' else None
-    # A high-ripple result stops the entire search, rather than testing stronger gains.
-    unstable = ripple > 0.22 or reverse_fraction > 0.20
     amplitude = max(abs(s['target']) for s in active) if mode == 'VEL' else max(s['target'] for s in active) - min(s['target'] for s in active)
+    settled_rms = rms
+    if mode == 'POS' and travel_limit is not None and amplitude > 0.1:
+        # A large move can still be decelerating after the initial blanking interval.
+        # Measure holding ripple and error over the final half-second of each plateau.
+        tails = [[sample for sample in seg if sample['ms'] >= seg[-1]['ms'] - 500]
+                 for seg in segments if seg[-1]['ms'] - seg[0]['ms'] >= 500]
+        if not tails:
+            raise BenchError('No complete settling window in large position trial')
+        ripple = max(statistics.pstdev(sample['vel'] for sample in tail) for tail in tails)
+        settled_rms = max(math.sqrt(statistics.mean(
+            (sample['target'] - sample['pos']) ** 2 for sample in tail)) for tail in tails)
+    ripple_limit = max(0.22, 0.35 * amplitude) if mode == 'VEL' else 0.22
+    unstable = ripple > ripple_limit or reverse_fraction > 0.20
     if mode == 'VEL':
         usable = (not unstable and rms < 0.68 * amplitude and excursion > 0.025 and saturated < 0.15)
     else:
-        usable = not unstable and rms < 0.025 and terminal_error <= 0.010 and saturated < 0.15
-    return {'tracking_rms': rms, 'velocity_ripple': ripple, 'reverse_fraction': reverse_fraction,
+        usable = not unstable and settled_rms < 0.025 and terminal_error <= 0.010 and saturated < 0.15
+    return {'tracking_rms': rms, 'settled_rms': settled_rms, 'velocity_ripple': ripple, 'reverse_fraction': reverse_fraction,
             'excursion_rad': excursion, 'saturated_fraction': saturated,
             'unstable': unstable, 'usable': usable,
             'terminal_position_error': terminal_error,
@@ -162,7 +176,7 @@ class Bench:
             self.wait('OK ESTOP', 3, allow_faults=True)
             self.info = self.command('INFO', expected='INFO THREE_AXIS_FOC ')
             self.capabilities = dict(item.split('=', 1) for item in self.info.split() if '=' in item)
-            if self.capabilities.get('version') not in ('10', '11'):
+            if self.capabilities.get('version') not in ('10', '11', '12'):
                 raise BenchError('Unsupported firmware version')
         except BaseException:
             if hasattr(self, 'link'):
@@ -226,16 +240,19 @@ class Bench:
         offset = self.begin_capture(stage, 3000)
         return noise_metrics(self.end_capture(offset, 4), self.axis)
 
-    def trial(self, mode, amplitude, stage, duration=1800):
+    def trial(self, mode, amplitude, stage, duration=1800, voltage_limit=1.0, travel_limit=None):
         offset = self.begin_capture(stage, duration + 500)
-        self.command('TRIAL {} {} {} {}'.format(self.axis, mode, amplitude, duration),
-                     expected='OK TRIAL {} STARTED'.format(self.axis))
-        self.wait('EVENT TRIAL {} DONE'.format(self.axis), duration / 1000 + 2)
+        command = 'TEST' if voltage_limit > 3 else 'TRIAL'
+        profile = {'VEL': 'REV', 'POS': 'STEP'}[mode] if command == 'TEST' else mode
+        started = self.command('{} {} {} {} {}'.format(command, self.axis, profile, amplitude, duration),
+                     expected='OK {} {} STARTED'.format(command, self.axis))
+        self.wait('EVENT {} {} DONE'.format(command, self.axis), duration / 1000 + 2)
         samples = self.end_capture(offset, 2)
         status = self.command('STATUS ' + str(self.axis), expected='STATUS ' + str(self.axis) + ' ')
         if 'enabled=0 ' not in status or 'fault=NONE ' not in status:
             raise BenchError('Trial did not finish disabled without fault')
-        return trial_metrics(samples, self.axis, mode)
+        start = float(started.split(' start=', 1)[1].split()[0]) if travel_limit is not None else 0.0
+        return trial_metrics(samples, self.axis, mode, voltage_limit, travel_limit, start)
 
     def close(self):
         self.link.close()
@@ -263,10 +280,31 @@ def tune(bench, args, report):
         if (fields.get('configured') != '1' or fields.get('calibrated') != '1' or
                 abs(float(fields.get('supply', 'nan')) - args.supply) > 0.01 or
                 int(fields.get('poles', '0')) != args.poles):
-            raise BenchError('Existing calibration/configuration does not match this run')
+            if bench.capabilities.get('saved_calibration') != '1':
+                raise BenchError('Existing calibration/configuration does not match this run')
+            bench.command('LIMIT {} 1.0 0.5 1.0'.format(axis))
+            bench.command('CONFIG {} {} {}'.format(axis, args.supply, args.poles))
+            bench.command('LOAD_CAL ' + str(axis))
     else:
         bench.command('CONFIG {} {} {}'.format(axis, args.supply, args.poles))
-    bench.command('LIMIT {} 1.0 0.5 1.0'.format(axis))
+    voltage_limit = args.voltage
+    firmware_cap = float(bench.capabilities.get('trial_voltage_cap', '1.0'))
+    if bench.capabilities.get('version') == '12' and bench.capabilities.get('stress') == '1':
+        firmware_cap = float(bench.capabilities.get('continuous_voltage', firmware_cap))
+    if not 0.0 < voltage_limit <= min(6.0, firmware_cap):
+        raise BenchError('Requested tuning voltage exceeds the allowed trial range')
+    if voltage_limit > 3:
+        bench.command('POWER {} FULL'.format(axis))
+        bench.command('GUARD {} {} {}'.format(axis, args.travel_guard, args.speed_guard))
+        bench.command('SENSOR_DT {} 0.005'.format(axis))
+        report['sensor_velocity_interval_s'] = 0.005
+    report['trial_voltage_V'] = voltage_limit
+    travel_limit = args.travel_guard if voltage_limit > 3 else None
+    speed_limit = args.reference_speed if voltage_limit > 3 else 0.5
+    report['motion_profile'] = dict(step_degrees=args.step_degrees, velocity_rad_s=args.velocity,
+                                    reference_rad_s=speed_limit, travel_guard_rad=travel_limit,
+                                    speed_guard_rad_s=args.speed_guard if travel_limit is not None else None)
+    bench.command('LIMIT {} {} {} 1.0'.format(axis, voltage_limit, speed_limit))
     bench.command('PID {} VEL 0.2 0 0 50'.format(axis))
     bench.command('PID {} POS 2 0 0 0'.format(axis))
     bench.command('FILTER {} 0.02'.format(axis))
@@ -281,50 +319,60 @@ def tune(bench, args, report):
     candidates = []
     report['trials'] = candidates
     best = None
-    for p in (0.2, 0.4, 0.6, 0.8):
-        bench.command('PID {} VEL {} 0 0 50'.format(axis, p))
-        result = bench.trial('VEL', 0.25, 'velocity_P_{}'.format(p))
-        entry = dict(mode='VEL', P=p, I=0.0, D=0.0, **result)
+    seed_p, seed_i = args.velocity_seed
+    velocity_candidates = [(seed_p, seed_i)]
+    for factor in (0.75, 1.25):
+        velocity_candidates.extend([(seed_p * factor, seed_i), (seed_p, seed_i * factor)])
+    if args.position_only:
+        best = {'P': seed_p, 'I': seed_i, 'source': 'operator seed'}
+        velocity_candidates.clear()
+    for p, integral in velocity_candidates:
+        bench.command('PID {} VEL {:.6g} {:.6g} 0 50'.format(axis, p, integral))
+        result = bench.trial('VEL', args.velocity, 'velocity_PI_{:.6g}_{:.6g}'.format(p, integral),
+                             duration=3800 if voltage_limit > 3 else 1800,
+                             voltage_limit=voltage_limit, travel_limit=travel_limit)
+        entry = dict(mode='VEL', P=p, I=integral, D=0.0, **result)
         candidates.append(entry)
         if result['unstable']:
-            raise BenchError('Velocity oscillation detected; search stopped')
+            print('Velocity candidate rejected for oscillation; continuing', flush=True)
+            continue
         if result['usable'] and (best is None or entry['score'] < best['score']):
             best = entry
-        if result['usable'] and result['tracking_rms'] < 0.06:
-            break
     if best is None:
-        raise BenchError('No usable proportional velocity controller under the test limits')
-    # Match the P-trial input: normalizing scores is insufficient when stiction
-    # makes the plant nonlinear. Do not retry the previously unstable I=0.5.
-    best_p = best['P']
-    for integral in (0.02, 0.10, 0.20, 0.40):
-        bench.command('PID {} VEL {} {} 0 50'.format(axis, best_p, integral))
-        result = bench.trial('VEL', 0.25, 'velocity_I_{}'.format(integral))
-        entry = dict(mode='VEL', P=best_p, I=integral, D=0.0, **result)
-        candidates.append(entry)
-        if result['unstable']:
-            raise BenchError('Velocity integral oscillation detected; search stopped')
-        if result['usable'] and entry['score'] < best['score']:
-            best = entry
+        raise BenchError('No nearby velocity PI candidate tracked within the test limits')
     bench.command('PID {} VEL {} {} 0 50'.format(axis, best['P'], best['I']))
     report['velocity_candidate'] = best
-    best_pos = None
-    for p in (1.0, 2.0, 4.0, 8.0, 12.0):
+    step = math.radians(args.step_degrees)
+    passing_positions = []
+    for factor in (1.0, 0.75, 1.25):
+        p = args.position_seed * factor
         bench.command('PID {} POS {} 0 0 0'.format(axis, p))
-        result = bench.trial('POS', 0.06, 'position_P_{}'.format(p), duration=5000)
+        result = bench.trial('POS', step, 'position_P_{}'.format(p), duration=5000, voltage_limit=voltage_limit, travel_limit=travel_limit)
         entry = dict(mode='POS', P=p, I=0.0, D=0.0, **result)
         candidates.append(entry)
         if result['unstable']:
-            raise BenchError('Position oscillation detected; search stopped')
-        if result['usable'] and (best_pos is None or entry['score'] < best_pos['score']):
-            best_pos = entry
-    if best_pos is None:
+            print('Position candidate rejected for oscillation; continuing', flush=True)
+            continue
+        if result['usable']:
+            passing_positions.append(entry)
+    if not passing_positions:
         raise BenchError('No usable position controller under the test limits')
-    bench.command('PID {} POS {} 0 0 0'.format(axis, best_pos['P']))
-    report['position_candidate'] = best_pos
-    report['confirmation'] = bench.trial('POS', -0.06, 'position_confirmation', duration=5000)
-    if not report['confirmation']['usable'] or report['confirmation']['unstable']:
-        raise BenchError('Independent negative-position confirmation failed')
+    report['position_confirmations'] = []
+    for best_pos in sorted(passing_positions, key=lambda entry: entry['score']):
+        gain = best_pos['P']
+        bench.command('PID {} POS {} 0 0 0'.format(axis, gain))
+        confirmation = bench.trial('POS', -step, 'position_confirmation_{}'.format(gain),
+                                   duration=5000, voltage_limit=voltage_limit,
+                                   travel_limit=travel_limit)
+        report['position_confirmations'].append(dict(P=gain, **confirmation))
+        if confirmation['usable'] and not confirmation['unstable']:
+            report['position_candidate'] = best_pos
+            report['confirmation'] = confirmation
+            break
+        print('Position P={} failed reverse confirmation; trying next passing gain'.format(gain),
+              flush=True)
+    else:
+        raise BenchError('No position candidate passed reverse confirmation')
     bench.command('MODE {} POS'.format(axis))
     report['outcome'] = 'candidate_validated_at_small_test_amplitude'
     report['apply_commands'] = ['PID {} VEL {} {} 0 50'.format(axis, best['P'], best['I']),
@@ -335,15 +383,41 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', required=True)
     parser.add_argument('--axis', type=int, choices=(1, 2, 3), default=1)
-    parser.add_argument('--supply', type=float, default=12.0)
+    parser.add_argument('--voltage', type=float, default=3.0, help='Trial voltage cap in V (default 3)')
+    parser.add_argument('--velocity-seed', type=float, nargs=2, default=(0.4, 0.2),
+                        metavar=('P', 'I'), help='Starting velocity PI gains')
+    parser.add_argument('--step-degrees', type=float, default=math.degrees(0.06))
+    parser.add_argument('--velocity', type=float, default=0.25, help='Reversal target in rad/s')
+    parser.add_argument('--reference-speed', type=float, help='Reference speed cap in rad/s')
+    parser.add_argument('--travel-guard', type=float, default=0.35, help='Maximum travel from trial start in rad')
+    parser.add_argument('--speed-guard', type=float, default=3.0, help='Measured overspeed trip in rad/s')
+    parser.add_argument('--position-only', action='store_true',
+                        help='Keep the supplied velocity PI gains and tune position P')
+    parser.add_argument('--position-seed', type=float, default=60.0,
+                        help='Starting position P gain')
+    parser.add_argument('--supply', type=float, default=SUPPLY_V)
     parser.add_argument('--poles', type=int, default=11)
     parser.add_argument('--allow-weak', action='store_true', help='Explicitly accept weak-field status')
     parser.add_argument('--run', action='store_true', help='Run calibration and bounded motor tests')
-    parser.add_argument('--reuse-calibration', action='store_true', help='Require matching RAM calibration; skip alignment sweep')
+    parser.add_argument('--reuse-calibration', action='store_true', help='Use matching RAM or saved flash calibration; skip alignment sweep')
     parser.add_argument('--output', type=Path, help='New output directory; existing directories are refused')
     args = parser.parse_args()
+    if args.reference_speed is None:
+        args.reference_speed = 8.0 if args.position_only and args.voltage > 3 else 0.5
+    if not (0 < args.step_degrees <= 360 and 0 < args.velocity <= args.reference_speed
+            <= 80 and 0 < args.speed_guard <= 100 and 0 < args.travel_guard <= 500):
+        parser.error('Invalid step, reference speed, or motion guard')
+    if args.voltage <= 3 and (args.step_degrees > math.degrees(0.06) or args.velocity > 0.25
+                              or args.reference_speed > 0.5):
+        parser.error('Larger motion requires the guarded TEST path (--voltage above 3)')
+    if args.voltage > 3 and (math.radians(args.step_degrees) >= args.travel_guard
+                            or (not args.position_only and 1.33 * args.velocity >= args.travel_guard)):
+        parser.error('Travel guard must exceed the step and expected reversal travel')
     if not math.isfinite(args.supply) or not 8 <= args.supply <= 30 or not 1 <= args.poles <= 64:
         parser.error('Supply must be 8..30 V and pole pairs 1..64')
+    if not all(math.isfinite(gain) and gain > 0
+               for gain in (*args.velocity_seed, args.position_seed)):
+        parser.error('Seed gains must be finite and positive')
     directory = args.output or Path('logs') / time.strftime('tune-%Y%m%d-%H%M%S')
     directory.mkdir(parents=True, exist_ok=False)
     report = {'axis': args.axis, 'port': args.port, 'motor_tests_requested': args.run,

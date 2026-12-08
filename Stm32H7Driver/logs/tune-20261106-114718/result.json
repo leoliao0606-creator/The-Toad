@@ -1,0 +1,33 @@
+{
+  "axis": 1,
+  "port": "COM4",
+  "motor_tests_requested": true,
+  "weak_field_override_requested": true,
+  "reused_calibration": true,
+  "evaluation_revision": 3,
+  "supply_V": 12.0,
+  "pole_pairs": 11,
+  "firmware_version": 12,
+  "outcome": "aborted",
+  "sensor_velocity_interval_s": 0.002,
+  "noise": {
+    "samples": 149,
+    "position_pp_rad": 0.0015330000000000066,
+    "position_std_rad": 0.0007626059931676931,
+    "raw_velocity_rms": 0.5092257007997864,
+    "filtered_velocity_rms": 0.03539936040069825,
+    "weak_field": true,
+    "acceptable": true
+  },
+  "trial_voltage_V": 3.0,
+  "post_cal_noise": {
+    "samples": 149,
+    "position_pp_rad": 0.044486,
+    "position_std_rad": 0.011373555213553805,
+    "raw_velocity_rms": 0.5093087727716338,
+    "filtered_velocity_rms": 0.06765424269795323,
+    "weak_field": true,
+    "acceptable": false
+  },
+  "reason": "Encoder noise/motion after alignment; no gain search run"
+}
