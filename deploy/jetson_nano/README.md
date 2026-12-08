@@ -518,7 +518,31 @@ ssh -t -F ~/.ssh/toad_nano_config -o ExitOnForwardFailure=yes -L 8878:127.0.0.1:
 - **Choose again:** Tap the button at any time to discard the current selection and its appearance
   history. A new choice gets a new target number.
 
-After verifying the screen and selection with `touch`, use the rig's existing motor setup with
+For the three-axis Teensy rig, start with the camera at its normal camera-down balance pose:
+
+```bash
+cd ~/toad_desktop
+bash run_live.sh arm-touch
+```
+
+Open the same browser preview and place the target in the camera's initial view. The arm connects
+and reads the joints while you choose. It enables the motors after a tap is confirmed on a
+fresh frame with a usable position. **Choose again** drops the previous target and holds the
+current aim while you pick another. Use `arm-dry` to try the same flow with simulated motors.
+`arm-touch-level` raises the camera to level at startup for targets in front of the rig.
+
+To show `arm-touch` directly on the touchscreen, run this from the Nano's graphical desktop:
+
+```bash
+cd ~/toad_desktop
+TOAD_TOUCH_UI=native bash run_live.sh arm-touch
+```
+
+The fullscreen GTK3 picker shares the same frames and selection state with the tracking process.
+It requires GTK3 and the Python 3 GI and Cairo bindings. Tap **Exit** to stop the run and let the
+arm finish its normal shutdown. For a motor-free check, use `TOAD_TOUCH_UI=native bash run_live.sh arm-dry`.
+
+For the single-axis pan rig, use the existing motor setup with
 `TOAD_TOUCH_SELECT=1 bash run_live.sh tuned`. This prepares the serial link while choosing and enables
 the axis only after a fresh target is confirmed. The axis stops while searching. Each resumed
 serial session keeps the original pan zero and writes separate `.touch-N.motor.jsonl` and

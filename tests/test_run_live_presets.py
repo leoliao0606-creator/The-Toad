@@ -46,6 +46,15 @@ def test_touch_preset_uses_tuned_vision_with_the_motor_off():
         assert s['TOAD_' + key] == tuned['TOAD_' + key]
 
 
+@pytest.mark.parametrize(('preset', 'mode'), [('arm-touch', 'serial'), ('arm-dry', 'dry-run')])
+def test_arm_selection_presets_wait_for_a_confirmed_target(preset, mode):
+    s = settings(preset, TOAD_ARM_WAIT_FOR_TARGET='0', TOAD_TOUCH_SELECT='0')
+    assert (s['TOAD_ARM'], s['TOAD_TOUCH_SELECT'], s['TOAD_ARM_WAIT_FOR_TARGET']) == (mode, '1', '1')
+    assert s['TOAD_ARM_NEUTRAL'] == 'down'
+    assert 'TOAD_ARM_WAIT_FOR_TARGET' not in settings('arm-touch-level')
+    assert 'TOAD_ARM_WAIT_FOR_TARGET' not in settings('arm')
+
+
 def test_smooth_preset_is_tuned_with_the_set_point_generator():
     s = settings('smooth')
     assert (s['TOAD_GPU_PREPROCESS'], s['TOAD_TRACK_BETWEEN'], s['TOAD_CROP_ENGINE_SIZE']) == ('1', '1', '256x256')

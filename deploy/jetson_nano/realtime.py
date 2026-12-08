@@ -891,6 +891,8 @@ def main():
     parser.add_argument('--capture-mode')
     parser.add_argument('--port', type=int, default=8878, help='Local preview; 0 disables JPEG/server')
     parser.add_argument('--touch-select', action='store_true', help='Show COCO candidates on the local preview until tapped')
+    parser.add_argument('--touch-ui', choices=['browser', 'native'], default='browser',
+                        help='Show touch selection in a web browser or a fullscreen GTK window')
     parser.add_argument('--profile-capture', action='store_true', help='Bounded 80x45 grayscale probe for optical latency measurements')
     parser.add_argument('--diagnostics-dir', type=Path, help='Save up to 5 original PNG frames and their observations')
     parser.add_argument('--probe-image', type=Path, help='One static-image model probe before opening capture; writes .probe.json')
@@ -944,8 +946,11 @@ def main():
     desktop = None
     if args.backend == 'nano' and not args.engine:
         parser.error('--backend nano requires --engine')
-    if args.touch_select and (args.backend != 'nano' or not args.port or args.flow_roi):
-        parser.error('--touch-select needs the Nano backend and a local preview port, and excludes --flow-roi')
+    if args.touch_select and (args.backend != 'nano' or args.flow_roi or
+                              (args.touch_ui == 'browser' and not args.port)):
+        parser.error('--touch-select needs the Nano backend, excludes --flow-roi, and needs a port in browser mode')
+    if args.touch_ui == 'native' and not args.touch_select:
+        parser.error('--touch-ui native requires --touch-select')
     if args.pipeline_inference and args.backend != 'nano':
         parser.error('--pipeline-inference applies to the TensorRT (nano) backend only')
     if args.track_between and (args.backend != 'nano' or not args.pipeline_inference or args.flow_roi):
@@ -1031,8 +1036,6 @@ def main():
         if args.gimbal != 'dry-run' and any(Path(str(args.records) + suffix).exists()
                                             for suffix in ('.motor.jsonl', '.commands.jsonl')):
             parser.error('Choose a new records file; its .motor.jsonl or .commands.jsonl sidecar already exists')
-        # Run finally blocks (ESTOP, records summary) on SIGTERM as well.
-        signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
     arm_config = None
     if args.arm != 'off':
         if args.gimbal != 'off':
@@ -1041,12 +1044,25 @@ def main():
             arm_config = arm_tracking.config_from_args(args)
         except ValueError as error:
             parser.error(str(error))
-        signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
     cv2.setNumThreads(args.opencv_threads)
     selection = None
     if args.touch_select:
         from touch_selection import TouchSelection
         selection = TouchSelection(args.max_age_ms)
+    if args.touch_ui == 'native':
+        native = load_sibling('native_preview').NativePreview(selection, args.max_age_ms)
+        native.run(lambda: run_live(args, desktop, selection, size, calibration, photo_binding,
+                                    gimbal_bridge, pan_config, arm_tracking, arm_config, native=native))
+    else:
+        # The native window handles these signals through GTK's stop event.
+        if pan_config is not None or arm_config is not None:
+            signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
+        run_live(args, desktop, selection, size, calibration, photo_binding,
+                 gimbal_bridge, pan_config, arm_tracking, arm_config)
+
+
+def run_live(args, desktop, selection, size, calibration, photo_binding,
+             gimbal_bridge, pan_config, arm_tracking, arm_config, native=None):
     if desktop is not None:
         print('Loading desktop PyTorch YOLO backend...', flush=True)
         processor = desktop.DesktopProcessor(args.desktop_config, args.threshold, calibration, photo_binding,
@@ -1061,7 +1077,7 @@ def main():
                               touch_selection=selection)
     reader = None
     capture = None
-    preview = None
+    preview = native
     bridge = None
     arm = None
     touch_serial = args.touch_select and args.gimbal == 'serial'
@@ -1089,6 +1105,8 @@ def main():
             bridge = open_bridge(args, gimbal_bridge, pan_config)
         print('Warming the detector before opening capture...', flush=True)
         processor.warmup()
+        if native is not None and native.stopped.is_set():
+            return
         if arm_config is not None:  # after the warmup: the TensorRT load stalled serial writes past 0.2 s
             print('Arm {}: {}'.format(args.arm, {'dry-run': 'simulated arm, no serial port',
                   'observe': 'reading the joints; every axis disabled, ESTOP latched',
@@ -1097,7 +1115,9 @@ def main():
             arm = arm_tracking.open_arm(arm_config, args.arm, lambda: processor.calibration, port=args.arm_port,
                                         log_path=str(args.records) + '.arm.csv',
                                         echo=arm_tracking.echo_decision if args.arm_print else None)
-            arm.start()
+            if native is not None and native.stopped.is_set():
+                return
+            arm.start(wait_for_target=args.arm_wait_for_target)
         if args.probe_image:
             from vision import decode_one2one
             probe_frame = cv2.imread(str(args.probe_image))
@@ -1136,7 +1156,7 @@ def main():
         properties = capture_properties(capture)
         if args.touch_select and args.device is not None:
             check_touch_capture(properties, size, args.fps, args.fourcc, args.capture_buffers)
-        if args.port:
+        if args.port and native is None:
             from live_preview import Preview
             preview = Preview(args.port, args.max_age_ms, selection=selection)
         probe = None
@@ -1148,6 +1168,9 @@ def main():
         args.records.parent.mkdir(parents=True, exist_ok=True)
         start = time.monotonic()
         reader = LatestCapture(capture, pace, probe=probe)
+        runtime_files = ('realtime.py', 'live_preview.py', 'live_preview.html', 'trt_runtime.py', 'vision.py', 'tracking.py')
+        if native is not None:
+            runtime_files += ('native_preview.py',)
         after, count, dropped = -1, 0, 0
         costs = deque(maxlen=300)
         completions = deque(maxlen=30)
@@ -1166,7 +1189,7 @@ def main():
                 'photo_mapping': args.photo_mapping,
                 'runtime': {'python': __import__('platform').python_version(), 'numpy': np.__version__, 'opencv': cv2.__version__},
                 'runtime_file_sha256': {name: file_sha256(Path(__file__).with_name(name))
-                    for name in ('realtime.py','live_preview.py','live_preview.html','trt_runtime.py','vision.py','tracking.py')},
+                    for name in runtime_files},
                 'capture_timestamp_basis': 'host monotonic after read; exposure/driver buffering unmeasured',
                 'max_age_ms': args.max_age_ms, 'roi_enabled': args.roi, 'queue_capacity': 1, 'control_eligible': False,
                 'gimbal': bridge.metadata if bridge else {'mode': 'off'},
@@ -1189,6 +1212,8 @@ def main():
             def emit(row, image, frame, sequence, arrived, capture_metrics, processing_started, dropped):
                 """Freshness, planner, records and preview for one finished frame (both loop modes)."""
                 nonlocal count, bridge, bridge_target, bridge_started, last_preview_s, last_target_s
+                if native is not None and native.stopped.is_set():
+                    return
                 row.update(sequence=sequence, capture_monotonic_s=arrived, skipped_frames=dropped,
                            simulation=pace is not None)
                 completed = time.monotonic()
@@ -1224,6 +1249,7 @@ def main():
                     row['gimbal'] = bridge.update(row, time.monotonic())
                 if arm:
                     row['arm'] = arm.update(row, time.monotonic(),
+                                            target_ok=selection is None or selection.is_current(row['selected']),
                                             idle=selection is not None and row.get('touch_target') is None)
                 row['capture_read_ms'] = capture_metrics['read_call_ms']
                 row['capture_grab_ms'] = capture_metrics.get('grab_ms')
@@ -1231,7 +1257,7 @@ def main():
                 row['queue_wait_ms'] = (processing_started-arrived)*1000.
                 row['processing_completed_monotonic_s'] = completed
                 if preview:
-                    if selection is not None and completed - last_preview_s >= 1. / 15.:
+                    if selection is not None and (native is not None or completed - last_preview_s >= 1. / 15.):
                         preview.publish(frame, row)
                         last_preview_s = completed
                     elif selection is None and image is not None:
@@ -1276,7 +1302,8 @@ def main():
                 if not row_.get('absorbed'):  # --track-between: a newer tracker row was already emitted
                     emit(row_, image_, frame_, *meta)
             try:
-                while not args.seconds or time.monotonic()-start < args.seconds:
+                while ((native is None or not native.stopped.is_set())
+                       and (not args.seconds or time.monotonic()-start < args.seconds)):
                     if touch_serial and bridge_started:
                         now = time.monotonic()
                         if now - last_target_s > selection.max_age_s:
@@ -1362,7 +1389,7 @@ def main():
                 # written; the finally block sends ESTOP right after (the frame in flight is dropped).
                 interrupted = True
                 print('\nStopping (Ctrl+C)...', flush=True)
-            if pending is not None and not interrupted:
+            if pending is not None and not interrupted and (native is None or not native.stopped.is_set()):
                 finish_pending()
                 pending = None
             elapsed = time.monotonic()-start

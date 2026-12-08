@@ -19,7 +19,7 @@
 #   detect   tuned vision with no motor and no serial port (check detection and the status line)
 #   touch    live touchscreen object selection and tracking, with no motor or serial port
 #   arm      the three-axis Teensy arm (camera looking down) follows the sports ball (arm_tracking.py)
-#   arm-touch  the arm follows the object you tap on the touchscreen
+#   arm-touch  select with the camera facing down; the arm enables after target confirmation
 #   arm-touch-level  touchscreen arm tracking; rests camera level while waiting or after target loss
 #   arm-dry  arm-touch with a simulated arm: no serial port; the preview shows where it would point
 #   arm-observe  reads the arm's joints with the motors off: move the camera by hand over a still
@@ -124,13 +124,15 @@ case "$preset" in
   touch)   export TOAD_GIMBAL=off TOAD_TOUCH_SELECT=1 TOAD_FLOW_ROI=0
            low_latency; default TOAD_PAN_CORRECTION_GAIN 0.45; fast_path; fixes ;;
   arm)     export TOAD_GIMBAL=off; default TOAD_ARM serial; low_latency; fast_path; fixes ;;
-  arm-touch) export TOAD_GIMBAL=off TOAD_TOUCH_SELECT=1 TOAD_FLOW_ROI=0; default TOAD_ARM serial
+  arm-touch) export TOAD_GIMBAL=off TOAD_TOUCH_SELECT=1 TOAD_FLOW_ROI=0 TOAD_ARM_WAIT_FOR_TARGET=1
+           default TOAD_ARM serial; default TOAD_ARM_NEUTRAL down
            low_latency; fast_path; fixes ;;
   arm-touch-level) export TOAD_GIMBAL=off TOAD_TOUCH_SELECT=1 TOAD_FLOW_ROI=0; default TOAD_ARM serial
            default TOAD_ARM_NEUTRAL level; default TOAD_ARM_IDLE rest; default TOAD_ARM_LOST rest
            default TOAD_ARM_IMAGE_MIRROR 1; default TOAD_ARM_SPEED 0.85; default TOAD_ARM_M3_SPEED 0.25
            low_latency; fast_path; fixes ;;
-  arm-dry) export TOAD_GIMBAL=off TOAD_TOUCH_SELECT=1 TOAD_FLOW_ROI=0 TOAD_ARM=dry-run
+  arm-dry) export TOAD_GIMBAL=off TOAD_TOUCH_SELECT=1 TOAD_FLOW_ROI=0 TOAD_ARM=dry-run TOAD_ARM_WAIT_FOR_TARGET=1
+           default TOAD_ARM_NEUTRAL down
            low_latency; fast_path; fixes ;;
   arm-observe) export TOAD_GIMBAL=off TOAD_ARM=observe; low_latency; fast_path; fixes ;;
   *) echo "Unknown preset '$preset'" >&2; usage ;;

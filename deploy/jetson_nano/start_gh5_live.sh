@@ -98,7 +98,7 @@ case "${TOAD_FLOW_ROI:-0}" in
 esac
 case "${TOAD_TOUCH_SELECT:-0}" in
   0) touch_args=() ;;
-  1) touch_args=(--touch-select) ;;
+  1) touch_args=(--touch-select --touch-ui "${TOAD_TOUCH_UI:-browser}") ;;
   *) echo "TOAD_TOUCH_SELECT must be 0 or 1" >&2; exit 2 ;;
 esac
 # TOAD_GIMBAL: off | dry-run (plan only, no serial) | observe (read the pan angle; axis disabled,
@@ -165,6 +165,7 @@ case "${TOAD_ARM:-off}" in
               --arm-follow-accel "${TOAD_ARM_FOLLOW_ACCEL:-400}" --arm-speed "${TOAD_ARM_SPEED:-1}"
               --arm-lost "${TOAD_ARM_LOST:-hold}" --arm-lost-hold-s "${TOAD_ARM_LOST_HOLD_S:-3}" --arm-idle "${TOAD_ARM_IDLE:-hold}"
               --arm-image-rotation "${TOAD_ARM_IMAGE_ROTATION:-0}" --arm-feed-forward "${TOAD_ARM_FEED_FORWARD:-current}" --arm-m3-speed "${TOAD_ARM_M3_SPEED:-1}")
+    if [ "${TOAD_ARM_WAIT_FOR_TARGET:-0}" = 1 ]; then arm_args+=(--arm-wait-for-target); fi
     if [ "${TOAD_ARM_IMAGE_MIRROR:-0}" = 1 ]; then arm_args+=(--arm-image-mirror); fi
     if [ -n "${TOAD_ARM_SUPPLY_V:-}" ]; then arm_args+=(--arm-supply-v "$TOAD_ARM_SUPPLY_V"); fi
     if [ "${TOAD_ARM_PRINT:-1}" = 1 ]; then arm_args+=(--arm-print); fi ;;

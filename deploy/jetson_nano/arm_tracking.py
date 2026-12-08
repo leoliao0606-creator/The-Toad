@@ -728,10 +728,10 @@ class ArmBridge(object):
                 'geometry': {k: (list(v) if isinstance(v, tuple) else v) for k, v in asdict(self.ctrl.p.geom).items()},
                 'motion_possible': self.mode == 'serial'}
 
-    def start(self):
+    def start(self, wait_for_target=False):
         if not self.started and hasattr(self.ctrl, 'start'):
             self.ctrl.start()
-        if self.cfg.neutral == 'level' and self.mode in ('serial', 'dry-run'):
+        if not wait_for_target and self.cfg.neutral == 'level' and self.mode in ('serial', 'dry-run'):
             self.ctrl.arm()   # the camera must turn level before it can see a target in front
         self.started = True
 
@@ -795,7 +795,7 @@ class ArmBridge(object):
         return {'boresight_px': project(boresight), 'aim_px': project(aim_direction)}
 
     def _hold_or_rest(self, action):
-        if action == 'rest' or self.last_valid_s is None:   # nothing tracked yet: stay at the neutral pose
+        if action == 'rest':
             self.ctrl.rest()
         else:
             self.ctrl.hold_here()
@@ -853,6 +853,7 @@ class ArmBridge(object):
             self.kalman.reset()
             self.check.reset()
             self.last_goal = None
+            self.last_valid_s = None
             self.lost_since = None
         self.idle = idle
         if idle:
@@ -1125,6 +1126,8 @@ def add_arm_arguments(parser):
     group.add_argument('--arm', choices=['off'] + list(MODES), default='off',
                        help='dry-run: simulated arm; observe: read joints, motors off; serial: track')
     group.add_argument('--arm-port', default='auto', help='Teensy serial device; auto finds it')
+    group.add_argument('--arm-wait-for-target', action='store_true',
+                       help='Keep motors disabled until the first usable target')
     group.add_argument('--arm-print', action='store_true', help='Print the arm state once a second')
     group.add_argument('--arm-image-mirror', action='store_true', help='The picture is mirrored left-right')
     for flag, dest, kind, default, text in ARGUMENTS:
