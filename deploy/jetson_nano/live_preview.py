@@ -12,6 +12,31 @@ import cv2
 from realtime import FROZEN_REPEATS, fresh_state
 
 
+def draw_arm(image, arm, source_size):
+    """Arm overlay: ring = where the arm points (measured), cross = the planned aim; state text."""
+    width, height = source_size
+    sx, sy = float(image.shape[1]) / width, float(image.shape[0]) / height
+    overlay = arm.get('overlay') or {}
+    point = overlay.get('boresight_px')
+    if point:
+        cv2.circle(image, (int(round(point[0] * sx)), int(round(point[1] * sy))), 14, (60, 200, 255), 2)
+    point = overlay.get('aim_px')
+    if point:
+        x, y = int(round(point[0] * sx)), int(round(point[1] * sy))
+        cv2.line(image, (x - 12, y), (x + 12, y), (255, 120, 220), 2)
+        cv2.line(image, (x, y - 12), (x, y + 12), (255, 120, 220), 2)
+    text = 'arm {} {}'.format(arm.get('mode'), arm.get('state'))
+    if arm.get('error_deg') is not None:
+        text += ' {:.1f} deg off'.format(arm['error_deg'])
+    if arm.get('check_failed'):
+        text += ' CHECK FAILED: ' + arm['check_failed'].get('suggestion', '')
+    elif arm.get('controller') == 'stopped':
+        text += ' ' + str(arm.get('message'))[:60]
+    cv2.putText(image, text, (8, image.shape[0] - 10), cv2.FONT_HERSHEY_SIMPLEX, .5, (0, 0, 0), 3)
+    cv2.putText(image, text, (8, image.shape[0] - 10), cv2.FONT_HERSHEY_SIMPLEX, .5, (240, 240, 240), 1)
+    return image
+
+
 class Server(ThreadingMixIn, HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -164,6 +189,9 @@ class Preview:
             cv2.rectangle(image, (x1,y1), (x2,y2), (100,220,120), 2)
             cv2.putText(image, 'B1 {:.2f}'.format(selected['confidence']), (x1,max(18,y1-5)),
                 cv2.FONT_HERSHEY_SIMPLEX, .5, (100,220,120), 1)
+        arm = row.get('arm')
+        if arm and self.selection is None:
+            image = draw_arm(image if selected else image.copy(), arm, row['source_size'])
         ok, encoded = cv2.imencode('.jpg', image, [cv2.IMWRITE_JPEG_QUALITY, 75])
         if not ok:
             raise RuntimeError('Preview JPEG encoding failed')

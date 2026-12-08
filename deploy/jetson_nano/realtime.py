@@ -938,6 +938,8 @@ def main():
                              'motor_pan(t_e) more accurately while the pan moves')
     gimbal_bridge = load_sibling('gimbal_bridge')
     gimbal_bridge.add_pan_arguments(parser)
+    arm_tracking = load_sibling('arm_tracking')
+    arm_tracking.add_arm_arguments(parser)
     args = parser.parse_args()
     desktop = None
     if args.backend == 'nano' and not args.engine:
@@ -1031,6 +1033,15 @@ def main():
             parser.error('Choose a new records file; its .motor.jsonl or .commands.jsonl sidecar already exists')
         # Run finally blocks (ESTOP, records summary) on SIGTERM as well.
         signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
+    arm_config = None
+    if args.arm != 'off':
+        if args.gimbal != 'off':
+            parser.error('--arm (three-axis Teensy arm) and --gimbal (one-axis STM32 pan) exclude each other')
+        try:
+            arm_config = arm_tracking.config_from_args(args)
+        except ValueError as error:
+            parser.error(str(error))
+        signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
     cv2.setNumThreads(args.opencv_threads)
     selection = None
     if args.touch_select:
@@ -1052,6 +1063,7 @@ def main():
     capture = None
     preview = None
     bridge = None
+    arm = None
     touch_serial = args.touch_select and args.gimbal == 'serial'
     bridge_target = None
     bridge_started = False
@@ -1077,6 +1089,15 @@ def main():
             bridge = open_bridge(args, gimbal_bridge, pan_config)
         print('Warming the detector before opening capture...', flush=True)
         processor.warmup()
+        if arm_config is not None:  # after the warmup: the TensorRT load stalled serial writes past 0.2 s
+            print('Arm {}: {}'.format(args.arm, {'dry-run': 'simulated arm, no serial port',
+                  'observe': 'reading the joints; every axis disabled, ESTOP latched',
+                  'serial': 'setting up from saved calibrations; the motors enable at the first fresh target'}[args.arm]),
+                  flush=True)
+            arm = arm_tracking.open_arm(arm_config, args.arm, lambda: processor.calibration, port=args.arm_port,
+                                        log_path=str(args.records) + '.arm.csv',
+                                        echo=arm_tracking.echo_decision if args.arm_print else None)
+            arm.start()
         if args.probe_image:
             from vision import decode_one2one
             probe_frame = cv2.imread(str(args.probe_image))
@@ -1149,6 +1170,7 @@ def main():
                 'capture_timestamp_basis': 'host monotonic after read; exposure/driver buffering unmeasured',
                 'max_age_ms': args.max_age_ms, 'roi_enabled': args.roi, 'queue_capacity': 1, 'control_eligible': False,
                 'gimbal': bridge.metadata if bridge else {'mode': 'off'},
+                'arm': arm.metadata if arm else {'mode': 'off'},
                 'gimbal_enable_on_selection': touch_serial}) + '\n')
             run_metrics.metadata = {'command_options': {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}}
             if bridge and not touch_serial:
@@ -1200,6 +1222,9 @@ def main():
                             bridge_started = True
                 if bridge and (not touch_serial or bridge_started):
                     row['gimbal'] = bridge.update(row, time.monotonic())
+                if arm:
+                    row['arm'] = arm.update(row, time.monotonic(),
+                                            idle=selection is not None and row.get('touch_target') is None)
                 row['capture_read_ms'] = capture_metrics['read_call_ms']
                 row['capture_grab_ms'] = capture_metrics.get('grab_ms')
                 row['capture_decode_ms'] = capture_metrics.get('decode_ms')
@@ -1276,6 +1301,8 @@ def main():
                             break
                         if bridge and (not touch_serial or bridge_started):
                             bridge.tick(time.monotonic())  # velocity path: stop when frames stop
+                        if arm:
+                            arm.tick(time.monotonic())
                         continue
                     sequence, arrived, frame, capture_metrics = packet
                     if size and (frame.shape[1],frame.shape[0]) != size:
@@ -1344,6 +1371,7 @@ def main():
                 'results_per_second': count/elapsed, 'simulation': pace is not None,
                 'scope': 'Host read completion to result; not exposure-to-output latency',
                 'gimbal': bridge.summary() if bridge else None,
+                'arm': arm.summary() if arm else None,
                 'ball_tracking': dict(getattr(processor, 'tracking_counts', None) or {}) or None}
             records.write(json.dumps(summary)+'\n')
             print('Processed {} frames in {:.1f} s ({:.1f} results/s), skipped {}{}; records in {}'.format(
@@ -1351,6 +1379,8 @@ def main():
                 ', {} pan commands sent'.format(summary['gimbal'].get('sent_commands')) if summary['gimbal'] else '',
                 args.records), flush=True)
     finally:
+        if arm:
+            arm.close()  # glide back to rest, release, ESTOP
         if bridge:
             bridge.close()  # observe/serial: stop threads and send ESTOP before anything else
         if reader:

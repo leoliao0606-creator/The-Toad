@@ -457,6 +457,13 @@ def open_link(mode, port, axis=1, firmware_mode='POS', supply_v=12., pole_pairs=
         from stm32h7_driver import GimbalDriver as driver_factory
     driver = connect(driver_factory, port)  # MotorLink sends ESTOP and waits for OK ESTOP
     try:
+        info = driver.info() if hasattr(driver, 'info') else {}
+        if int(info.get('version', 0) or 0) >= 18 or 'TEENSY' in str(info.get('board', '')):
+            # The three-axis Teensy arm (20 V supply, 7 pole pairs, camera looking down) is not this
+            # one-axis pan: CONFIG with this link's 12 V / 11 pole pairs would drive the wrong voltage
+            # and commutation. Use run_live.sh arm (arm_tracking.py).
+            raise LinkError('This board runs the three-axis firmware {} ({}); the pan-only link refuses it. '
+                            'Use bash run_live.sh arm.'.format(info.get('version'), info.get('board')))
         if resume:
             # Keep the origin and soft limits from the original run. A rebooted
             # board has lost its configuration and needs a new explicit run.

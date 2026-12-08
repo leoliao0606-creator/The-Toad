@@ -150,6 +150,26 @@ case "${TOAD_GIMBAL:-off}" in
     if [ "${TOAD_GIMBAL_PRINT:-0}" = 1 ]; then gimbal_args+=(--gimbal-print); fi ;;
   *) echo "TOAD_GIMBAL must be off, dry-run, observe or serial" >&2; exit 2 ;;
 esac
+# TOAD_ARM: off | dry-run | observe | serial: the three-axis Teensy arm (arm_tracking.py).
+arm_args=()
+case "${TOAD_ARM:-off}" in
+  off) ;;
+  dry-run|observe|serial)
+    arm_args=(--arm "$TOAD_ARM" --arm-port "${TOAD_ARM_PORT:-auto}" --arm-cone-deg "${TOAD_ARM_CONE_DEG:-30}" --arm-neutral "${TOAD_ARM_NEUTRAL:-level}"
+              --arm-capture-time "${TOAD_ARM_CAPTURE_TIME:-$default_capture_time}"
+              --arm-capture-lead-ms "${TOAD_ARM_CAPTURE_LEAD_MS:-$default_lead_ms}"
+              --arm-predict-extra-ms "${TOAD_ARM_PREDICT_EXTRA_MS:-40}" --arm-ray-scale "${TOAD_ARM_RAY_SCALE:-$default_bearing_scale}"
+              --arm-kalman-sigma-deg "${TOAD_ARM_KALMAN_SIGMA_DEG:-0.4}" --arm-kalman-accel "${TOAD_ARM_KALMAN_ACCEL:-1}"
+              --arm-kalman-tau-ms "${TOAD_ARM_KALMAN_TAU_MS:-150}" --arm-play-deg "${TOAD_ARM_PLAY_DEG:-0.6}"
+              --arm-follow-omega "${TOAD_ARM_FOLLOW_OMEGA:-10}" --arm-follow-speed "${TOAD_ARM_FOLLOW_SPEED:-90}"
+              --arm-follow-accel "${TOAD_ARM_FOLLOW_ACCEL:-400}" --arm-speed "${TOAD_ARM_SPEED:-1}"
+              --arm-lost "${TOAD_ARM_LOST:-hold}" --arm-lost-hold-s "${TOAD_ARM_LOST_HOLD_S:-3}" --arm-idle "${TOAD_ARM_IDLE:-hold}"
+              --arm-image-rotation "${TOAD_ARM_IMAGE_ROTATION:-0}" --arm-feed-forward "${TOAD_ARM_FEED_FORWARD:-current}" --arm-m3-speed "${TOAD_ARM_M3_SPEED:-1}")
+    if [ "${TOAD_ARM_IMAGE_MIRROR:-0}" = 1 ]; then arm_args+=(--arm-image-mirror); fi
+    if [ -n "${TOAD_ARM_SUPPLY_V:-}" ]; then arm_args+=(--arm-supply-v "$TOAD_ARM_SUPPLY_V"); fi
+    if [ "${TOAD_ARM_PRINT:-1}" = 1 ]; then arm_args+=(--arm-print); fi ;;
+  *) echo "TOAD_ARM must be off, dry-run, observe or serial" >&2; exit 2 ;;
+esac
 exec python3 -u realtime.py --engine "models/${model}_${engine_size}.engine" \
   --tracker-config "${tracker}_realtime.json" --roi "${flow_args[@]}" --device "${1:-auto}" \
   --fourcc MJPG --size "$capture_size" --fps 60 "${capture_args[@]}" --threshold "${TOAD_THRESHOLD:-0.5}" --status-interval-s "${TOAD_STATUS_S:-1}" \
@@ -160,4 +180,4 @@ exec python3 -u realtime.py --engine "models/${model}_${engine_size}.engine" \
   --photo-profile calibrations/photo_estimates/photo_12mm.json \
   --photo-mapping center_crop --focal-mm 12 \
   --capture-mode gh5ii_hdmi_1080p60_video_mode_fixed12mm \
-  --records "results/gh5-live-${run_stamp}.jsonl" "${gimbal_args[@]}"
+  --records "results/gh5-live-${run_stamp}.jsonl" "${gimbal_args[@]}" "${arm_args[@]}"

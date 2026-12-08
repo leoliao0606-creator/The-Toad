@@ -17,11 +17,12 @@ code. State as of 2026-12-07, firmware 18.
   motor supply. Wiring: [WIRING.md](WIRING.md).
 - The camera is mounted on the end (2026-12-07; before that a camera
   weight), and M2 carries a counterweight.
-- **At the rest pose (0, 90°, 45°) the camera looks straight down**
+- **At the reference pose (0, 90°, 45°) the camera looks straight down**
   (elevation −90°, top of the image toward azimuth 0). Lowering M3 raises
-  it toward azimuth 0; level ahead is M3 at −45°. Setup tells each axis its rest angle
-  (`motor_profiles.AXIS_HOME_DEG`, firmware 18 `ZERO axis angle`), so
-  **always connect with the rig resting there.**
+  it toward azimuth 0; level ahead is M3 at −45°. Before arm setup, put M2
+  on its counterweight and the camera straight down. The base may settle at
+  a different cable-safe yaw between runs; arm setup adopts that starting
+  yaw as its new zero while keeping the reference pose at (0, 90°, 45°).
 - All three axes are calibrated with the calibration saved in EEPROM, and
   retuned with the camera weight (2026-12-04, [VALIDATION.md](VALIDATION.md)).
 

@@ -86,6 +86,13 @@
     cursor: default;
   }
   [hidden] { display: none !important; }
+  .mark { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; pointer-events: none; }
+  .mark.boresight { border: 2px solid #3cc8ff; border-radius: 50%; }
+  .mark.aim::before, .mark.aim::after { content: ''; position: absolute; background: #ff78dc; }
+  .mark.aim::before { left: 13px; top: 0; width: 2px; height: 28px; }
+  .mark.aim::after { top: 13px; left: 0; height: 2px; width: 28px; }
+  #arm { font-size: 12px; color: var(--muted); }
+  #arm:empty { display: none; }
 </style>
 </head>
 <body>
@@ -95,6 +102,7 @@
     <div id="readout">
       <div id="status" role="status">Waiting for camera</div>
       <div id="detail"></div>
+      <div id="arm"></div>
     </div>
     <button id="clear" type="button" hidden disabled>Choose again</button>
   </footer>
@@ -106,6 +114,7 @@
   const clear = document.querySelector('#clear');
   const status = document.querySelector('#status');
   const detail = document.querySelector('#detail');
+  const armText = document.querySelector('#arm');
   let displayed = null;
   let after = -1;
   let held = false;
@@ -181,7 +190,17 @@
       }
       boxes.appendChild(box);
     });
-    return boxes.childElementCount;
+    const count = boxes.childElementCount;
+    const overlay = (row.arm && row.arm.overlay) || {};
+    [['boresight', overlay.boresight_px], ['aim', overlay.aim_px]].forEach(([kind, point]) => {
+      if (!point) return;
+      const mark = document.createElement('div');
+      mark.className = 'mark ' + kind;
+      mark.style.left = 100 * point[0] / width + '%';
+      mark.style.top = 100 * point[1] / height + '%';
+      boxes.appendChild(mark);
+    });
+    return count;
   }
 
   function render(row, image) {
@@ -205,6 +224,11 @@
     }
     detail.textContent = notice || (reserved ? 'Target ' + reserved.logical_target_id :
       candidates ? candidates + (candidates === 1 ? ' candidate' : ' candidates') : '');
+    const arm = row.arm;
+    armText.textContent = !arm ? '' : 'Arm ' + arm.mode + ': ' + arm.state +
+      (arm.error_deg != null ? ', ' + arm.error_deg.toFixed(1) + '° off' : '') +
+      (arm.check_failed ? ' — camera check failed: ' + arm.check_failed.suggestion :
+       arm.controller === 'stopped' ? ' — ' + arm.message : '');
   }
 
   async function poll() {

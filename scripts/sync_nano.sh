@@ -25,7 +25,7 @@ local_paths=() remote_paths=()
 add() { local_paths+=("$1"); remote_paths+=("$2"); }
 for name in realtime.py gimbal_bridge.py gimbal_link.py pan_metrics.py pipeline_latency.py pan_smoothness.py pan_figure.py gain_sweep.py pan_sim.py pid_calibrate.py pan_smoke_test.py motor_test.py live_preview.py \
             live_preview.html touch_preview.html touch_selection.py replay_preview.py start_gh5_live.sh run_live.sh \
-            capture_devices.py latency_probe.py \
+            capture_devices.py latency_probe.py arm_tracking.py \
             flow_roi.py tracking.py vision.py trt_runtime.py gpu_preprocess.py verify_gpu_preprocess.py \
             ball_tracker.py benchmark_ball_tracker.py benchmark_crop_engine.py record_capture.sh botsort_realtime.json bytetrack_realtime.json; do
   add "deploy/jetson_nano/$name" "$name"
@@ -34,6 +34,7 @@ for path in deploy/jetson_nano/nano_botsort/*.py; do add "$path" "nano_botsort/$
 # gimbal_link.py imports the teammate's driver from the bundle root.
 add Stm32H7Driver/stm32h7_driver.py stm32h7_driver.py
 add Stm32H7Driver/usb_control.py usb_control.py
+for name in gimbal_pointing.py pointing_ik.py motor_profiles.py; do add "Stm32H7Driver/$name" "$name"; done
 add calibrations/photo_estimates/photo_12mm.json calibrations/photo_estimates/photo_12mm.json
 
 ssh_opts=(-F "$HOME/.ssh/toad_nano_config" -o ConnectTimeout=5 -o BatchMode=yes)
@@ -97,7 +98,8 @@ failed=0
 err=$(mktemp)
 show() { tail -n "$1" "$err" | awk '{print "        " $0}'; }
 if python3 -m py_compile realtime.py gimbal_bridge.py gimbal_link.py pan_smoothness.py pan_metrics.py pan_smoke_test.py live_preview.py \
-     touch_selection.py replay_preview.py capture_devices.py stm32h7_driver.py usb_control.py 2>"$err"; then
+     touch_selection.py replay_preview.py capture_devices.py stm32h7_driver.py usb_control.py \
+     arm_tracking.py gimbal_pointing.py pointing_ik.py motor_profiles.py 2>"$err"; then
   pass "$(python3 --version 2>&1) compiles the runtime files"
 else fail "py_compile:"; show 5; fi
 bash -n start_gh5_live.sh && pass "start_gh5_live.sh syntax" || fail "start_gh5_live.sh syntax"
