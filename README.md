@@ -79,10 +79,11 @@ flowchart TD
     subgraph S2["2 Detect and track"]
         nano["Nano: TensorRT YOLO26s<br/>640x384 engine, sequential"]
         fast["Nano fast path: 720p capture, driver timestamps,<br/>448x256 engine, GPU/CPU pipeline, ByteTrack"]
+        lowlat["Standard since 2026-11-16 (run_live.sh tuned):<br/>GPU letterbox, tracking between detections,<br/>256x256 crop engine; ball position 7 ms after the frame read"]
         lap["Laptop: PyTorch YOLO26s + BoT-SORT"]
         trk["Single-ball rule: highest confidence<br/>at or above 0.50 becomes target B1"]
         nano --> trk
-        fast --> trk
+        fast --> lowlat --> trk
         lap --> trk
     end
     v4l --> nano
@@ -95,7 +96,7 @@ flowchart TD
         kf["Constant-velocity Kalman filter on z<br/>innovation gate, decaying rate prediction"]
         cut["Deceleration cut: a frame behind the<br/>prediction by more than 3 sigma keeps 30% of the rate"]
         corr["Correction: gain times the remaining error"]
-        dead["Soft deadband 1.5 deg, gain 0.7"]
+        dead["Soft deadband 1.5 deg; correction gain 0.45<br/>in run_live.sh tuned (2026-11-16 sweeps)"]
         ramp["Ramp set point: catch up over one frame,<br/>then follow the Kalman rate, hold after 250 ms"]
         geo --> z --> kf --> corr --> ramp
         cut -.-> kf
@@ -128,7 +129,7 @@ flowchart TD
     classDef grey fill:#e6e6e6,stroke:#777,color:#111,stroke-dasharray: 4 3
     classDef planned fill:#ffffff,stroke:#c62828,color:#111,stroke-dasharray: 6 4
     class cam,v4l,nano,lap,trk,geo,z,kf,corr,ramp,send,poll,ext,pos,vel,mot live
-    class fast,cut,dead optin
+    class fast,lowlat,cut,dead optin
     class notrec grey
     class planA,usbcam planned
 ```
@@ -139,19 +140,28 @@ flowchart TD
 | --- | --- | --- | --- |
 | Two V4L2 capture buffers | Default | `TOAD_CAPTURE_BUFFERS` | 1080p screen-to-arrival median 169.9 ms with 2 buffers, 234.6 ms with the driver's 4 |
 | Frozen-frame hold | Default | always on | Added after a frozen capture card drove the pan to its 85 deg limit |
-| TensorRT YOLO26s 640x384 on the Nano | Default | `TOAD_ENGINE_SIZE` | 9.75 results/s sequential, 12.8 pipelined |
-| 720p + 448x256 engine + GPU/CPU pipeline | Opt-in, live-tested | `TOAD_CAPTURE_SIZE=1280x720 TOAD_ENGINE_SIZE=448x256 TOAD_PIPELINE=1` | 15.1 results/s sequential, 24.4 pipelined (about 23.4 in live runs); 95% detection, median score 0.94 |
-| ByteTrack on the Nano | Opt-in, live-tested | `TOAD_TRACKER=bytetrack` | Same 94% detection as BoT-SORT; tracking time 13.7 ms to about 1-5 ms |
+| TensorRT YOLO26s 640x384 on the Nano | Opt-in (default before 2026-11-14) | `TOAD_ENGINE_SIZE=640x384` | 9.75 results/s sequential, 12.8 pipelined |
+| 720p + 448x256 engine + GPU/CPU pipeline | Default since 2026-11-14, live-tested | `TOAD_CAPTURE_SIZE`, `TOAD_ENGINE_SIZE`, `TOAD_PIPELINE` | 15.1 results/s sequential, 24.4 pipelined (about 23.4 in live runs); 95% detection, median score 0.94 |
+| ByteTrack on the Nano | Default since 2026-11-14, live-tested | `TOAD_TRACKER` | Same 94% detection as BoT-SORT; tracking time 13.7 ms to about 1-5 ms |
 | YOLO26n for the basketball | Rejected | `TOAD_MODEL` | Median ball score 0.09 |
-| Capture lead and bearing scale | Default | `TOAD_PAN_CAPTURE_LEAD_MS`, `TOAD_PAN_BEARING_SCALE` | Nano 1080p 130 ms / 0.84; laptop 80 ms / 0.81; residuals 0.52 / 0.36 deg |
-| Driver capture timestamps | Opt-in, live-tested | `TOAD_PAN_CAPTURE_TIME=driver` | Nano 720p fast path 85 ms / 0.80, residual 0.47 deg |
+| GPU letterbox (`gpu_preprocess.py`) | Default in `start_gh5_live.sh` and `run_live.sh tuned` (since 2026-11-16) | `TOAD_GPU_PREPROCESS` | Same pixels as the CPU path within one grey level (ball score within 0.004); 720p letterbox + inference 36.5 ms vs 50.3 ms. See [tracking between detections](docs/nano-tracking-between-detections.md) |
+| Tracking between detections (`ball_tracker.py`) | Default in `run_live.sh tuned` since 2026-11-16, live-tested | `TOAD_TRACK_BETWEEN=1` | Rig 2026-11-14: rows 26 to 50/s, frame read to ball position 61 to 6 ms median; still-ball pan with the motor RMS 0.56 to 0.24 deg, reversals 2.2 to 0.6/s. Hand-moved ball 2026-11-16 (motor off): frame read to ball position 79 to 7 ms median, tracker within 2.7 px (p90) of each detection, never lost. See [the 2026-11-16 results](docs/gain-sweep-2026-11-16.md) |
+| Crop detector around the tracked ball | Default in `run_live.sh tuned` since 2026-11-16 | `TOAD_CROP_ENGINE_SIZE=256x256` | 256x256 engine on a crop of 2.5x the ball: found 100% on the rig clip, 23 ms vs 36.5 ms per detection; detections 18.8 to 25.3/s with tracking (26.2/s live on 2026-11-16) |
+| Capture lead and bearing scale | Default, per capture size | `TOAD_PAN_CAPTURE_LEAD_MS`, `TOAD_PAN_BEARING_SCALE` | Nano 720p 85 ms / 0.80 (driver time stamps), 1080p 130 ms / 0.84; laptop 80 ms / 0.81; residuals 0.52 / 0.36 deg |
+| Driver capture timestamps | Default at 720p, live-tested | `TOAD_PAN_CAPTURE_TIME=driver\|host` | Nano 720p fast path 85 ms / 0.80, residual 0.47 deg |
 | Base-frame Kalman filter, current-rate feed-forward | Default | `TOAD_PAN_RATE_MODE=kalman`, `TOAD_PAN_KALMAN_FEED_FORWARD=current` | Replaced camera-relative rates, which swung the pan +-80 deg |
 | Ramp set point with 40 ms re-send | Default | `TOAD_PAN_SETPOINT_MODE=ramp` | Still-ball wobble 0.77 to 0.28 deg RMS, no set-point jumps between frames |
-| Correction gain 0.5 | Default | `TOAD_PAN_CORRECTION_GAIN` | Gain 1.0 oscillated at about 3 Hz |
-| Soft deadband 1.5 deg with gain 0.7 | Opt-in, live-tested | `TOAD_PAN_CORRECTION_DEADBAND_DEG=1.5 TOAD_PAN_CORRECTION_GAIN=0.7` | Fast path still-ball reversals 8.4 to 4.8 per second |
+| Smooth set-point generator | `run_live.sh smooth`, not yet run on the rig | `TOAD_PAN_SETPOINT_MODE=smooth`, `TOAD_PAN_SMOOTH_RESPONSE_MS` (200), sweep with `TOAD_PAN_SMOOTH_RESPONSE_SCHEDULE` | Replays of four Nano runs: commanded moves with one velocity hump 15-30% to 88-96% (the ball's own: 92-100%), commanded acceleration p99 1200-2500 to 280-350 deg/s^2; simulator: 100%, no reversals at holds; 1-3 deg more rms off-centre. See [the smooth set point](docs/smooth-setpoint-2026-11-16.md) |
+| Correction gain 0.45 | Default in `run_live.sh tuned` since 2026-11-16 (`start_gh5_live.sh` alone: 0.5) | `TOAD_PAN_CORRECTION_GAIN`, sweep with `TOAD_PAN_GAIN_SCHEDULE` | Two live gain sweeps with low-latency vision: still ball steady at 0.35-0.65 (0.03 deg, no reversals); while moving, higher gains centre about 1 deg better but shake more (reversals 0.4/s at 0.45, 1.1-1.3/s at 0.55-0.65 in step-and-hold motion). Chosen for the least shaking; gain 0.7 rang at 3.7 Hz with the old vision, 1.0 at about 3 Hz. See [the 2026-11-16 results](docs/gain-sweep-2026-11-16.md) |
+| Soft deadband 1.5 deg | Default in `run_live.sh tuned` | `TOAD_PAN_CORRECTION_DEADBAND_DEG=1.5` | Fast path still-ball reversals 8.4 to 4.8 per second (at gain 0.7). With low-latency vision the pan settles about 1 deg short at holds; a smaller zone is untested |
 | Deceleration cut | Opt-in, live-tested | `TOAD_PAN_KALMAN_STOP_SIGMA=3` | Replay of 19 stops: overshoot 0.73 to 0.39 deg, reversals 3.1 to 1.8 per stop; replaying one live run with and without it gave a smaller gain (2.9 to 2.2) |
 | Firmware PID: velocity PI 1.0 / 1, position P 20 | Default | `TOAD_MOTOR_VEL_P`, `TOAD_MOTOR_VEL_I`, `TOAD_MOTOR_POS_P` | +-10 / +-5 deg steps in about 0.2 s with at most 0.4 deg overshoot; P 12 lagged more (40 vs 30 ms) without less shaking after stops |
+| Damped motor PID: velocity P 1.3, I 0.3, position P 20 | Rejected | `TOAD_MOTOR_VEL_P`, `TOAD_MOTOR_VEL_I`, `TOAD_MOTOR_POS_P` | 2026-11-14: push overshoot unchanged (3.1 vs 3.0 deg), centring worse (median 1.37 vs 0.42 deg off). The pan is friction-dominated: camera-mounted steps stop 0.3-1.3 deg short and never overshoot at any gain. The ringing after pushes comes from the planner chasing frames taken while the camera snaps back |
+| PID calibration with the camera mounted | Opt-in | `bash run_live.sh tuned --calibrate`, then `--saved-pid` | Steps of 6 and 12 deg at the live 3 rad/s and 3 V limits; picks velocity P, I and position P for the lowest settling time plus overshoot, ring, jitter and shortfall penalties. First hardware run (2026-11-14): no overshoot at any gain, stiffest set (velocity P 2.0, position P 26) stopped closest |
 | Still window, feed-forward deadband | Implemented, not recommended | `TOAD_PAN_STILL_WINDOW_MS`, `TOAD_PAN_KALMAN_FF_DEADBAND_DEG_S` | Still window caused 1.9 deg (p90 6 deg) target jumps when it switched |
+| Capture lead detected from the run | Default in the start scripts | `TOAD_PAN_LEAD_DETECT=on\|report\|off`; `TOAD_PAN_CAPTURE_LEAD_MS` is the fallback | Replayed records: 720p runs switched after 20-22 s to 87-100 ms, 1080p runs to 133 and 161 ms; runs without a clear minimum keep the fallback |
+| Withhold the rate after a filter restart, dead-zone gain, hold on loss | Opt-in, replay-tested only | `TOAD_PAN_KALMAN_MIN_UPDATES=5`, `TOAD_PAN_CORRECTION_DEADBAND_GAIN=0.05`, `TOAD_PAN_RAMP_HOLD_ON_LOSS=1` | Still-ball push test: set point more than 1 deg off the ball 65% to 10% of the time; moving-ball replays within 1% |
+| Selection threshold | Default 0.50 | `TOAD_THRESHOLD` | 2026-11-14 still-ball run scored the ball at a median 0.40 (earlier runs 0.93); 0.35 would double the usable frames |
 
 ### Before every live run
 
@@ -162,6 +172,10 @@ flowchart TD
 - To check detection without moving the motor, replace `TOAD_GIMBAL=serial TOAD_PAN_SIGN=1 TOAD_MOTOR_ALLOW_WEAK=1` with `TOAD_GIMBAL=off` in the commands below.
 
 ### Run it on the Jetson Nano
+
+**Standard configuration (since 2026-11-16):** `run_live.sh tuned`, which is low-latency vision (GPU letterbox, tracking between detections, 256x256 crop engine) and correction gain 0.45, chosen for the least shaking and fewest motor reversals. From the laptop, `bash scripts/nano_live.sh` runs it and copies the results to `~/Downloads/gh5_runs/`. Measurements and the alternatives (gain 0.35 for even less shaking in fast swings, 0.55-0.65 for tighter centring): [docs/gain-sweep-2026-11-16.md](docs/gain-sweep-2026-11-16.md).
+
+**Smooth set point (2026-11-16, not yet run on the rig):** `run_live.sh smooth` (`bash scripts/nano_live.sh smooth`) is `tuned` with the per-frame ramp replaced by a set-point generator that frames only steer: one velocity hump per correction instead of several, commanded acceleration about a fifth of `tuned`, for 1-3 deg more rms off-centre. It took the commanded moves with a single velocity hump from 15-30% to 88-96% on replays of four recorded runs (the ball's own velocity: 92-100%) and to 100% in a closed-loop simulator. Design, results and the rig checks: [docs/smooth-setpoint-2026-11-16.md](docs/smooth-setpoint-2026-11-16.md). `python3 deploy/jetson_nano/pan_sim.py sim` runs the simulator, `... replay <record>` replays a run.
 
 1. **Copy changed code to the Nano** (only after editing files on the laptop). From this repository on the laptop:
 
@@ -186,7 +200,14 @@ flowchart TD
 
    Port 8879 keeps the laptop's own port 8878 free for `start_desktop_live.sh`. Forwarding to 8878 makes a later laptop run fail with `Address already in use`.
 
-3. **Start tracking on the Nano.** This is the fastest tested configuration:
+3. **Start tracking on the Nano.** The short way is one preset name:
+
+   ```bash
+   cd ~/toad_desktop
+   bash run_live.sh tuned          # or: smooth, tuned-nov14, fast, 1080p, observe, detect; add --print to see the settings
+   ```
+
+   `tuned` is the standard since 2026-11-16: the fast path below with low-latency vision (GPU letterbox, tracking between detections, 256x256 crop engine), correction gain 0.45 and the 2026-11-14 planner fixes; the measurements behind it are in [the 2026-11-16 results](docs/gain-sweep-2026-11-16.md). `smooth` is `tuned` with the smooth set-point generator ([docs/smooth-setpoint-2026-11-16.md](docs/smooth-setpoint-2026-11-16.md)); sweep its response with `TOAD_PAN_SMOOTH_RESPONSE_SCHEDULE=250,200,160,130`. `tuned-nov14` is the previous standard (plain fast-path vision, gain 0.7). `fast` is the fast path alone, for A/B comparisons. Add `--calibrate` to tune the motor PID with the camera mounted before the run: the pan steps by up to 12 deg for about a minute (keep hands and cables clear), the result is saved to `calibrations/pid_axis1.json`, and the run uses it. `--saved-pid` reuses the last calibration without moving. `python3 pid_calibrate.py --simulate` shows the search on a simulated pan. A variable you set yourself overrides the preset, for example `TOAD_PAN_CORRECTION_GAIN=0.55 bash run_live.sh tuned`. `bash run_live.sh tuned --print` prints the full equivalent command. Before 2026-11-16 the fastest tested configuration was:
 
    ```bash
    cd ~/toad_desktop
@@ -197,12 +218,13 @@ flowchart TD
    bash start_gh5_live.sh auto
    ```
 
-   Without the variables after `TOAD_MOTOR_ALLOW_WEAK=1`, the script uses its default configuration: 1080p capture, 640x384 engine, sequential inference, BoT-SORT, capture lead 130 ms, bearing scale 0.84, gain 0.5.
+   Since 2026-11-14 the script's defaults are this fast path (720p, 448x256 engine, pipelined, ByteTrack, driver time stamps, lead 85 ms, bearing scale 0.80, motor poll 50 Hz) with the GPU letterbox on; the planner defaults stay gain 0.5 without the dead zone or deceleration cut. `TOAD_CAPTURE_SIZE=1920x1080 TOAD_ENGINE_SIZE=640x384 TOAD_PIPELINE=0 TOAD_TRACKER=botsort` restores the 1080p chain (its lead 130 ms, host time stamps and scale 0.84 follow from the capture size).
 
 4. **Watch and stop.**
    - Open http://127.0.0.1:8879 in the laptop's browser.
    - Press **Ctrl+C** in the SSH terminal to stop. The program sends ESTOP on exit, and the firmware also disables the axis if the link stops sending PING for 1 s.
-   - Records are saved as `~/toad_desktop/results/gh5-live-<time>.jsonl` plus `.motor.jsonl`. The Nano clock resets on boot, so the time in the file name can be wrong.
+   - Records are saved on the Nano as `~/toad_desktop/results/gh5-live-<time>.jsonl` plus `.motor.jsonl` (motor poll) and `.commands.jsonl` (every TARGET line with its hand-over, write and OK times). The Nano clock resets on boot, so the time in the file name can be wrong.
+   - `bash scripts/fetch_nano_runs.sh` copies them to the laptop, figures to `~/Downloads/gh5_runs/pngs/` named by when the run started in Eastern time (`YYMMDD_HHMM.png`, e.g. `261116_1718.png`; `pngs/.names.tsv` maps each to its run) and records, motor logs and reports to `~/Downloads/gh5_runs/records/`, and prints the newest run. `bash scripts/nano_live.sh` does steps 2-4 in one go with the standard `tuned` preset (or give another preset): it starts the run over SSH with the preview forwarded to 8879, and after **Ctrl+C** copies that run's files there.
 
 ### Run it on a laptop
 
@@ -217,6 +239,39 @@ TOAD_GIMBAL=serial TOAD_PAN_SIGN=1 TOAD_MOTOR_ALLOW_WEAK=1 bash scripts/start_de
 - Open http://127.0.0.1:8878 to watch, and press **Ctrl+C** to stop.
 - Records go to `results/desktop-live/`.
 - Close any SSH session that forwards port 8878 first.
+
+### Read a run: status line and tracking report
+
+While a run is going, one status line per second (`TOAD_STATUS_S`) shows the ball's confidence and how often it was found, how far it is off centre, the ball, set point and motor angles, the error between them, the capture lead in use, events such as filter restarts and stop cuts, and the frame rate:
+
+```text
+[  12.0s] ball found 96% conf 0.62 | off-centre +1.4deg (rms 0.8deg) | ball at -3.0deg moving +0.0deg/s | set -2.6deg motor -2.7deg error -0.3deg | lead 98ms detected | 23.4 frames/s, age 41ms
+[  13.0s] ball LOST (best 0.31 < 0.50, no_selected_observation) | motor -2.7deg | lead 98ms detected | 23.1 frames/s, age 40ms
+```
+
+`TOAD_GIMBAL_PRINT=1` adds the same information for every frame, with the command sent.
+
+When the run ends, including after **Ctrl+C**, a tracking report is printed and saved as `<records>.metrics.json`. Its headline is **on target**: the share of the run in which the ball was found and within 2 deg of centre. Below it are the detection rate and losses, the off-centre error (median, rms, p90) for a still and a moving ball, how far a moving ball is trailed (in degrees and milliseconds), recentring times after the ball was more than 3 deg off, motor reversals with a still ball, and the capture lead the run points to. To compare runs while tuning, give several records; the table shows one row per run and the settings that differ:
+
+```bash
+python3 pan_metrics.py results/gh5-live-*.jsonl          # on the Nano, in ~/toad_desktop
+.venv/bin/python deploy/jetson_nano/pan_metrics.py results/desktop-live/gh5-live-*.jsonl   # laptop
+```
+
+The report ends with the **latency of every stage**, from the ball in front of the camera to the motor following it (median / p90 in ms): camera (exposure to the V4L2 time stamp: the capture lead, detected from the run when its camera motion makes it clear, else the configured value), driver queue, MJPEG decode, wait for the vision loop, vision (frame to ball position), planner, serial (sender wait, write and the board's OK, from `.commands.jsonl`), and motor (the delay that best aligns the POS samples with the set point the board was given; it needs the set point to move by at least 2 deg). It gives exposure to the board's OK per frame and the total to the motor; with a still ball the total stops at the board (`>N` in the comparison's `e2e` column). `pipeline_latency.py` prints the same stages for one run, or one row per run plus all runs together:
+
+```bash
+python3 pipeline_latency.py results/gh5-live-*.jsonl     # on the Nano, in ~/toad_desktop
+python3 deploy/jetson_nano/pipeline_latency.py ~/Downloads/gh5_runs/records/gh5-live-*.jsonl   # laptop
+```
+
+Records made before 2026-11-16 have no `.commands.jsonl`: the serial stage then comes from the next rows' link snapshots or, where a ramp refresh overtook the line, from the run's median write-to-OK time (marked as estimated).
+
+Every run with a motor log also saves `<records>.accel.png` (and its numbers in `<records>.accel.json`): the commanded and actual pan acceleration over the whole run, with angle, velocity and acceleration zoomed into the three 4-s windows with the most commanded acceleration. The commanded curve is the set point the board was given (every acknowledged TARGET line in `<records>.commands.jsonl`, extrapolated as the board does; older records: the logged ramps); the actual one is the STM32 rate from the 50 Hz poll. The second title line counts the moves with one velocity hump, which the tracking report also prints. Both are differentiated with the same 100 ms least-squares slope, and the title gives the lag at which the motor best matches the command. `TOAD_PAN_FIGURE=off` skips it. To redraw a run with other settings:
+
+```bash
+python3 pan_figure.py results/gh5-live-<time>.jsonl --window-ms 60 --from-s 40 --to-s 80 --zooms 2
+```
 
 **Measured limits.**
 - On the Nano the pan still trails a fast hand. The motor is about 4-13 deg behind a ball moving at 30-55 deg/s, depending on the run.

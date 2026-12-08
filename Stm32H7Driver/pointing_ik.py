@@ -244,7 +244,7 @@ def _damped_pinv(j, damping):
     return j.T @ np.linalg.inv(j @ j.T + damping ** 2 * np.eye(j.shape[0]))
 
 
-def _solve_from(geom, target, q0, iterations=40, damping=0.03, roll_target=0.0, unwind=True):
+def _solve_from(geom, target, q0, iterations=40, damping=0.03, roll_target=0.0, unwind=True, align_base=True):
     """Joint angles (radians) that point the red axis along `target`.
 
     Task-priority Gauss-Newton from the warm start q0 (pass the previous
@@ -252,6 +252,12 @@ def _solve_from(geom, target, q0, iterations=40, damping=0.03, roll_target=0.0, 
     motion that leaves the pointing unchanged, keep the mount upright
     (level_weight) and stay near the rest pose. Joint limits are respected.
     Returns (q, residual pointing angle in radians).
+
+    align_base=False skips the first base turn toward the target azimuth: the
+    joints then move only as far as the warm start needs. Near straight down
+    the azimuth is ill-defined (a target crossing under the camera flips it by
+    180 deg), so image-based tracking around the camera-down rest pose uses it
+    (deploy/jetson_nano/arm_tracking.py).
     """
     lo = np.array([D(l) for l, _ in geom.limits_deg])
     hi = np.array([D(h) for _, h in geom.limits_deg])
@@ -266,7 +272,7 @@ def _solve_from(geom, target, q0, iterations=40, damping=0.03, roll_target=0.0, 
     # never while tracking: solve(seeds=False)).
     az_now, _ = az_el(forward(geom, q))
     az_goal, el_goal = az_el(target)
-    if math.cos(el_goal) > 0.05:
+    if align_base and math.cos(el_goal) > 0.05:
         turn = math.atan2(math.sin(az_goal - az_now), math.cos(az_goal - az_now))
         q1 = q[0] + geom.signs[0] * turn   # azimuth grows with signs[0] * q1
         if not unwind or abs(turn) < D(30) or lo[0] <= q1 <= hi[0]:
@@ -335,7 +341,7 @@ def _solve_from(geom, target, q0, iterations=40, damping=0.03, roll_target=0.0, 
 SEEDS_DEG = ((0, 0), (-60, 0), (60, 60), (0, -60), (-90, 30), (90, 90), (30, -40), (-30, 60))
 
 
-def solve(geom, target, q0, tolerance_deg=0.05, seeds=True, roll_target=0.0):
+def solve(geom, target, q0, tolerance_deg=0.05, seeds=True, roll_target=0.0, align_base=True):
     """Joint angles (radians) that point the red axis along `target`.
 
     Pointing comes first; the spare freedom keeps the mount upright
@@ -344,16 +350,19 @@ def solve(geom, target, q0, tolerance_deg=0.05, seeds=True, roll_target=0.0):
     that misses by more than tolerance_deg, retries from SEEDS_DEG and keeps
     the reachable solution nearest q0 (seeds=False: warm start only, which
     never changes wrist branch). roll_target (radians) turns the camera
-    about its forward axis from upright. Returns (q, residual pointing angle).
+    about its forward axis from upright. align_base=False: no first base turn
+    toward the target azimuth (see _solve_from). Returns (q, residual pointing
+    angle).
     """
     target = np.asarray(target, float)
     target = target / np.linalg.norm(target)
     q0 = np.array(q0, float)
-    best = _solve_from(geom, target, q0, roll_target=roll_target, unwind=seeds)
+    best = _solve_from(geom, target, q0, roll_target=roll_target, unwind=seeds, align_base=align_base)
     if best[1] <= D(tolerance_deg) or not seeds:
         return best
     for m2, m3 in SEEDS_DEG:
-        cand = _solve_from(geom, target, np.array([q0[0], D(m2), D(m3)]), roll_target=roll_target)
+        cand = _solve_from(geom, target, np.array([q0[0], D(m2), D(m3)]), roll_target=roll_target,
+                           align_base=align_base)
         if cand[1] <= D(tolerance_deg) and (best[1] > D(tolerance_deg) or
                                              np.sum(np.abs(cand[0] - q0)) < np.sum(np.abs(best[0] - q0))):
             best = cand

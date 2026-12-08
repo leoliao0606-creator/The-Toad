@@ -157,10 +157,21 @@ python3 replay_preview.py --records results/gh5-live-....jsonl --pan-path veloci
 `scripts/check_pan_preview_ui.py` replays the paced-simulation record with its
 source video into the page and saves screenshots under `results/pan-preview-ui/`.
 
-### Launcher defaults (since 2026-11-11)
+### Launcher defaults (since 2026-11-14)
 
-`start_gh5_live.sh` now defaults to the settings measured on this rig: capture
-lead 130 ms, bearing scale 0.84, `kalman` rate mode with `current` feed-forward,
+The vision defaults changed on 2026-11-14 to the fast path: 720p capture, 448x256
+engine, pipelined inference, ByteTrack and the GPU letterbox (`TOAD_GPU_PREPROCESS=1`).
+Capture lead, time stamp source and bearing scale follow the capture size (720p:
+85 ms, V4L2 driver time stamp, 0.80; 1080p: 130 ms, host read time, 0.84), and the
+motor is polled at 50 Hz. Two opt-in switches shorten the result delay further:
+`TOAD_TRACK_BETWEEN=1` (template tracking between detections) and
+`TOAD_CROP_ENGINE_SIZE=256x256` (a small detector on a crop around the ball). See
+[tracking between detections](../../docs/nano-tracking-between-detections.md) for the
+design, measurements and the `verify_gpu_preprocess.py`, `record_capture.sh`,
+`benchmark_ball_tracker.py` and `benchmark_crop_engine.py` tools.
+
+The planner defaults below date from 2026-11-11: capture
+lead 130 ms (1080p), bearing scale 0.84, `kalman` rate mode with `current` feed-forward,
 `ramp` set point, correction gain 0.5, step limit 10°, rate limit 120°/s and
 motor speed 3 rad/s. `TOAD_PAN_SIGN` and `TOAD_MOTOR_ALLOW_WEAK` remain explicit,
 so a serial run on this rig is:
@@ -379,7 +390,7 @@ Order of first use:
    with the real pan angle, axis disabled and ESTOP latched. With the ball
    still, turn the gimbal by hand; the page's *Sign check slope* tends to +1 or
    −1, which is `--pan-sign`. A magnitude far from 1 points at the angular
-   calibration or the capture lead. POS samples go to `<records>.motor.jsonl`.
+   calibration or the capture lead. POS samples go to `<records>.motor.jsonl`; in serial mode the acknowledged TARGET lines also go to `<records>.commands.jsonl` (stage latencies: `pipeline_latency.py`).
 4. **Serial.** `TOAD_GIMBAL=serial TOAD_PAN_SIGN=<measured> bash start_gh5_live.sh auto`
    runs the teammate's `setup_axis` (saved calibration, ZERO at the current
    angle, default gains), ENABLEs when capture starts and sends only the newest
@@ -462,3 +473,59 @@ Sources: [NVIDIA JetPack 4.6.1](https://developer.nvidia.com/embedded/jetpack-sd
 [Ultralytics export options](https://docs.ultralytics.com/modes/export/), and the
 installed Ultralytics 8.4.102 exporter, which disables end-to-end mode for
 TensorRT versions below 8.5 due to the Mod operator.
+
+## Touch target selection
+
+Sync this checkout from the laptop with `bash scripts/sync_nano.sh`. Connect the GH5 capture card to the Nano.
+If the touchscreen is on the Nano, connect HDMI for the picture and USB for touch. On the Nano, run:
+
+```bash
+cd ~/toad_desktop
+bash run_live.sh touch
+```
+
+Wait for `Touch preview: http://127.0.0.1:8878`, then open that address in a browser on the touchscreen
+and press F11 for full screen. The live image fills the screen with a centered crop when the aspect
+ratios differ. The **Choose again** button appears in the lower right after you pick an object.
+The `touch` preset uses the same vision settings as `tuned` and keeps the motor and serial port off.
+The capture card must negotiate 1280×720 MJPG at 60 fps with two V4L2 buffers. The preset uses the existing YOLO26s
+448×256 full-frame engine and 256×256 crop engine under `models/`.
+If auto-detection cannot find the capture card, pass its image node with `bash run_live.sh touch /dev/videoX`.
+
+If the touchscreen is still connected to the laptop, keep the browser there and forward the Nano's
+local preview over SSH. Start the preset in one terminal and open the same address in the laptop
+browser. Use the Nano SSH alias that works for your connection.
+
+```bash
+ssh -t -F ~/.ssh/toad_nano_config -o ExitOnForwardFailure=yes -L 8878:127.0.0.1:8878 toad-nano 'cd ~/toad_desktop && bash run_live.sh touch'
+```
+
+- **Choose:** The preview shows the existing YOLO engine's COCO detections above the preset's confidence
+  threshold. Tap a box. The server checks the displayed frame and confirms a unique continuation of
+  that detection before treating it as the target.
+- **Track:** The selected object's box stays on screen. YOLO updates the selected class and the existing
+  template tracker follows the object on newer frames. The tuned presets can use the existing crop
+  engine once a target is selected. JPEG preview work runs separately from tracking.
+- **Search:** A missed or ambiguous detection keeps the current target number and switches back to
+  full-frame detection. During the search the preview omits the tracking box and the planner gets
+  no position for that target. Any sufficiently distinct object of the selected class can be matched
+  against its stored color and edge appearance. The best match must stand apart from other candidates
+  and known distractors in two consecutive detections before tracking resumes with the same number.
+  Person matching compares the central upper body and a wider view. Separated person detections
+  supply the appearance history so overlapping players contribute less background and clothing mix.
+  Appearance is kept in memory for the current selection. A large change of pose or lighting, a very
+  small object, or nearly identical objects can leave the tracker searching.
+- **Choose again:** Tap the button at any time to discard the current selection and its appearance
+  history. A new choice gets a new target number.
+
+After verifying the screen and selection with `touch`, use the rig's existing motor setup with
+`TOAD_TOUCH_SELECT=1 bash run_live.sh tuned`. This prepares the serial link while choosing and enables
+the axis only after a fresh target is confirmed. The axis stops while searching. Each resumed
+serial session keeps the original pan zero and writes separate `.touch-N.motor.jsonl` and
+`.touch-N.commands.jsonl` logs. A motor fault requires a new run. Use `TOAD_GIMBAL=dry-run` to inspect
+the proposed pan commands without opening the serial link.
+
+The supplied engines recognize the 80 COCO classes, including person, sports ball, bottle, cup, book
+and backpack. They recognize objects they detect confidently in the camera view. A particular object
+outside those classes needs a different detector or an added trained class. Choosing a person
+selects the full person box.

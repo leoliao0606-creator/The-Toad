@@ -150,7 +150,7 @@ class FakeBoard(object):
             self._reply('POS {:.6f} 0 0 {:.5f} 0 0 {}00 {} NONE NONE'.format(
                 self.raw_angle - self.origin + wobble, self.velocity, int(self.enabled), self.fault))
         elif command == 'STATUS':
-            self._reply('STATUS 1 configured={} calibrated={} enabled={} mode={} fault={} velpid=0.4,8,0,1000 '
+            self._reply('STATUS 1 configured={} calibrated={} enabled={} mode={} fault={} sensor_ok=1 velpid=0.4,8,0,1000 '
                         'pospid=60,0,0,0 loop_us=140 i2c_errors=0'.format(
                             int(self.configured), int(self.calibrated), int(self.enabled), self.mode, self.fault))
         elif command == 'CAL':
@@ -213,6 +213,27 @@ def test_missing_saved_calibration_is_refused_without_running_cal(board):
     assert board.lines[-1] == 'ESTOP'
 
 
+def test_target_recovery_keeps_motor_origin_and_waits_for_enable(board):
+    original = link_module.open_link('serial', '/dev/fake', driver_factory=board.factory)
+    original.close()
+    board.raw_angle = .6
+    previous_commands = len(board.lines)
+    resumed = link_module.open_link('serial', '/dev/fake', driver_factory=board.factory, resume=True)
+    try:
+        assert not board.enabled
+        assert board.lines[previous_commands:] == ['ESTOP', 'STATUS 1', 'CLEARSTOP']
+        resumed.start()
+        assert wait_until(lambda: resumed.feedback.snapshot()['position_rad'] == pytest.approx(.6))
+    finally:
+        resumed.close()
+
+
+def test_target_recovery_does_not_reconfigure_a_reset_board(board):
+    with pytest.raises(link_module.LinkError, match='Cannot resume'):
+        link_module.open_link('serial', '/dev/fake', driver_factory=board.factory, resume=True)
+    assert board.lines == ['ESTOP', 'STATUS 1', 'ESTOP']
+
+
 def test_serial_enables_at_start_and_sends_only_the_newest_line(board):
     link = link_module.open_link('serial', '/dev/fake', firmware_mode='VEL', driver_factory=board.factory, rate_hz=50)
     try:
@@ -261,6 +282,25 @@ def test_sender_refreshes_a_ramp_between_frames_then_holds_its_end_point_once():
     assert refresh[-1] == link_module._target_line(1, .1 + .5 * .12, 0.)
     assert sender.snapshot()['refreshed'] == len(refresh)
     assert link_module._target_line(1, .123456789, -.5) == bridge.format_target(1, .123456789, -.5)
+
+
+def test_sender_logs_each_acknowledged_line_with_its_hand_over_write_and_ok_times(tmp_path):
+    driver = RecordingDriver()
+    log = tmp_path / 'run.jsonl.commands.jsonl'
+    sender = link_module.CommandSender(driver, log_path=str(log))
+    sender.start()
+    try:
+        t0 = time.monotonic()
+        sender.submit('TARGET 1 0.1 0.5', {'axis': 1, 'angle': .1, 'rate': .5, 't0': t0, 'until': t0 + .08,
+                                           'limit': 1.5, 'period': .02})
+        assert wait_until(lambda: driver.sent and driver.sent[-1][1].endswith(' 0'))
+    finally:
+        sender.close()
+    entries = [json.loads(line) for line in log.read_text().splitlines()]
+    assert [e['line'] for e in entries] == [line for _, line in driver.sent]
+    first, refreshes = entries[0], entries[1:]
+    assert not first['refresh'] and t0 <= first['submitted'] <= first['write'] <= first['ack']
+    assert refreshes and all(e['refresh'] and e['submitted'] is None and e['write'] <= e['ack'] for e in refreshes)
 
 
 def test_two_segment_ramp_switches_to_the_follow_rate_and_matches_the_planner_formula():
@@ -588,3 +628,14 @@ def test_serial_link_sends_the_tuned_gains_and_records_them(board):
         assert link.metadata['gains'] == {'velocity_pi': [.3, .5], 'position_p': 15.}
     finally:
         link.close()
+
+
+def test_position_history_looks_up_many_times_like_single_lookups():
+    history = link_module.PositionHistory()
+    for index in range(20):
+        history.add(100. + index * .02, .1 * index, .5)
+    times = [99.9, 100.005, 100.13, 100.38, 100.45, 100.52]
+    many = history.positions_at(times)
+    for t, value in zip(times, many):
+        single = history.at(t)[0]
+        assert (math.isnan(value) and math.isnan(single)) or value == pytest.approx(single)
