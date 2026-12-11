@@ -90,7 +90,7 @@ class LeverArmCompensator:
 
     def __init__(
         self,
-        displacement: Sequence[float] = (0.05, 0.0, -0.02),
+        displacement: Sequence[float] = (0.00, 0.00, -0.00),
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         """Create a stateful lever-arm compensator.
