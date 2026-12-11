@@ -1,26 +1,21 @@
 """LSM6DS3TR-C readings and lever-arm acceleration compensation."""
 
-from __future__ import annotations
-
-from dataclasses import dataclass
 import time
-from collections.abc import Callable, Iterator, Sequence
-from typing import Any
+from typing import Any, Callable, Iterator, NamedTuple, Optional, Sequence, Tuple
 
 
-@dataclass(frozen=True)
-class IMUReading:
+class IMUReading(NamedTuple):
     """A timestamped raw and compensated IMU sample."""
 
     timestamp: float
-    acceleration: tuple[float, float, float]
-    angular_velocity: tuple[float, float, float]
-    angular_acceleration: tuple[float, float, float]
-    true_acceleration: tuple[float, float, float]
+    acceleration: Tuple[float, float, float]
+    angular_velocity: Tuple[float, float, float]
+    angular_acceleration: Tuple[float, float, float]
+    true_acceleration: Tuple[float, float, float]
     dt: float
 
 
-def _vector3(values: Sequence[float], name: str) -> tuple[float, float, float]:
+def _vector3(values: Sequence[float], name: str) -> Tuple[float, float, float]:
     """Validate a three-component vector and convert its values to floats.
 
     Inputs:
@@ -42,7 +37,7 @@ def compensate_acceleration(
     angular_velocity: Sequence[float],
     angular_acceleration: Sequence[float],
     displacement: Sequence[float] = (0.00, 0.00, 0.00),
-) -> tuple[float, float, float]:
+) -> Tuple[float, float, float]:
     """Remove rotational acceleration caused by a sensor's lever arm.
 
     Inputs:
@@ -105,8 +100,8 @@ class LeverArmCompensator:
         """
         self.displacement = _vector3(displacement, "displacement")
         self.clock = clock
-        self._previous_gyro: tuple[float, float, float] | None = None
-        self._previous_time: float | None = None
+        self._previous_gyro: Optional[Tuple[float, float, float]] = None
+        self._previous_time: Optional[float] = None
 
     def reset(self) -> None:
         """Clear the previous sample used to estimate angular acceleration.
@@ -123,7 +118,7 @@ class LeverArmCompensator:
         self,
         acceleration: Sequence[float],
         angular_velocity: Sequence[float],
-        timestamp: float | None = None,
+        timestamp: Optional[float] = None,
     ) -> IMUReading:
         """Process one timestamped acceleration and angular-velocity sample.
 
@@ -183,8 +178,8 @@ class LSM6DS3TRCReader:
     def __init__(
         self,
         displacement: Sequence[float] = (0.00, 0.00, 0.00),
-        i2c: Any | None = None,
-        sensor: Any | None = None,
+        i2c: Optional[Any] = None,
+        sensor: Optional[Any] = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         """Create a reader for an Adafruit LSM6DS3TR-C sensor.
