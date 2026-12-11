@@ -41,7 +41,7 @@ def compensate_acceleration(
     acceleration: Sequence[float],
     angular_velocity: Sequence[float],
     angular_acceleration: Sequence[float],
-    displacement: Sequence[float] = (0.05, 0.0, -0.02),
+    displacement: Sequence[float] = (0.00, 0.00, 0.00),
 ) -> tuple[float, float, float]:
     """Remove rotational acceleration caused by a sensor's lever arm.
 
@@ -50,7 +50,7 @@ def compensate_acceleration(
         angular_velocity (Sequence[float]): Angular velocity in rad/s.
         angular_acceleration (Sequence[float]): Angular acceleration in rad/s^2.
         displacement (Sequence[float]): Sensor offset from the rotation center
-            in meters; defaults to (0.05, 0.0, -0.02).
+            in meters; defaults to (0.00, 0.00, 0.00).
     Outputs:
         tuple[float, float, float]: Linear acceleration with tangential and
             centripetal components removed, in m/s^2.
@@ -90,14 +90,14 @@ class LeverArmCompensator:
 
     def __init__(
         self,
-        displacement: Sequence[float] = (0.00, 0.00, -0.00),
+        displacement: Sequence[float] = (0.00, 0.00, 0.00),
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         """Create a stateful lever-arm compensator.
 
         Inputs:
             displacement (Sequence[float]): Sensor offset from the rotation
-                center in meters; defaults to (0.05, 0.0, -0.02).
+                center in meters; defaults to (0.00, 0.00, 0.00).
             clock (Callable[[], float]): Function returning the current
                 timestamp in seconds; defaults to time.monotonic.
         Outputs:
@@ -182,7 +182,7 @@ class LSM6DS3TRCReader:
 
     def __init__(
         self,
-        displacement: Sequence[float] = (0.05, 0.0, -0.02),
+        displacement: Sequence[float] = (0.00, 0.00, 0.00),
         i2c: Any | None = None,
         sensor: Any | None = None,
         clock: Callable[[], float] = time.monotonic,
@@ -191,7 +191,7 @@ class LSM6DS3TRCReader:
 
         Inputs:
             displacement (Sequence[float]): Sensor offset from the rotation
-                center in meters; defaults to (0.05, 0.0, -0.02).
+                center in meters; defaults to (0.00, 0.00, 0.00).
             i2c (Any | None): Existing I2C bus; when omitted, board.I2C() is
                 used if no sensor instance is supplied.
             sensor (Any | None): Existing sensor-compatible object exposing

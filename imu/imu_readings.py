@@ -23,7 +23,7 @@
 
 # # Define the physical displacement (lever arm) from the center of rotation in meters (X, Y, Z)
 # # Update these values based on your physical hardware setup.
-# DISPLACEMENT = (0.05, 0.0, -0.02)  # e.g., 5 cm on X, 0 on Y, -2 cm on Z
+# DISPLACEMENT = (0.00, 0.00, 0.00)  # e.g., 0 cm on X, 0 on Y, 0 cm on Z
 
 # # Variables for storing previous gyro state to calculate angular acceleration (alpha)
 # prev_gyro_x, prev_gyro_y, prev_gyro_z = sensor.gyro

@@ -13,9 +13,9 @@ Adafruit_LSM6DS3TRC lsm6ds3trc;
 
 // Define the physical displacement (lever arm) from the center of rotation in meters (X, Y, Z)
 // Update these values to match your physical hardware setup.
-const float DISP_X = 0.05;  // 5 cm on X axis
-const float DISP_Y = 0.0;   // 0 cm on Y axis
-const float DISP_Z = -0.02; // -2 cm on Z axis
+const float DISP_X = 0.00;  // 0cm on X axis
+const float DISP_Y = 0.00;   // 0 cm on Y axis
+const float DISP_Z = 0.00; // 0 cm on Z axis
 
 // Variables for calculating angular acceleration (alpha)
 float prev_gyro_x = 0.0;
