@@ -72,16 +72,29 @@
 #   true_accel_y = accel_y - (tangential_y + centripetal_y)
 #   true_accel_z = accel_z - (tangential_z + centripetal_z)
 
-#   # Print outputs
+#   # Print output
 #   print(f"True Accel -> X:{true_accel_x:.2f}, Y:{true_accel_y:.2f}, Z:{true_accel_z:.2f} m/s^2")
 #   print(f"Raw Gyro   -> X:{gyro_x:.2f}, Y:{gyro_y:.2f}, Z:{gyro_z:.2f} rad/s")
 #   print("")
 
 #   time.sleep(0.05)  # Shorter loop delay for better derivative accuracy
 
-"""Backward-compatible entry point for the toad_imu library."""
+"""IMU demo entry point and import-compatible access to the toad_imu library."""
 
+from toad_imu import (
+    IMUReading,
+    LeverArmCompensator,
+    LSM6DS3TRCReader,
+    compensate_acceleration,
+)
 from toad_imu.imu import main
+
+__all__ = [
+    "IMUReading",
+    "LeverArmCompensator",
+    "LSM6DS3TRCReader",
+    "compensate_acceleration",
+]
 
 
 if __name__ == "__main__":

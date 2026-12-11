@@ -1,6 +1,15 @@
 from pytest import approx, raises
 
 from toad_imu import LeverArmCompensator, compensate_acceleration
+from imu.imu_readings import compensate_acceleration as script_compensate
+
+
+def test_imu_script_reexports_library_for_other_files():
+    assert script_compensate((1.0, 2.0, 3.0), (0, 0, 0), (0, 0, 0)) == (
+        1.0,
+        2.0,
+        3.0,
+    )
 
 
 def test_static_acceleration_remains_unchanged():
