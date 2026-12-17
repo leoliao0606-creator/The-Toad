@@ -8,10 +8,10 @@ IMU_PACKAGE = ROOT / "src" / "toad_imu"
 
 setup(
     name="toad-imu",
-    version="0.1.0",
-    description="IMU lever-arm compensation and LSM6DS3TR-C reader",
+    version="0.1.2",
+    description="IMU lever-arm compensation and MPU-6050/MPU-6500 reader",
     python_requires=">=3.6",
     packages=["toad_imu"],
     package_dir={"toad_imu": str(IMU_PACKAGE)},
-    extras_require={"sensor": ["adafruit-circuitpython-lsm6ds==4.6.3"]},
+    extras_require={"sensor": ["adafruit-circuitpython-mpu6050==1.3.10"]},
 )

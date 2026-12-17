@@ -177,6 +177,8 @@ flowchart TD
 
 **Smooth set point (2026-11-16, not yet run on the rig):** `run_live.sh smooth` (`bash scripts/nano_live.sh smooth`) is `tuned` with the per-frame ramp replaced by a set-point generator that frames only steer: one velocity hump per correction instead of several, commanded acceleration about a fifth of `tuned`, for 1-3 deg more rms off-centre. It took the commanded moves with a single velocity hump from 15-30% to 88-96% on replays of four recorded runs (the ball's own velocity: 92-100%) and to 100% in a closed-loop simulator. Design, results and the rig checks: [docs/smooth-setpoint-2026-11-16.md](docs/smooth-setpoint-2026-11-16.md). `python3 deploy/jetson_nano/pan_sim.py sim` runs the simulator, `... replay <record>` replays a run.
 
+For six-side accelerometer calibration on the MPU-compatible IMU, see [the calibration guide](docs/imu-calibration.md).
+
 1. **Copy changed code to the Nano** (only after editing files on the laptop). From this repository on the laptop:
 
    ```bash

@@ -1,17 +1,16 @@
 # Install from the repository root with:
 # python3 -m pip install --no-index --find-links=jetson-packages --find-links=jetson-packages/python36-bootstrap --no-build-isolation -r jetson-packages/imu-py36-requirements.txt
-toad-imu[sensor]==0.1.0
+toad-imu[sensor]==0.1.2
 Adafruit-Blinka==5.13.1
 Adafruit-PlatformDetect==3.91.0
 Adafruit-PureIO==1.1.13
 adafruit-circuitpython-busdevice==5.1.5
 adafruit-circuitpython-connectionmanager==3.1.8
-adafruit-circuitpython-lsm6ds==4.6.3
+adafruit-circuitpython-mpu6050==1.3.10
 adafruit-circuitpython-register==1.13.0
 adafruit-circuitpython-requests==4.1.18
 adafruit-circuitpython-typing==1.9.6
 pyftdi==0.53.3
 pyserial==3.5
 pyusb==1.2.1
-sysv-ipc==1.2.0
 typing_extensions==4.1.1

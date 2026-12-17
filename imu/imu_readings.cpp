@@ -1,15 +1,9 @@
-// Adafruit LSM6DS3TR-C Lever-Arm Compensation Demo
+// Adafruit MPU-6050 Lever-Arm Compensation Demo
 
-#include <Adafruit_LSM6DS3TRC.h>
+#include <Adafruit_MPU6050.h>
+#include <Adafruit_Sensor.h>
 
-// For SPI mode, we need a CS pin
-#define LSM_CS 10
-// For software-SPI mode we need SCK/MOSI/MISO pins
-#define LSM_SCK 13
-#define LSM_MISO 12
-#define LSM_MOSI 11
-
-Adafruit_LSM6DS3TRC lsm6ds3trc;
+Adafruit_MPU6050 mpu;
 
 // Define the physical displacement (lever arm) from the center of rotation in meters (X, Y, Z)
 // Update these values to match your physical hardware setup.
@@ -29,24 +23,20 @@ void setup(void) {
   while (!Serial)
     delay(10); // Wait for serial monitor to open
 
-  Serial.println("Adafruit LSM6DS3TR-C Lever-Arm Compensation test!");
+  Serial.println("Adafruit MPU-6050 Lever-Arm Compensation test!");
 
-  if (!lsm6ds3trc.begin_I2C()) {
-    // if (!lsm6ds3trc.begin_SPI(LSM_CS)) {
-    // if (!lsm6ds3trc.begin_SPI(LSM_CS, LSM_SCK, LSM_MISO, LSM_MOSI)) {
-    Serial.println("Failed to find LSM6DS3TR-C chip");
+  if (!mpu.begin()) {
+    Serial.println("Failed to find MPU-6050");
     while (1) {
       delay(10);
     }
   }
 
-  Serial.println("LSM6DS3TR-C Found!");
+  Serial.println("MPU-6050 Found!");
 
-  // Optional: Set ranges and data rates here if needed
-  lsm6ds3trc.setAccelRange(LSM6DS_ACCEL_RANGE_4_G);
-  lsm6ds3trc.setGyroRange(LSM6DS_GYRO_RANGE_500_DPS);
-  lsm6ds3trc.setAccelDataRate(LSM6DS_RATE_104_HZ);
-  lsm6ds3trc.setGyroDataRate(LSM6DS_RATE_104_HZ);
+  mpu.setAccelerometerRange(MPU6050_RANGE_4_G);
+  mpu.setGyroRange(MPU6050_RANGE_500_DEG);
+  mpu.setFilterBandwidth(MPU6050_BAND_21_HZ);
 
   prev_time_micros = micros();
 }
@@ -55,7 +45,7 @@ void loop() {
   sensors_event_t accel;
   sensors_event_t gyro;
   sensors_event_t temp;
-  lsm6ds3trc.getEvent(&accel, &gyro, &temp);
+  mpu.getEvent(&accel, &gyro, &temp);
 
   unsigned long current_time_micros = micros();
   float dt = (current_time_micros - prev_time_micros) / 1000000.0f; // Convert to seconds

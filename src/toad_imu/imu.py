@@ -1,11 +1,24 @@
-"""LSM6DS3TR-C readings and lever-arm acceleration compensation."""
+"""MPU-6050 readings and lever-arm acceleration compensation."""
 
+import math
 import time
-from typing import Any, Callable, Iterator, NamedTuple, Optional, Sequence, Tuple
+import warnings
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterator,
+    List,
+    Mapping,
+    NamedTuple,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 
 class IMUReading(NamedTuple):
-    """A timestamped raw and compensated IMU sample."""
+    """A timestamped measured and compensated IMU sample."""
 
     timestamp: float
     acceleration: Tuple[float, float, float]
@@ -13,6 +26,62 @@ class IMUReading(NamedTuple):
     angular_acceleration: Tuple[float, float, float]
     true_acceleration: Tuple[float, float, float]
     dt: float
+
+
+class AccelerometerCalibration(NamedTuple):
+    """Per-axis accelerometer bias and scale correction."""
+
+    bias: Tuple[float, float, float]
+    scale: Tuple[float, float, float]
+
+    def apply(self, acceleration: Sequence[float]) -> Tuple[float, float, float]:
+        """Correct an acceleration vector using this calibration.
+
+        Inputs:
+            acceleration (Sequence[float]): Measured acceleration in m/s^2.
+        Outputs:
+            tuple[float, float, float]: Bias- and scale-corrected acceleration
+                in m/s^2.
+        """
+        values = _vector3(acceleration, "acceleration")
+        bias = _vector3(self.bias, "calibration bias")
+        scale = _vector3(self.scale, "calibration scale")
+        if any(value <= 0 for value in scale):
+            raise ValueError("calibration scale values must be positive")
+        return tuple(
+            (value - offset) * factor
+            for value, offset, factor in zip(values, bias, scale)
+        )
+
+    def to_dict(self) -> Dict[str, List[float]]:
+        """Convert the calibration to a JSON-serializable dictionary.
+
+        Inputs:
+            None.
+        Outputs:
+            dict[str, list[float]]: Calibration bias and scale vectors.
+        """
+        return {"bias": list(self.bias), "scale": list(self.scale)}
+
+    @classmethod
+    def from_dict(
+        cls, values: Mapping[str, Sequence[float]]
+    ) -> "AccelerometerCalibration":
+        """Create a calibration from its serialized dictionary form.
+
+        Inputs:
+            values (Mapping[str, Sequence[float]]): Dictionary containing
+                three-value ``bias`` and ``scale`` vectors.
+        Outputs:
+            AccelerometerCalibration: Validated calibration object.
+        """
+        if set(values) != {"bias", "scale"}:
+            raise ValueError("calibration data must contain only bias and scale")
+        bias = _vector3(values["bias"], "calibration bias")
+        scale = _vector3(values["scale"], "calibration scale")
+        if any(value <= 0 for value in scale):
+            raise ValueError("calibration scale values must be positive")
+        return cls(bias, scale)
 
 
 def _vector3(values: Sequence[float], name: str) -> Tuple[float, float, float]:
@@ -30,6 +99,68 @@ def _vector3(values: Sequence[float], name: str) -> Tuple[float, float, float]:
     if not all(value == value and abs(value) != float("inf") for value in result):
         raise ValueError(f"{name} must contain only finite numbers")
     return result
+
+
+def calibrate_six_side(
+    samples_by_face: Mapping[str, Sequence[Sequence[float]]],
+    gravity: float = 9.80665,
+) -> AccelerometerCalibration:
+    """Calculate per-axis accelerometer bias and scale from six static poses.
+
+    Each sample group must contain repeated acceleration vectors collected
+    while one named sensor axis points upward (``+x``, ``-x``, ``+y``, ``-y``,
+    ``+z``, or ``-z``). This corrects per-axis bias and scale; it does not
+    correct cross-axis misalignment.
+
+    Inputs:
+        samples_by_face (Mapping[str, Sequence[Sequence[float]]]): Non-empty
+            groups of measured acceleration vectors for all six orientations.
+        gravity (float): Local gravity magnitude in m/s^2; defaults to
+            standard gravity, 9.80665.
+    Outputs:
+        AccelerometerCalibration: Per-axis bias and scale correction.
+    """
+    expected_faces = {"+x", "-x", "+y", "-y", "+z", "-z"}
+    if set(samples_by_face) != expected_faces:
+        raise ValueError(
+            "samples_by_face must contain exactly +x, -x, +y, -y, +z, and -z"
+        )
+
+    gravity = float(gravity)
+    if not gravity == gravity or abs(gravity) == float("inf") or gravity <= 0:
+        raise ValueError("gravity must be a finite positive number")
+
+    means = {}
+    for face in expected_faces:
+        samples = samples_by_face[face]
+        if len(samples) == 0:
+            raise ValueError("each orientation must contain at least one sample")
+        vectors = [_vector3(sample, "{} samples".format(face)) for sample in samples]
+        means[face] = tuple(
+            math.fsum(vector[axis] for vector in vectors) / len(vectors)
+            for axis in range(3)
+        )
+
+    biases = []
+    scales = []
+    for axis, positive_face, negative_face in (
+        (0, "+x", "-x"),
+        (1, "+y", "-y"),
+        (2, "+z", "-z"),
+    ):
+        positive = means[positive_face][axis]
+        negative = means[negative_face][axis]
+        span = positive - negative
+        if span <= 0:
+            raise ValueError(
+                "{} samples must read higher than {} samples on that axis".format(
+                    positive_face, negative_face
+                )
+            )
+        biases.append((positive + negative) / 2.0)
+        scales.append((2.0 * gravity) / span)
+
+    return AccelerometerCalibration(tuple(biases), tuple(scales))
 
 
 def compensate_acceleration(
@@ -172,8 +303,8 @@ class LeverArmCompensator:
         )
 
 
-class LSM6DS3TRCReader:
-    """Read an Adafruit LSM6DS3TR-C and compensate the lever arm."""
+class MPU6050Reader:
+    """Read an MPU-6050 or compatible MPU-6500 and compensate the lever arm."""
 
     def __init__(
         self,
@@ -181,8 +312,10 @@ class LSM6DS3TRCReader:
         i2c: Optional[Any] = None,
         sensor: Optional[Any] = None,
         clock: Callable[[], float] = time.monotonic,
+        address: int = 0x68,
+        calibration: Optional[AccelerometerCalibration] = None,
     ) -> None:
-        """Create a reader for an Adafruit LSM6DS3TR-C sensor.
+        """Create a reader for an MPU-6050 or compatible MPU-6500 sensor.
 
         Inputs:
             displacement (Sequence[float]): Sensor offset from the rotation
@@ -194,8 +327,12 @@ class LSM6DS3TRCReader:
                 constructed using i2c.
             clock (Callable[[], float]): Function returning the current
                 timestamp in seconds; defaults to time.monotonic.
+            address (int): Seven-bit I2C device address; defaults to 0x68.
+            calibration (AccelerometerCalibration | None): Optional
+                six-side accelerometer calibration applied to each sample.
         Outputs:
-            None: Initializes the sensor reader and its compensator.
+            None: Initializes the sensor reader and compensator. A chip ID of
+                0x70 selects the MPU-6500-compatible path with a warning.
         """
         if sensor is None:
             if i2c is None:
@@ -205,20 +342,48 @@ class LSM6DS3TRCReader:
                     i2c = board.I2C()
                 except (ImportError, RuntimeError, OSError) as exc:
                     raise RuntimeError(
-                        "LSM6DS3TR-C hardware access requires board support "
+                        "MPU-6050 hardware access requires board support "
                         "(install the 'imu' optional dependencies)"
                     ) from exc
 
             try:
-                from adafruit_lsm6ds.lsm6ds3trc import LSM6DS3TRC
+                from adafruit_bus_device.i2c_device import I2CDevice
+                from adafruit_mpu6050 import MPU6050
             except ImportError as exc:
                 raise RuntimeError(
-                    "LSM6DS3TR-C hardware access requires "
-                    "adafruit-circuitpython-lsm6ds"
+                    "MPU hardware access requires adafruit-circuitpython-mpu6050 "
+                    "and adafruit-circuitpython-busdevice"
                 ) from exc
-            sensor = LSM6DS3TRC(i2c)
+
+            who_am_i = bytearray(1)
+            with I2CDevice(i2c, address) as device:
+                device.write_then_readinto(bytearray((0x75,)), who_am_i)
+
+            if who_am_i[0] == 0x68:
+                sensor = MPU6050(i2c, address=address)
+            elif who_am_i[0] == 0x70:
+                warnings.warn(
+                    "WHO_AM_I is 0x70; using the MPU-6500-compatible "
+                    "register layout. Verify readings against the sensor.",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+
+                class MPU6500Compatible(MPU6050):
+                    @property
+                    def _device_id(self) -> int:
+                        return 0x68
+
+                sensor = MPU6500Compatible(i2c, address=address)
+            else:
+                raise RuntimeError(
+                    "Unsupported IMU chip ID 0x{:02X} at I2C address "
+                    "0x{:02X}; expected 0x68 (MPU-6050) or 0x70 "
+                    "(MPU-6500-compatible)".format(who_am_i[0], address)
+                )
 
         self.sensor = sensor
+        self.calibration = calibration
         self.compensator = LeverArmCompensator(displacement, clock)
 
     def read(self) -> IMUReading:
@@ -227,9 +392,12 @@ class LSM6DS3TRCReader:
         Inputs:
             None.
         Outputs:
-            IMUReading: Timestamped raw and compensated sensor readings.
+            IMUReading: Timestamped sensor readings. Acceleration is
+                calibration-corrected when a calibration was provided.
         """
         acceleration = _vector3(self.sensor.acceleration, "sensor acceleration")
+        if self.calibration is not None:
+            acceleration = self.calibration.apply(acceleration)
         angular_velocity = _vector3(self.sensor.gyro, "sensor gyro")
         return self.compensator.update(acceleration, angular_velocity)
 
@@ -246,7 +414,7 @@ class LSM6DS3TRCReader:
 
 
 def main() -> None:
-    """Run the LSM6DS3TR-C compensated-reading demo.
+    """Run the MPU-6050 compensated-reading demo.
 
     Inputs:
         None.
@@ -255,8 +423,8 @@ def main() -> None:
             interrupted.
     """
 
-    reader = LSM6DS3TRCReader()
-    print("LSM6DS3TR-C compensated acceleration")
+    reader = MPU6050Reader()
+    print("MPU-6050 compensated acceleration")
     try:
         for reading in reader.stream():
             x, y, z = reading.true_acceleration
